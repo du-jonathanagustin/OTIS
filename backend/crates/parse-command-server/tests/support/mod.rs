@@ -123,3 +123,14 @@ pub fn offline_app(demo: bool) -> Arc<App> {
         inference: Arc::new(tokio::sync::Semaphore::new(1)),
     })
 }
+
+pub async fn meridian() -> Arc<App> {
+    let mut app = app().await;
+    Arc::get_mut(&mut app).unwrap().config.intake =
+        parse_command_intake::config::Config::load(std::path::Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../config/priority-1/intake.json"
+        )))
+        .unwrap();
+    app
+}

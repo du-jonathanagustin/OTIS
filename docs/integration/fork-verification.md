@@ -1,6 +1,6 @@
 # OTIS fork verification
 
-The local check on 2026-12-15 used upstream `02bd9ae` and the fork with the watch and two-desk changes.
+The local check on 2026-12-15 used upstream `02bd9ae` and the fork with the mailbox and calendar planning changes.
 These results cover the Rust service and React client with synthetic data.
 They do not constitute production acceptance or close any upstream tickets.
 
@@ -18,12 +18,12 @@ They do not constitute production acceptance or close any upstream tickets.
 
 ## Evidence and repeatability
 
-- The UI suite passed 284 tests. Both TypeScript checks passed. The workspace
-  Rust suite plus separately selected isolated OpenSearch tests passed 192 tests.
+- The UI suite passed 325 tests. Both TypeScript checks passed. The workspace
+  Rust suite plus separately selected isolated OpenSearch tests passed 255 tests.
   Four optional source-corpus checks require external fixtures. Generated
   documentation examples marked ignored were excluded.
-- The [schema checks](../schemas/README.md) covered 28 resources, 59 JSON HTTP
-  operations, ten Connect methods, 71 example cases and 23 live reads.
+- The [schema checks](../schemas/README.md) covered 29 resources, 73 JSON HTTP
+  operations, ten Connect methods, 77 example cases and 26 live reads with Meridian enabled.
   The generated files were checked for drift. The application types and
   behavioral interfaces have [different owners](ports-and-adapters.md).
 - The [delivery check](combined-stack.md#local-delivery-check) exercised
@@ -56,13 +56,19 @@ They do not constitute production acceptance or close any upstream tickets.
   was exercised. The standalone Ark CLI was unavailable. The exported pipeline
   configuration was used directly for UI testing and bundling.
 
-## Upstream proposals still separate
+## Upstream proposals
 
-- [#29](https://github.com/fleethacker/OTIS/pull/29) proposes a separate
-  revision workflow and personnel planning. It overlaps current lifecycle,
-  station assignments, source caches and calendar rendering. The existing
-  app does not provide the full review and rescheduling workflow.
+- [#24](https://github.com/fleethacker/OTIS/pull/24) and
+  [#32](https://github.com/fleethacker/OTIS/pull/32) are covered above.
+- [#29](https://github.com/fleethacker/OTIS/pull/29) has a
+  [local replay](meridian-planning.md) for the original, amendment, review
+  and cancellation. Seven authored messages passed through the parser and
+  publisher. The HTTP replay passed 30 checks through the conflict, 20 on
+  cancellation and 14 after restarting the server. Chromium verified the
+  conflict, rejection, acceptance, reload, three calendar views, filtering,
+  narrow-screen navigation and the assigned queue. The Rust tests cover
+  stale writes, permissions and conflicting version histories. No real
+  roster, personnel decision or instruction authority was exercised.
 
-A merge preview against the fork found overlapping changes across these proposals. The
-Windows appearance and source-set reader already exist on main. Archive uploads
-and an event challenge catalog are historical material.
+The Windows appearance and source-set reader already exist on main.
+Archive uploads and an event challenge catalog are historical material.

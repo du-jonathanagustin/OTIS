@@ -75,6 +75,10 @@
     {
       "if": {"properties": {"kind": {"const": "xnet_cursor"}}},
       "then": {"properties": {"payload": {"type": "object", "additionalProperties": false, "properties": {}}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "priority_workflow"}}},
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:planning#/$defs/Workflow"}}}
     }
   ]
 }

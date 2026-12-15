@@ -1,3 +1,4 @@
+import "../components/planning.css";
 import { CalendarOutlook } from "../components/calendar-outlook";
 import { AppButton, Notice, TextInput } from "../components/ui";
 import { CalendarParamsProvider, useCalendarParams } from "../components/calendar-params";
@@ -6,7 +7,10 @@ import { useSettings } from "../components/settings-data";
 import { XnetBanner } from "../components/xnet-notices";
 import { useContext, useState } from "react";
 import { TbArrowLeft, TbArrowRight, TbRefresh } from "react-icons/tb";
-import { useAccountSettings } from "../components/session";
+import { AnchorEvents } from "../components/anchor-history";
+import { PersonnelPlanning } from "../components/personnel-planning";
+import { usePlanning } from "../components/personnel-planning-data";
+import { useSession, useAccountSettings } from "../components/session";
 import moment from "moment-timezone";
 import type { RouteMeta } from "../route-registry";
 import { useSource, useDebounced } from "../components/source-data";
@@ -59,6 +63,13 @@ function CalendarPage() {
   const debounced = useDebounced(query);
   const ships = effectiveShips(params.get("ships"), { defaultShips: roster.data?.defaultShips ?? shared?.settings.defaultShips ?? [], commandIds: shared?.settings.commandIds ?? [] });
   const dataset = params.get("dataset") === "legacy" ? "legacy" : "canonical";
+  const showPlanning =
+    useSession().session?.planningDemo === true &&
+    dataset === "canonical" &&
+    (ships === null || ships === undefined || ships.has("unit:demo-meridian")) &&
+    from < Date.parse("2026-11-11T00:00:00Z") &&
+    to > Date.parse("2026-11-10T00:00:00Z");
+  const planning = usePlanning(showPlanning);
   const filters = selectedShipFilters(ships);
   const noShips = ships !== undefined && (filters.noCommands === true ||
     (!!roster.data && !roster.isError && ![...ships].some((key) => key === "unassigned:" || roster.data.commands.some((c) => key === `unit:${c.id}`))));
@@ -81,6 +92,32 @@ function CalendarPage() {
   canonical.set("interval", String(interval));
   canonical.delete("hours");
   const returnTo = `/calendar?${canonical.toString()}`;
+  const localEvents =
+    showPlanning && !awaitingSearch && !planning.isError && !planning.isFetching
+      ? (planning.data?.inputs?.events ?? []).flatMap((event) =>
+          !event.fixed &&
+          event.sourceRef.startsWith("local:") &&
+          event.interval !== null &&
+          (debounced.trim() === "" ||
+            [event.title, ...event.personIds]
+              .join(" ")
+              .toLowerCase()
+              .includes(debounced.toLowerCase()))
+            ? [
+                {
+                  id: event.id,
+                  title: event.title,
+                  start: event.interval.start,
+                  end: event.interval.end,
+                  unit: "demo-meridian",
+                  href: `${returnTo}#personnel-planning-heading`,
+                  reviewRequired: !event.validated,
+                },
+              ]
+            : []
+        )
+      : [];
+
   function setParams(change: (next: URLSearchParams) => void, replace = false) {
     changeParams((next) => {
       if (!next.has("date")) next.set("date", date);
@@ -216,7 +253,7 @@ function CalendarPage() {
           aria-label="Refresh calendar"
           title={result.dataUpdatedAt > 0 ? `Last refreshed: ${new Date(result.dataUpdatedAt).toISOString()}` : "Refresh calendar"}
           disabled={refreshing || noShips}
-          onClick={() => void result.refetch()}
+          onClick={() => { void result.refetch(); if (showPlanning) void planning.refetch(); }}
         >
           <TbRefresh aria-hidden="true" />
         </AppButton>
@@ -230,6 +267,7 @@ function CalendarPage() {
           </AppButton>
         </Notice>
       )}
+      <div className={showPlanning ? "calendar-workspace has-workflow" : "contents"}>
       <section
         className={`timeline-section ${date === today ? "is-today" : ""}`}
         aria-labelledby="schedule-heading"
@@ -253,7 +291,7 @@ function CalendarPage() {
             {date === today && <span className="revision">Today</span>}
           </h2>
         </div>
-        {noShips ? <p className="calendar-result-limit">No ships selected. Choose a ship or Unassigned.</p> : <DayTimeline
+        {noShips ? <p className="calendar-result-limit">No ships selected. Choose a ship or Unassigned.</p> : <DayTimeline localEvents={localEvents}
           newMessageKeys={dataset === "canonical" ? catchup.newMessageKeys : undefined}
           commands={roster.isError ? [] : roster.data?.commands}
           shipLayout={params.get("shipLayout") === "side" ? "side" : "combined"}
@@ -288,6 +326,18 @@ function CalendarPage() {
           </li>)}</ul>
         </details>}
       </section>
+        {showPlanning && (
+          <aside
+            className="calendar-workflow-sidebar"
+            aria-label="Calendar changes and personnel planning"
+          >
+            {!result.isError && !result.isFetching && (
+              <AnchorEvents items={visibleData?.meta.currentEvents ?? []} />
+            )}
+            {showPlanning && <PersonnelPlanning returnTo={returnTo} />}
+          </aside>
+        )}
+      </div>
       </div>
     </div>
   );

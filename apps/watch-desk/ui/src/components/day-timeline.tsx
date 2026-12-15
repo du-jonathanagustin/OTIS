@@ -42,8 +42,17 @@ import { inShipColumns, shipResources, type ShipResource } from "./calendar-reso
 import { calendarGridWidth, openingScrollTime, useOpeningScroll, useCalendarOverflow } from "./calendar-viewport";
 import { useCalendarFocus } from "./calendar-focus";
 
+export interface LocalCalendarEvent {
+  id: string;
+  title: string;
+  start: string;
+  end: string;
+  unit: string;
+  href: string;
+  reviewRequired: boolean;
+}
 interface ScheduleEntry {
-  message: MessageRecord;
+  message: MessageRecord | null;
   event: ExtractedEvent;
   start: Date;
   end: Date;
@@ -89,13 +98,14 @@ function sourceType(message: MessageRecord) {
   return typeof value === "string" ? value : undefined;
 }
 function eventKey(row: ScheduleEntry) {
-  return `${row.message.sourceMessageId}#${row.event.sourceEventId ?? String(row.event.id)}${row.resourceId ? `:${row.resourceId}` : ""}`;
+  return `${row.message?.sourceMessageId ?? "local-plan"}#${row.event.sourceEventId ?? String(row.event.id)}${row.resourceId ? `:${row.resourceId}` : ""}`;
 }
 function EventContent({ event: row }: EventProps<ScheduleEntry>) {
   const { format: utc } = useDisplayTime();
   const disclose = useContext(WeekDisclosure);
   const information = [
     row.title,
+    row.message === null ? "Local training plan — separately authored" : undefined,
     row.sourceType,
     row.movementAction ? `MOVEREP action: ${row.movementAction}` : undefined,
     row.isNew ? "New since last watch · not reviewed" : undefined,
@@ -139,7 +149,7 @@ function EventContent({ event: row }: EventProps<ScheduleEntry>) {
       className="calendar-event-card"
       data-calendar-event={eventKey(row)}
       to={row.href}
-      aria-label={`${row.title}, source record`}
+      aria-label={`${row.title}, ${row.message === null ? "local plan" : "source record"}`}
       title={information}
     >
       {content}
@@ -156,6 +166,7 @@ function EventContent({ event: row }: EventProps<ScheduleEntry>) {
 
 export function DayTimeline({
   messages,
+  localEvents = [],
   sourceItems,
   from,
   to,
@@ -173,6 +184,7 @@ export function DayTimeline({
   newMessageKeys,
 }: {
   messages: MessageRecord[];
+  localEvents?: LocalCalendarEvent[];
   sourceItems?: TimelineItem[];
   from: number;
   to: number;
@@ -295,6 +307,37 @@ export function DayTimeline({
           })
           .sort((a, b) => +a.start - +b.start)
   ).filter((row) => selectedShips === undefined || commandKeys(row.placementIds ?? row.commandIds).some((key) => selectedShips.has(key)));
+  for (const local of localEvents) {
+    const start = Date.parse(local.start);
+    const end = Date.parse(local.end);
+    if (
+      !Number.isFinite(start) ||
+      !Number.isFinite(end) ||
+      end <= start ||
+      start >= to ||
+      end <= from
+    ) {
+      continue;
+    }
+    rows.push({
+      message: null, commands, commandIds:[local.unit],
+      event: create(ExtractedEventSchema, {
+        sourceEventId: local.id,
+        title: local.title,
+        unit: local.unit,
+        startAt: timestampFromDate(new Date(start)),
+        endAt: timestampFromDate(new Date(end)),
+      }),
+      start: new Date(start),
+      end: new Date(end),
+      title: local.title,
+      href: local.href,
+      before: start < from,
+      after: end > to,
+      reviewRequired: local.reviewRequired,
+    });
+  }
+  rows.sort((a, b) => +a.start - +b.start);
   // Resolve the selection against this snapshot, even if a refresh reordered the rows.
   const showIndex = weekPanel?.page === "index";
   const selected = weekPanel?.page === "details"
@@ -374,7 +417,7 @@ export function DayTimeline({
   const opening = openingScrollTime(from, to, displayed.map((row) => +row.start), Date.now(), view, zone);
   const focusParams = new URLSearchParams(returnTo.split("?")[1] ?? "");
   const focusKey = `${view}:${from}:${to}:${interval}:${shipLayout}:${focusParams.get("q")}:${focusParams.get("dataset")}:${JSON.stringify(selectedShips ? [...selectedShips].sort() : null)}`;
-  const focused = displayed.find((row) => row.message.sourceMessageId === focusParams.get("focusMessage") &&
+  const focused = displayed.find((row) => row.message?.sourceMessageId === focusParams.get("focusMessage") &&
     +row.start === Date.parse(focusParams.get("focusAt") ?? "") &&
     (!focusParams.get("focusFact") || row.event.sourceEventId === focusParams.get("focusFact") || row.sourceFactId === focusParams.get("focusFact")));
   const highlighted = useCalendarFocus(calendarRoot, focused ? eventKey(focused) : undefined, ready);
@@ -578,9 +621,9 @@ export function DayTimeline({
                           <CommandChips ids={row.commandIds} commands={commands} />
                           {row.event.isRevised && <span>Revised</span>}
                         </span>
-                        {(row.message.subject?.trim() || row.message.sender?.trim()) && (
+                        {(row.message?.subject?.trim() || row.message?.sender?.trim()) && (
                           <span className="week-details-origin">
-                            {[row.message.sender?.trim(), row.message.subject?.trim()].filter(Boolean).join(" · ")}
+                            {[row.message?.sender?.trim(), row.message?.subject?.trim()].filter(Boolean).join(" · ")}
                           </span>
                         )}
                       </AppButton>
@@ -620,7 +663,7 @@ export function DayTimeline({
                       </p>
                     ))}
                     <Link className="btn btn-outline btn-xs week-details-source" to={selected.href}>
-                      View source message
+                      {selected.message === null ? "View local plan" : "View source message"}
                     </Link>
                   </div>
                 )

@@ -21,7 +21,14 @@ pub fn router(app: Arc<App>) -> axum::Router {
                 .with_default_timeout(Duration::from_secs(7))
                 .with_max(Duration::from_secs(10)),
         );
-    axum::Router::new()
+    let mut routes = axum::Router::new();
+    if crate::work::enabled(&app) {
+        routes = routes
+            .route("/api/v1/work/{operation}", post(crate::work::handle))
+            .route("/api/v1/anchor/{operation}", post(crate::anchor::handle))
+            .route("/api/v1/planning/{operation}", post(crate::pb4t::handle));
+    }
+    routes
         .route("/api/health", get(web::health))
         .route(
             "/api/v1/calendar/outlook-sync",

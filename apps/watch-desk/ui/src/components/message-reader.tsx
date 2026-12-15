@@ -1,3 +1,5 @@
+import { QueryClientProvider, useQueryClient } from "@tanstack/react-query";
+import { AnchorHistory } from "./anchor-history";
 import { useId, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { TbSearch } from "react-icons/tb";
@@ -12,6 +14,7 @@ import { RecordStatus } from "./ui";
 import type { MessageRecord } from "../gen/app/v1/models_pb";
 
 export function MessageReader({ message }: { message: MessageRecord }) {
+  const shared = useQueryClient();
   const [params] = useSearchParams();
   const [tab, setTab] = useState(params.get("tab") === "lifecycle" ? "lifecycle" : "parsed");
   const id = useId();
@@ -45,6 +48,10 @@ export function MessageReader({ message }: { message: MessageRecord }) {
           </div>
         </header>
         <div className="reader-content">
+          {/* Shared workflow updates must also refresh the work queue outside the private draft cache. */}
+          <QueryClientProvider client={shared}>
+            <AnchorHistory messageKey={message.sourceMessageId} />
+          </QueryClientProvider>
           {message.rawText && message.sourceMessageId.startsWith("sha256:") && (
             <MessageSummary key={message.sourceMessageId} source={message.sourceMessageId} />
           )}

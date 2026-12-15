@@ -44,6 +44,7 @@ export const defaultMessageScope: MessageScope = {
   includeUnassigned: true,
 };
 export interface AccountSession {
+  planningDemo?: boolean;
   interests?: RecommendationsPreferences | null;
   authenticated: boolean;
   authMode: "local_demo" | "oidc";
@@ -177,6 +178,7 @@ export function isAccountSession(value: unknown): value is AccountSession {
     (candidate.interests == null || (typeof candidate.interests === "object" && "tags" in candidate.interests && Array.isArray(candidate.interests.tags) && candidate.interests.tags.every((tag: unknown) => typeof tag === "string") && "description" in candidate.interests && typeof candidate.interests.description === "string")) &&
     (candidate.authMode === "local_demo" || candidate.authMode === "oidc") &&
     typeof candidate.loginUrl === "string" &&
+    (candidate.planningDemo === undefined || typeof candidate.planningDemo === "boolean") &&
     Array.isArray(candidate.permissions) &&
     candidate.permissions.every((permission) => typeof permission === "string") &&
     isAccountSettings(candidate.settings) &&

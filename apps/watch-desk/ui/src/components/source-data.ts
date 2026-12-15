@@ -1,3 +1,4 @@
+import { isCurrentEvent, type CurrentEventView } from "./anchor-data";
 import { useSettings } from "./settings-data";
 import { sessionFetch } from "./session-access";
 import { useEffect, useState } from "react";
@@ -105,6 +106,7 @@ export interface SourceMeta {
   filterOptions?: { messageTypes: string[]; originators: string[] };
   executedMode?: string;
   windowLimited?: boolean;
+  currentEvents?: CurrentEventView[];
   timelineItems?: TimelineItem[];
   reviewItems?: TimelineItem[];
   matchedExcerpts?: Record<string, { passageId: string; text: string }[]>;
@@ -197,6 +199,10 @@ export async function readSource(operation: string, request: SourceRequest, sign
   });
   const payload = await readJson(response);
   const { meta, ...data } = payload;
+  if (isSourceObject(meta) && meta.currentEvents !== undefined &&
+    (!Array.isArray(meta.currentEvents) || !meta.currentEvents.every(isCurrentEvent))) {
+    throw new Error("Current event results could not be verified. Please retry.");
+  }
   if (
     operation === "similar" &&
     (!validSimilarMeta(meta) || meta.similarTo?.messageKey !== request.key)

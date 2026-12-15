@@ -1,6 +1,8 @@
 //! Application use cases. Adapters depend on these ports, never the reverse.
+pub mod anchor_lineage;
 pub mod calendar;
 pub mod drafts;
 pub mod intake;
+pub mod pb4t;
 pub mod recommendations;
 pub mod summary;

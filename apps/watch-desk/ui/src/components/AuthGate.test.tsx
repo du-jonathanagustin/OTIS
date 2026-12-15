@@ -44,13 +44,15 @@ test("authentication gate accepts only a current server session", async () => {
   }
 });
 
-test("account changes on focus remount private state", async () => {
+for (const change of ["account", "source permissions"]) {
+test(`${change} changes on focus remount private state`, async () => {
   let scope = "a".repeat(64);
   const fetch = spyOn(globalThis, "fetch").mockImplementation(
     async () =>
       new Response(
         JSON.stringify({
-          scope,
+          scope: change === "account" ? scope : "a".repeat(64),
+          accessScope: change === "account" ? undefined : scope,
           mode: "oidc",
           expiresAt: Math.floor(Date.now() / 1000) + 120,
           sessionExpiresAt: Math.floor(Date.now() / 1000) + 900,
@@ -85,6 +87,8 @@ test("account changes on focus remount private state", async () => {
     fetch.mockRestore();
   }
 });
+
+}
 
 test("portalled drafts hide during revalidation and resume only for the same account", async () => {
   const response = (scope: string) =>

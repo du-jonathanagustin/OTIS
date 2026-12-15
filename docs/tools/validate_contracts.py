@@ -152,7 +152,14 @@ def live(contracts, port):
     for path in ("api/health", "api/ready", "api/v1/auth/session", "api/v1/responsibilities",
                  "api/v1/account/commands", "api/v1/source/status", "api/v1/recommendations",
                  "api/v1/message-drafts"):
-        check("GET /" + path)
+        reply = check("GET /" + path)
+        if path == "api/v1/auth/session" and reply.get("planningDemo"):
+            check("POST /api/v1/work/list", {})
+            history = check("POST /api/v1/anchor/current", {})
+            if history["configured"] and history["items"]:
+                check("POST /api/v1/planning/read", {})
+            check("POST /api/v1/messages/timeline",
+                  {"from": "2026-11-10T00:00:00Z", "to": "2026-11-11T00:00:00Z"})
     for path in ("settings/get", "watch-context/get",
                  "notifications/list", "commands/list", "messages/options"):
         check("POST /api/v1/" + path, {})

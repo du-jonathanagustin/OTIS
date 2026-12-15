@@ -7,6 +7,7 @@ import { BrowserPreferenceScope } from "./calendar-preferences";
 import { WatchSessionContext, WatchSessionUpdateContext, type WatchPin, type WatchSession } from "./watch-session";
 interface Session extends WatchSession {
   scope: string;
+  accessScope?: string;
   expiresAt: number | null;
   sessionExpiresAt: number | null;
   mode: string;
@@ -60,6 +61,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       if (
         typeof value.scope !== "string" ||
         value.scope.length !== 64 ||
+        (value.accessScope !== undefined && (typeof value.accessScope !== "string" || !/^[a-f0-9]{64}$/.test(value.accessScope))) ||
         !(
           value.expiresAt === null ||
           (typeof value.expiresAt === "number" && value.expiresAt > Date.now() / 1000)
@@ -72,7 +74,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
         throw new Error("Invalid session");
       }
       expiry.current = value.expiresAt;
-      currentAccess.accept(value.scope, value.expiresAt);
+      currentAccess.accept(value.scope + (value.accessScope ?? ""), value.expiresAt);
       setSession(value);
       setState("ready");
     } catch {
@@ -157,7 +159,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
             <BrowserPreferenceScope.Provider value={session.scope}>
               <WatchSessionContext.Provider value={session}>
                 <WatchSessionUpdateContext.Provider value={updateWatch}>
-                  <Fragment key={session.scope}>{children}</Fragment>
+                  <Fragment key={session.scope + (session.accessScope ?? "")}>{children}</Fragment>
                 </WatchSessionUpdateContext.Provider>
               </WatchSessionContext.Provider>
             </BrowserPreferenceScope.Provider>

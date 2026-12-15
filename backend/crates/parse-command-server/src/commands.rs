@@ -33,7 +33,8 @@ pub async fn list(
     let identity = app.headers_identity(&headers).await?;
     let effective = crate::station::effective_scope(app.store()?, &identity.owner).await?;
     let demo = app.config.intake.demo_fixture_assignments;
-    let fictional_roster = demo || app.config.intake.arrival_network.is_some();
+    let fictional_roster =
+        demo || app.config.intake.arrival_network.is_some() || crate::work::enabled(&app);
     let mut catalog = catalog(fictional_roster)?;
     let mut snapshot = crate::watch_context::read(&app.private.state, demo).await?;
     catalog

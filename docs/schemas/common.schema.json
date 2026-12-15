@@ -44,7 +44,8 @@
         "expiresAt": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
         "sessionExpiresAt": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
         "since": {"type": "string", "format": "date-time"},
-        "basis": {"enum": ["last_seen", "turnover", "default_24h"]}
+        "basis": {"enum": ["last_seen", "turnover", "default_24h"]},
+        "accessScope": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
       }
     },
     "Health": {

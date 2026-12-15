@@ -291,7 +291,8 @@ test("Viewer and admin reset only their own catch-up with the default, turnover 
     const { view, requests, pins, client, close } = watch(role);
     const invalidate = spyOn(client, "invalidateQueries");
     try {
-      const reset = await waitFor(() => view.getByRole("button", { name: "Reset my catch-up" }));
+      await view.findByText("Reset my catch-up", { selector: "button" });
+      const reset = view.getByRole("button", { name: "Reset my catch-up" });
       expect(reset).toHaveClass("btn", "btn-sm");
       expect(view.getByRole("region", { name: "Demo" }).textContent).toContain("Clears your reviews and sets 'since you were last here' to the chosen time. Demo only.");
       expect((view.getByRole("radio", { name: "0600Z today" }) as HTMLInputElement).checked).toBe(true);

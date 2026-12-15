@@ -36,7 +36,7 @@ test("scope settings retain saved unknown command IDs and persist an explicit em
     </QueryClientProvider>
   );
   try {
-    await waitFor(() => expect(view.getByLabelText("COMMAND-A")).toBeTruthy());
+    await waitFor(() => expect(view.queryByLabelText("COMMAND-A")).not.toBeNull());
     expect(view.getByLabelText(/SAVED-COMMAND/)).toBeChecked();
     expect(view.getByText(/source limit/)).toBeTruthy();
     fireEvent.click(view.getByLabelText("COMMAND-A"));

@@ -702,5 +702,90 @@
         }
       ]
     }
+  },
+  {
+    "route": "POST /api/v1/planning/decide",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "expectedVersion": 3,
+      "proposalId": "sample",
+      "decision": "reject"
+    }
+  },
+  {
+    "route": "POST /api/v1/planning/decide",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "expectedVersion": 3,
+      "proposalId": "sample",
+      "decision": "reject",
+      "actor": "forged"
+    }
+  },
+  {
+    "route": "POST /api/v1/work/review",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "taskId": "example",
+      "eventVersion": 1,
+      "expectedVersion": 2,
+      "currentVersionToken": "token"
+    }
+  },
+  {
+    "route": "POST /api/v1/work/review",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "taskId": "example",
+      "eventVersion": 1,
+      "expectedVersion": 2,
+      "currentVersionToken": "token",
+      "actor": "forged"
+    }
+  },
+  {
+    "route": "POST /api/v1/anchor/declare",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "expectedVersion": 3,
+      "logicalEventId": "example",
+      "versionId": "change",
+      "source": {
+        "messageKey": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@demo",
+        "factId": "a1"
+      },
+      "relationship": {
+        "kind": "amends",
+        "target": "original"
+      },
+      "effectiveAt": "2026-11-10T08:30:00Z",
+      "provenance": "Authored example"
+    }
+  },
+  {
+    "route": "POST /api/v1/anchor/declare",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "expectedVersion": 3,
+      "logicalEventId": "example",
+      "versionId": "change",
+      "source": {
+        "messageKey": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@demo",
+        "factId": "a1"
+      },
+      "relationship": {
+        "kind": "amends",
+        "target": "original"
+      },
+      "effectiveAt": "2026-11-10T08:30:00Z",
+      "provenance": "Authored example",
+      "actor": "forged"
+    }
   }
 ]

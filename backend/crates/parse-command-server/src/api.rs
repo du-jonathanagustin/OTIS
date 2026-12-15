@@ -124,7 +124,8 @@ impl App {
         let mut filters = if op == "timeline" && request.dataset == Dataset::Canonical {
             let roster = crate::commands::catalog(
                 self.config.intake.demo_fixture_assignments
-                    || self.config.intake.arrival_network.is_some(),
+                    || self.config.intake.arrival_network.is_some()
+                    || crate::work::enabled(self),
             )?;
             request.filters.timeline_validate(&roster.commands)?
         } else {
@@ -798,6 +799,7 @@ impl App {
         let mut filters = filters;
         let mut search_limited = false;
         let mut executed_mode = json!("browse");
+        let mut matched_keys = None;
         if !request.query.trim().is_empty() {
             let mut search_filters = request.filters.timeline_base();
             let mut candidate_filters = search_filters.validate()?;
@@ -821,6 +823,14 @@ impl App {
                 || results["messages"]
                     .as_array()
                     .is_some_and(|v| v.len() >= 20);
+            matched_keys = Some(
+                results["messages"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|v| v["sourceMessageId"].as_str().map(str::to_owned))
+                    .collect(),
+            );
             let pairs = results["messages"]
                 .as_array()
                 .into_iter()
@@ -857,7 +867,8 @@ impl App {
         let mut messages = Vec::new();
         let roster = crate::commands::catalog(
             self.config.intake.demo_fixture_assignments
-                || self.config.intake.arrival_network.is_some(),
+                || self.config.intake.arrival_network.is_some()
+                || crate::work::enabled(self),
         )?;
         {
             let store = self.store()?;
@@ -878,6 +889,25 @@ impl App {
                 messages.push(presentation::message(core, store, false, None, None).await?);
             }
         }
+        let current_events = if crate::work::enabled(self) {
+            crate::anchor_timeline::overlay(
+                self,
+                owner,
+                effective,
+                &request,
+                matched_keys.as_ref(),
+                crate::anchor_timeline::Rows {
+                    from: &from,
+                    to: &to,
+                    messages: &mut messages,
+                    items: &mut items,
+                    review: &mut review,
+                },
+            )
+            .await?
+        } else {
+            Vec::new()
+        };
         if items.len() + review.len() > 2048 {
             return Err(Error::new(
                 "resource_exhausted",
@@ -887,7 +917,7 @@ impl App {
         Ok(envelope(
             messages,
             "Resolved source times are displayed as extracted facts requiring review, not operational confirmation",
-            json!({"dataset":"canonical","executedMode":executed_mode,"timelineItems":items,"reviewItems":review,"from":from,"to":to,"windowLimited":hits.len()>100||search_limited,"messageLimit":100}),
+            json!({"dataset":"canonical","executedMode":executed_mode,"timelineItems":items,"reviewItems":review,"currentEvents":current_events,"from":from,"to":to,"windowLimited":hits.len()>100||search_limited,"messageLimit":100}),
         ))
     }
     pub async fn source_status(&self) -> Result<Value> {
@@ -1006,7 +1036,7 @@ pub struct Filters {
     pub movement_to: Option<String>,
 }
 impl Filters {
-    fn timeline_base(&self) -> Self {
+    pub(crate) fn timeline_base(&self) -> Self {
         let mut base = self.clone();
         base.command_ids.clear();
         base.unassigned_only = false;
@@ -1129,7 +1159,7 @@ impl Filters {
         }
         Ok(json!(filters))
     }
-    fn matches(&self, core: &Value) -> Result<bool> {
+    pub(crate) fn matches(&self, core: &Value) -> Result<bool> {
         self.validate()?;
         let commands = core["command_ids"].as_array();
         if self.no_commands {

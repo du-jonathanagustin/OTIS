@@ -60,6 +60,13 @@ pub async fn whoami(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<J
 }
 pub async fn session(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Json<Value>> {
     let identity = app.headers_identity(&headers).await?;
+    // Keep browser preferences stable while retiring queries on permission changes.
+    // An unassigned user must still be able to reach account and station settings.
+    let access = match crate::station::effective_scope(&app.private, &identity.owner).await {
+        Ok(scope) => scope.fingerprint,
+        Err(err) if err.code == "permission_denied" => crate::private::token_hash("restricted"),
+        Err(err) => return Err(err),
+    };
     let (since, basis) = crate::watch::since(&app, &headers, &identity.owner).await?;
     let (expires, session_expires) = if app.config.auth.mode == "oidc" {
         let (access, session) = app.auth.deadlines(cookie(&headers)).await?;
@@ -68,7 +75,7 @@ pub async fn session(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<
         (None, None)
     };
     Ok(Json(
-        json!({"identity":identity,"scope":crate::private::token_hash(&format!("{}\0{}",identity.owner,identity.role)),"expiresAt":expires,"sessionExpiresAt":session_expires,"mode":app.config.auth.mode,"since":since,"basis":basis}),
+        json!({"identity":identity,"scope":crate::private::token_hash(&format!("{}\0{}",identity.owner,identity.role)),"accessScope":access,"expiresAt":expires,"sessionExpiresAt":session_expires,"mode":app.config.auth.mode,"since":since,"basis":basis}),
     ))
 }
 pub async fn renew(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Json<Value>> {

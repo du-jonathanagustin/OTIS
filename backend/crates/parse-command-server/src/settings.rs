@@ -680,7 +680,11 @@ async fn save(
         ));
     }
     // Command-free settings must remain editable before the first source index exists.
-    let roster = crate::commands::catalog(app.config.intake.demo_fixture_assignments)?;
+    let roster = crate::commands::catalog(
+        app.config.intake.demo_fixture_assignments
+            || app.config.intake.arrival_network.is_some()
+            || crate::work::enabled(app),
+    )?;
     let needs_options = !settings.command_ids.is_empty()
         || settings
             .default_ships

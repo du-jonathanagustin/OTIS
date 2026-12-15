@@ -78,6 +78,18 @@
       "input": "urn:otis:contracts:1.0.0:account#/$defs/UserPatch",
       "output": "urn:otis:contracts:1.0.0:account#/$defs/UpdatedUser"
     },
+    "POST /api/v1/anchor/current": {
+      "input": "urn:otis:contracts:1.0.0:planning#/$defs/Filter",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/Current"
+    },
+    "POST /api/v1/anchor/declare": {
+      "input": "urn:otis:contracts:1.0.0:planning#/$defs/Declare",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/Declared"
+    },
+    "POST /api/v1/anchor/setup": {
+      "input": "urn:otis:contracts:1.0.0:planning#/$defs/Version",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/Started"
+    },
     "POST /api/v1/briefing": {
       "input": "urn:otis:contracts:1.0.0:briefing#/$defs/Request",
       "output": "urn:otis:contracts:1.0.0:briefing#/$defs/Response"
@@ -154,6 +166,26 @@
       "input": "urn:otis:contracts:1.0.0:notifications#/$defs/MarkRead",
       "output": "urn:otis:contracts:1.0.0:common#/$defs/Saved"
     },
+    "POST /api/v1/planning/decide": {
+      "input": "urn:otis:contracts:1.0.0:planning#/$defs/Decide",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/View"
+    },
+    "POST /api/v1/planning/personnel": {
+      "input": "urn:otis:contracts:1.0.0:planning#/$defs/Roster",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/View"
+    },
+    "POST /api/v1/planning/propose": {
+      "input": "urn:otis:contracts:1.0.0:planning#/$defs/Version",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/View"
+    },
+    "POST /api/v1/planning/read": {
+      "input": "urn:otis:contracts:1.0.0:common#/$defs/Empty",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/View"
+    },
+    "POST /api/v1/planning/setup": {
+      "input": "urn:otis:contracts:1.0.0:planning#/$defs/Version",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/View"
+    },
     "POST /api/v1/responsibilities": {
       "input": "urn:otis:contracts:1.0.0:account#/$defs/ResponsibilityInput",
       "output": "urn:otis:contracts:1.0.0:account#/$defs/ResponsibilityResult"
@@ -214,6 +246,30 @@
       "input": "urn:otis:contracts:1.0.0:watch-context#/$defs/Update",
       "output": "urn:otis:contracts:1.0.0:watch-context#/$defs/Response"
     },
+    "POST /api/v1/work/assign": {
+      "input": "urn:otis:contracts:1.0.0:planning#/$defs/Assign",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/TaskResponse"
+    },
+    "POST /api/v1/work/clock": {
+      "input": "urn:otis:contracts:1.0.0:planning#/$defs/Clock",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/Time"
+    },
+    "POST /api/v1/work/list": {
+      "input": "urn:otis:contracts:1.0.0:common#/$defs/Empty",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/Queue"
+    },
+    "POST /api/v1/work/progress": {
+      "input": "urn:otis:contracts:1.0.0:planning#/$defs/Progress",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/TaskResponse"
+    },
+    "POST /api/v1/work/review": {
+      "input": "urn:otis:contracts:1.0.0:planning#/$defs/ReadTask",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/TaskResponse"
+    },
+    "POST /api/v1/work/setup": {
+      "input": "urn:otis:contracts:1.0.0:common#/$defs/Empty",
+      "output": "urn:otis:contracts:1.0.0:planning#/$defs/Setup"
+    },
     "POST /api/v1/xnet/acknowledge": {
       "input": "urn:otis:contracts:1.0.0:xnet#/$defs/Acknowledge",
       "output": "urn:otis:contracts:1.0.0:common#/$defs/Saved"
@@ -242,14 +298,18 @@
   "httpError": "urn:otis:contracts:1.0.0:common#/$defs/Error",
   "connect": "urn:otis:contracts:1.0.0:connect",
   "documents": {
-    "backend/config/demo-intake.json": "urn:otis:contracts:1.0.0:intake-config",
     "backend/config/demo-compose-intake.json": "urn:otis:contracts:1.0.0:intake-config",
+    "backend/config/demo-intake.json": "urn:otis:contracts:1.0.0:intake-config",
+    "backend/config/priority-1/intake.json": "urn:otis:contracts:1.0.0:intake-config",
+    "backend/config/priority-1/sources.json": "urn:otis:contracts:1.0.0:planning#/$defs/Bindings",
+    "backend/config/priority-2/sources.json": "urn:otis:contracts:1.0.0:planning#/$defs/Bindings",
+    "backend/config/priority-3/personnel.json": "urn:otis:contracts:1.0.0:planning#/$defs/SavedPlan",
     "backend/config/watchdesk-demo.json": "urn:otis:contracts:1.0.0:demo-catalog",
-    "backend/search/model.json": "urn:otis:contracts:1.0.0:search-model",
-    "deploy/uds/versions.json": "urn:otis:contracts:1.0.0:uds-versions",
-    "deploy/uds/profiles/local-arm64.json": "urn:otis:contracts:1.0.0:uds-profile",
     "backend/config/xnet-high.json": "urn:otis:contracts:1.0.0:intake-config",
-    "backend/config/xnet-low.json": "urn:otis:contracts:1.0.0:intake-config"
+    "backend/config/xnet-low.json": "urn:otis:contracts:1.0.0:intake-config",
+    "backend/search/model.json": "urn:otis:contracts:1.0.0:search-model",
+    "deploy/uds/profiles/local-arm64.json": "urn:otis:contracts:1.0.0:uds-profile",
+    "deploy/uds/versions.json": "urn:otis:contracts:1.0.0:uds-versions"
   },
   "cli": {
     "status": "urn:otis:contracts:1.0.0:custody#/$defs/Status",
@@ -258,8 +318,8 @@
     "export": "urn:parse-command:icd:1.4.0:message"
   },
   "resources": {
+    "https://parse-command.local/schemas/settings.schema.json": "settings.schema.json",
     "urn:otis:contracts:1.0.0:account": "account.schema.json",
-    "urn:parse-command:icd:1.4.0:audit-event": "audit-event.schema.json",
     "urn:otis:contracts:1.0.0:briefing": "briefing.schema.json",
     "urn:otis:contracts:1.0.0:builder": "builder.schema.json",
     "urn:otis:contracts:1.0.0:calendar": "calendar.schema.json",
@@ -269,22 +329,23 @@
     "urn:otis:contracts:1.0.0:custody": "custody.schema.json",
     "urn:otis:contracts:1.0.0:demo-catalog": "demo-catalog.schema.json",
     "urn:otis:contracts:1.0.0:intake-config": "intake-config.schema.json",
-    "urn:parse-command:icd:1.4.0:message": "message.schema.json",
     "urn:otis:contracts:1.0.0:messages": "messages.schema.json",
     "urn:otis:contracts:1.0.0:notifications": "notifications.schema.json",
-    "urn:parse-command:icd:1.4.0:passage": "passage.schema.json",
+    "urn:otis:contracts:1.0.0:planning": "planning.schema.json",
     "urn:otis:contracts:1.0.0:preparation": "preparation.schema.json",
     "urn:otis:contracts:1.0.0:recommendations": "recommendations.schema.json",
     "urn:otis:contracts:1.0.0:search-deployment": "search-deployment.schema.json",
     "urn:otis:contracts:1.0.0:search-model": "search-model.schema.json",
     "urn:otis:contracts:1.0.0:settings-api": "settings-api.schema.json",
-    "https://parse-command.local/schemas/settings.schema.json": "settings.schema.json",
     "urn:otis:contracts:1.0.0:state-record": "state-record.schema.json",
     "urn:otis:contracts:1.0.0:summary": "summary.schema.json",
-    "urn:parse-command:icd:1.4.0:types": "types.schema.json",
     "urn:otis:contracts:1.0.0:uds-profile": "uds-profile.schema.json",
     "urn:otis:contracts:1.0.0:uds-versions": "uds-versions.schema.json",
     "urn:otis:contracts:1.0.0:watch-context": "watch-context.schema.json",
-    "urn:otis:contracts:1.0.0:xnet": "xnet.schema.json"
+    "urn:otis:contracts:1.0.0:xnet": "xnet.schema.json",
+    "urn:parse-command:icd:1.4.0:audit-event": "audit-event.schema.json",
+    "urn:parse-command:icd:1.4.0:message": "message.schema.json",
+    "urn:parse-command:icd:1.4.0:passage": "passage.schema.json",
+    "urn:parse-command:icd:1.4.0:types": "types.schema.json"
   }
 }

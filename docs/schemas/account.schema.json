@@ -146,7 +146,8 @@
         "login": {"anyOf": [{"$ref": "#/$defs/LoginWindow"}, {"type": "null"}]},
         "openBriefing": {"type": "boolean"},
         "stationAssignmentRequired": {"type": "boolean"},
-        "interests": {"anyOf": [{"$ref": "urn:otis:contracts:1.0.0:recommendations#/$defs/Preferences"}, {"type": "null"}]}
+        "interests": {"anyOf": [{"$ref": "urn:otis:contracts:1.0.0:recommendations#/$defs/Preferences"}, {"type": "null"}]},
+        "planningDemo": {"type": "boolean"}
       }
     },
     "Users": {

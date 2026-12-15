@@ -1,0 +1,780 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:planning",
+  "title": "Local Meridian task review, version history and training calendar",
+  "x-version": "1.0.0",
+  "$comment": "Select the named definition for the operation in catalog.json.",
+  "$defs": {
+    "Interval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end"],
+      "properties": {"start": {"type": "string", "format": "date-time"}, "end": {"type": "string", "format": "date-time"}}
+    },
+    "Person": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "qualifications", "availability"],
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "qualifications": {"anyOf": [{"type": "array", "items": {"type": "string"}}, {"type": "null"}]},
+        "availability": {"anyOf": [{"type": "array", "items": {"$ref": "#/$defs/Interval"}}, {"type": "null"}]}
+      }
+    },
+    "Event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "interval",
+        "personIds",
+        "requiredQualifications",
+        "fixed",
+        "sourceRef",
+        "version",
+        "validated",
+        "bufferBeforeMinutes",
+        "bufferAfterMinutes"
+      ],
+      "properties": {
+        "id": {"type": "string"},
+        "title": {"type": "string"},
+        "interval": {"anyOf": [{"$ref": "#/$defs/Interval"}, {"type": "null"}]},
+        "personIds": {"type": "array", "items": {"type": "string"}},
+        "requiredQualifications": {"anyOf": [{"type": "array", "items": {"type": "string"}}, {"type": "null"}]},
+        "fixed": {"type": "boolean"},
+        "sourceRef": {"type": "string"},
+        "version": {"type": "string"},
+        "validated": {"type": "boolean"},
+        "bufferBeforeMinutes": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "bufferAfterMinutes": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]}
+      }
+    },
+    "MoveRules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eventId", "window", "earliestStart", "durationMinutes", "gridMinutes"],
+      "properties": {
+        "eventId": {"type": "string"},
+        "window": {"$ref": "#/$defs/Interval"},
+        "earliestStart": {"type": "string", "format": "date-time"},
+        "durationMinutes": {"type": "integer", "minimum": 0},
+        "gridMinutes": {"type": "integer", "minimum": 0}
+      }
+    },
+    "Inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "people",
+        "events",
+        "rules",
+        "rosterObservedAt",
+        "rosterValidUntil",
+        "assessedAt",
+        "scheduleComplete",
+        "coverage"
+      ],
+      "properties": {
+        "people": {"type": "array", "items": {"$ref": "#/$defs/Person"}},
+        "events": {"type": "array", "items": {"$ref": "#/$defs/Event"}},
+        "rules": {"$ref": "#/$defs/MoveRules"},
+        "rosterObservedAt": {"type": "string", "format": "date-time"},
+        "rosterValidUntil": {"type": "string", "format": "date-time"},
+        "assessedAt": {"type": "string", "format": "date-time"},
+        "scheduleComplete": {"type": "boolean"},
+        "coverage": {"$ref": "#/$defs/Interval"}
+      }
+    },
+    "Collision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["personId", "eventIds", "overlap", "includesBuffer"],
+      "properties": {
+        "personId": {"type": "string"},
+        "eventIds": {
+          "type": "array",
+          "prefixItems": [{"type": "string"}, {"type": "string"}],
+          "minItems": 2,
+          "maxItems": 2,
+          "items": false
+        },
+        "overlap": {"$ref": "#/$defs/Interval"},
+        "includesBuffer": {"type": "boolean"}
+      }
+    },
+    "Assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "provisional", "collisions", "alternative", "explanation", "checkedStarts"],
+      "properties": {
+        "status": {"enum": ["clear", "feasible", "no_feasible_slot", "incomplete"]},
+        "provisional": {"type": "boolean"},
+        "collisions": {"type": "array", "items": {"$ref": "#/$defs/Collision"}},
+        "alternative": {"anyOf": [{"$ref": "#/$defs/Interval"}, {"type": "null"}]},
+        "explanation": {"type": "array", "items": {"type": "string"}},
+        "checkedStarts": {"type": "integer", "minimum": 0}
+      }
+    },
+    "Proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "inputVersion", "status", "alternative", "createdAt", "actor", "inputs", "assessment"],
+      "properties": {
+        "id": {"type": "string"},
+        "inputVersion": {"type": "string"},
+        "status": {"enum": ["pending", "accepted", "rejected"]},
+        "alternative": {"$ref": "#/$defs/Interval"},
+        "createdAt": {"type": "string", "format": "date-time"},
+        "actor": {"type": "string"},
+        "inputs": {"$ref": "#/$defs/Inputs"},
+        "assessment": {"$ref": "#/$defs/Assessment"}
+      }
+    },
+    "Decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposalId",
+        "decision",
+        "actor",
+        "recordedAt",
+        "inputVersion",
+        "rosterVersion",
+        "planVersion",
+        "reason"
+      ],
+      "properties": {
+        "proposalId": {"type": "string"},
+        "decision": {"enum": ["accept", "reject"]},
+        "actor": {"type": "string"},
+        "recordedAt": {"type": "string", "format": "date-time"},
+        "inputVersion": {"type": "string"},
+        "rosterVersion": {"type": "integer", "minimum": 0},
+        "planVersion": {"type": "integer", "minimum": 0},
+        "reason": {"type": "string"}
+      }
+    },
+    "EventSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messageKey", "contentHash", "factId"],
+      "properties": {
+        "messageKey": {"$ref": "urn:otis:contracts:1.0.0:common#/$defs/MessageKey"},
+        "contentHash": {"type": "string"},
+        "factId": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+      }
+    },
+    "DeclaredVersion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "source", "relationship", "effectiveAt", "interval", "provenance", "parsedReviewRequired"],
+      "properties": {
+        "id": {"type": "string"},
+        "source": {"$ref": "#/$defs/EventSource"},
+        "relationship": {"$ref": "#/$defs/Relationship"},
+        "effectiveAt": {"type": "string", "format": "date-time"},
+        "interval": {"anyOf": [{"$ref": "#/$defs/Interval"}, {"type": "null"}]},
+        "provenance": {"type": "string"},
+        "parsedReviewRequired": {"type": "boolean"}
+      }
+    },
+    "CurrentEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "logicalEventId",
+        "status",
+        "versionToken",
+        "current",
+        "original",
+        "previous",
+        "history",
+        "nextEffectiveAt",
+        "problems"
+      ],
+      "properties": {
+        "logicalEventId": {"type": "string"},
+        "status": {"$ref": "#/$defs/Status"},
+        "versionToken": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "current": {"anyOf": [{"$ref": "#/$defs/DeclaredVersion"}, {"type": "null"}]},
+        "original": {"anyOf": [{"$ref": "#/$defs/DeclaredVersion"}, {"type": "null"}]},
+        "previous": {"anyOf": [{"$ref": "#/$defs/DeclaredVersion"}, {"type": "null"}]},
+        "history": {"type": "array", "items": {"$ref": "#/$defs/DeclaredVersion"}},
+        "nextEffectiveAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "problems": {"type": "array", "items": {"$ref": "#/$defs/Problem"}}
+      }
+    },
+    "Evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sourceExcerpt",
+        "sourceStatus",
+        "factStatus",
+        "reviewFlags",
+        "sourceContacts",
+        "sourceType",
+        "commandIds",
+        "declaredBy",
+        "recordedAt"
+      ],
+      "properties": {
+        "sourceExcerpt": {"type": "string"},
+        "sourceStatus": {"type": "string"},
+        "factStatus": {"type": "string"},
+        "reviewFlags": {"type": "array", "items": {"type": "string"}},
+        "sourceContacts": {"type": "array", "items": {"type": "object"}},
+        "sourceType": {"type": "string"},
+        "commandIds": {"type": "array", "items": {"type": "string"}},
+        "declaredBy": {"type": "string"},
+        "recordedAt": {"type": "string", "format": "date-time"}
+      }
+    },
+    "EventHistory": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "versions",
+        "evidence",
+        "originalAction",
+        "reviewDueAt",
+        "reviewDueBasis",
+        "appliedToken",
+        "appliedStatus"
+      ],
+      "properties": {
+        "versions": {"type": "array", "items": {"$ref": "#/$defs/DeclaredVersion"}},
+        "evidence": {"type": "object", "additionalProperties": {"$ref": "#/$defs/Evidence"}},
+        "originalAction": {"type": "string"},
+        "reviewDueAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "reviewDueBasis": {"type": "string"},
+        "appliedToken": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "appliedStatus": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+      }
+    },
+    "Lineage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["events"],
+      "properties": {"events": {"type": "object", "additionalProperties": {"$ref": "#/$defs/EventHistory"}}}
+    },
+    "SourceRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messageKey", "factId"],
+      "properties": {
+        "messageKey": {"$ref": "urn:otis:contracts:1.0.0:common#/$defs/MessageKey"},
+        "factId": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+      }
+    },
+    "Binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "file", "sourceKey", "logicalEventId", "factId"],
+      "properties": {
+        "name": {"type": "string"},
+        "file": {"type": "string"},
+        "sourceKey": {"$ref": "urn:otis:contracts:1.0.0:common#/$defs/MessageKey"},
+        "logicalEventId": {"type": "string"},
+        "factId": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+      }
+    },
+    "Review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "responsibilityId", "source", "eventVersion", "recordedAt", "currentVersionToken"],
+      "properties": {
+        "actor": {"type": "string"},
+        "responsibilityId": {"type": "string"},
+        "source": {"$ref": "#/$defs/SourceRef"},
+        "eventVersion": {"type": "integer", "minimum": 0},
+        "recordedAt": {"type": "string", "format": "date-time"},
+        "currentVersionToken": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+      }
+    },
+    "TaskDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "recordedAt", "action", "reason", "before", "after"],
+      "properties": {
+        "actor": {"type": "string"},
+        "recordedAt": {"type": "string", "format": "date-time"},
+        "action": {"type": "string"},
+        "reason": {"type": "string"},
+        "before": {},
+        "after": {}
+      }
+    },
+    "Task": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "logicalEventId",
+        "version",
+        "eventVersion",
+        "source",
+        "action",
+        "commandId",
+        "responsibilityId",
+        "responsibilityName",
+        "ownerId",
+        "ownerName",
+        "personId",
+        "ruleId",
+        "assignmentReason",
+        "dueAt",
+        "dueBasis",
+        "start",
+        "end",
+        "sourceExcerpt",
+        "sourceContacts",
+        "sourceStatus",
+        "factStatus",
+        "reviewFlags",
+        "progress",
+        "reviews",
+        "history"
+      ],
+      "properties": {
+        "id": {"type": "string"},
+        "logicalEventId": {"type": "string"},
+        "version": {"type": "integer", "minimum": 0},
+        "eventVersion": {"type": "integer", "minimum": 0},
+        "source": {"$ref": "#/$defs/SourceRef"},
+        "action": {"type": "string"},
+        "commandId": {"type": "string"},
+        "responsibilityId": {"type": "string"},
+        "responsibilityName": {"type": "string"},
+        "ownerId": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "ownerName": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "personId": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "ruleId": {"type": "string"},
+        "assignmentReason": {"type": "string"},
+        "dueAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "dueBasis": {"type": "string"},
+        "start": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "end": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "sourceExcerpt": {"type": "string"},
+        "sourceContacts": {"type": "array", "items": {"type": "object"}},
+        "sourceStatus": {"type": "string"},
+        "factStatus": {"type": "string"},
+        "reviewFlags": {"type": "array", "items": {"type": "string"}},
+        "progress": {"type": "string"},
+        "reviews": {"type": "array", "items": {"$ref": "#/$defs/Review"}},
+        "history": {"type": "array", "items": {"$ref": "#/$defs/TaskDecision"}}
+      }
+    },
+    "Workflow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "scenarioId", "scenarioNow", "version", "tasks", "extensions"],
+      "properties": {
+        "schemaVersion": {"type": "integer", "minimum": 0},
+        "scenarioId": {"type": "string"},
+        "scenarioNow": {"type": "string", "format": "date-time"},
+        "version": {"type": "integer", "minimum": 0},
+        "tasks": {"type": "object", "additionalProperties": {"$ref": "#/$defs/Task"}},
+        "extensions": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "lineage": {"$ref": "#/$defs/Lineage"},
+            "planning": {"$ref": "#/$defs/SavedPlan"},
+            "clockHistory": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["actor", "recordedAt", "before", "after", "inputVersion"],
+                "properties": {
+                  "actor": {"type": "string"},
+                  "recordedAt": {"type": "string", "format": "date-time"},
+                  "before": {"type": "string", "format": "date-time"},
+                  "after": {"type": "string", "format": "date-time"},
+                  "inputVersion": {"type": "integer", "minimum": 1}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Status": {"enum": ["active", "cancelled", "pending", "unresolved"]},
+    "Problem": {
+      "enum": [
+        "empty_or_oversized",
+        "invalid_identity",
+        "invalid_time",
+        "conflicting_duplicate",
+        "original_count",
+        "missing_target",
+        "cycle",
+        "non_monotonic_effective_time",
+        "cancellation_has_interval",
+        "amendment_after_cancellation",
+        "conflicting_branches"
+      ]
+    },
+    "Relationship": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind"],
+          "properties": {"kind": {"const": "original"}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target"],
+          "properties": {"kind": {"enum": ["amends", "cancels"]}, "target": {"type": "string", "minLength": 1}}
+        }
+      ]
+    },
+    "Version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expectedVersion"],
+      "properties": {"expectedVersion": {"type": "integer", "minimum": 1}}
+    },
+    "Setup": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["configured", "version"],
+      "properties": {"configured": {"const": true}, "version": {"type": "integer", "minimum": 1}}
+    },
+    "Bindings": {"type": "array", "items": {"$ref": "#/$defs/Binding"}, "maxItems": 32},
+    "EventView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "logicalEventId",
+        "status",
+        "versionToken",
+        "current",
+        "original",
+        "previous",
+        "history",
+        "nextEffectiveAt",
+        "problems",
+        "evidence",
+        "canReview"
+      ],
+      "properties": {
+        "logicalEventId": {"type": "string"},
+        "status": {"$ref": "#/$defs/Status"},
+        "versionToken": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "current": {"anyOf": [{"$ref": "#/$defs/DeclaredVersion"}, {"type": "null"}]},
+        "original": {"anyOf": [{"$ref": "#/$defs/DeclaredVersion"}, {"type": "null"}]},
+        "previous": {"anyOf": [{"$ref": "#/$defs/DeclaredVersion"}, {"type": "null"}]},
+        "history": {"type": "array", "items": {"$ref": "#/$defs/DeclaredVersion"}},
+        "nextEffectiveAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "problems": {"type": "array", "items": {"$ref": "#/$defs/Problem"}},
+        "evidence": {"type": "object", "additionalProperties": {"$ref": "#/$defs/Evidence"}},
+        "canReview": {"type": "boolean"},
+        "taskId": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "taskVersion": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+        "eventVersion": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+        "reviewed": {"type": "boolean"},
+        "reviews": {"type": "array", "items": {"$ref": "#/$defs/Review"}},
+        "responsibilityName": {"type": "string"},
+        "ownerName": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+      }
+    },
+    "TaskView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "logicalEventId",
+        "version",
+        "eventVersion",
+        "source",
+        "action",
+        "commandId",
+        "responsibilityId",
+        "responsibilityName",
+        "ownerId",
+        "ownerName",
+        "personId",
+        "ruleId",
+        "assignmentReason",
+        "dueAt",
+        "dueBasis",
+        "start",
+        "end",
+        "sourceExcerpt",
+        "sourceContacts",
+        "sourceStatus",
+        "factStatus",
+        "reviewFlags",
+        "progress",
+        "reviews",
+        "history",
+        "reviewed",
+        "canAct",
+        "overdue"
+      ],
+      "properties": {
+        "id": {"type": "string"},
+        "logicalEventId": {"type": "string"},
+        "version": {"type": "integer", "minimum": 0},
+        "eventVersion": {"type": "integer", "minimum": 0},
+        "source": {"$ref": "#/$defs/SourceRef"},
+        "action": {"type": "string"},
+        "commandId": {"type": "string"},
+        "responsibilityId": {"type": "string"},
+        "responsibilityName": {"type": "string"},
+        "ownerId": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "ownerName": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "personId": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "ruleId": {"type": "string"},
+        "assignmentReason": {"type": "string"},
+        "dueAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "dueBasis": {"type": "string"},
+        "start": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "end": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "sourceExcerpt": {"type": "string"},
+        "sourceContacts": {"type": "array", "items": {"type": "object"}},
+        "sourceStatus": {"type": "string"},
+        "factStatus": {"type": "string"},
+        "reviewFlags": {"type": "array", "items": {"type": "string"}},
+        "progress": {"type": "string"},
+        "reviews": {"type": "array", "items": {"$ref": "#/$defs/Review"}},
+        "history": {"type": "array", "items": {"$ref": "#/$defs/TaskDecision"}},
+        "reviewed": {"type": "boolean"},
+        "canAct": {"type": "boolean"},
+        "overdue": {"type": "boolean"},
+        "currentEvent": {"$ref": "#/$defs/EventView"},
+        "instructionStatus": {"$ref": "#/$defs/Status"},
+        "remindersActive": {"type": "boolean"},
+        "currentVersionToken": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+      }
+    },
+    "TaskResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["item"],
+      "properties": {"item": {"$ref": "#/$defs/TaskView"}}
+    },
+    "Queue": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["configured", "canCoordinate", "scenarioId", "scenarioNow", "version", "items", "pendingSources"],
+      "properties": {
+        "configured": {"type": "boolean"},
+        "canCoordinate": {"type": "boolean"},
+        "scenarioId": {"type": "string", "minLength": 1},
+        "scenarioNow": {"type": "string", "format": "date-time"},
+        "version": {"type": "integer", "minimum": 0},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/TaskView"}},
+        "pendingSources": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "Current": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["configured", "canCoordinate", "scenarioId", "scenarioNow", "version", "items", "complete", "coverage"],
+      "properties": {
+        "configured": {"type": "boolean"},
+        "canCoordinate": {"type": "boolean"},
+        "scenarioId": {"type": "string", "minLength": 1},
+        "scenarioNow": {"type": "string", "format": "date-time"},
+        "version": {"type": "integer", "minimum": 0},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/EventView"}},
+        "complete": {"type": "boolean"},
+        "coverage": {"type": "string"}
+      }
+    },
+    "View": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "configured",
+        "canCoordinate",
+        "scenarioId",
+        "scenarioNow",
+        "version",
+        "currentEvent",
+        "assessment",
+        "inputs",
+        "inputVersion",
+        "datasetBasis",
+        "proposals",
+        "decisions"
+      ],
+      "properties": {
+        "configured": {"type": "boolean"},
+        "canCoordinate": {"type": "boolean"},
+        "scenarioId": {"type": "string", "minLength": 1},
+        "scenarioNow": {"type": "string", "format": "date-time"},
+        "version": {"type": "integer", "minimum": 0},
+        "currentEvent": {"$ref": "#/$defs/CurrentEvent"},
+        "assessment": {"anyOf": [{"$ref": "#/$defs/Assessment"}, {"type": "null"}]},
+        "inputs": {"anyOf": [{"$ref": "#/$defs/Inputs"}, {"type": "null"}]},
+        "inputVersion": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "datasetBasis": {"type": "string"},
+        "proposals": {"type": "array", "items": {"$ref": "#/$defs/Proposal"}},
+        "decisions": {"type": "array", "items": {"$ref": "#/$defs/Decision"}}
+      }
+    },
+    "Clock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expectedVersion", "scenarioNow"],
+      "properties": {
+        "expectedVersion": {"type": "integer", "minimum": 1},
+        "scenarioNow": {"type": "string", "format": "date-time"}
+      }
+    },
+    "Time": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "scenarioNow"],
+      "properties": {"version": {"type": "integer", "minimum": 1}, "scenarioNow": {"type": "string", "format": "date-time"}}
+    },
+    "ReadTask": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["taskId", "expectedVersion", "eventVersion"],
+      "properties": {
+        "taskId": {"type": "string", "minLength": 1},
+        "expectedVersion": {"type": "integer", "minimum": 1},
+        "eventVersion": {"type": "integer", "minimum": 1},
+        "currentVersionToken": {"type": "string", "minLength": 1}
+      }
+    },
+    "Assign": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["taskId", "expectedVersion", "eventVersion", "ownerId", "reason"],
+      "properties": {
+        "taskId": {"type": "string", "minLength": 1},
+        "expectedVersion": {"type": "integer", "minimum": 1},
+        "eventVersion": {"type": "integer", "minimum": 1},
+        "ownerId": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "reason": {"type": "string", "minLength": 1},
+        "currentVersionToken": {"type": "string", "minLength": 1}
+      }
+    },
+    "Progress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["taskId", "expectedVersion", "eventVersion", "progress", "reason"],
+      "properties": {
+        "taskId": {"type": "string", "minLength": 1},
+        "expectedVersion": {"type": "integer", "minimum": 1},
+        "eventVersion": {"type": "integer", "minimum": 1},
+        "progress": {"enum": ["not_started", "in_progress", "completed"]},
+        "reason": {"type": "string", "minLength": 1},
+        "currentVersionToken": {"type": "string", "minLength": 1}
+      }
+    },
+    "Filter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "messageKey": {"$ref": "urn:otis:contracts:1.0.0:common#/$defs/MessageKey"},
+        "logicalEventId": {"type": "string", "minLength": 1}
+      }
+    },
+    "Declare": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expectedVersion", "logicalEventId", "versionId", "source", "relationship", "effectiveAt", "provenance"],
+      "properties": {
+        "expectedVersion": {"type": "integer", "minimum": 1},
+        "logicalEventId": {"type": "string", "minLength": 1},
+        "versionId": {"type": "string", "minLength": 1},
+        "source": {"$ref": "#/$defs/SourceRef"},
+        "relationship": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "target"],
+          "properties": {"kind": {"enum": ["amends", "cancels"]}, "target": {"type": "string", "minLength": 1}}
+        },
+        "effectiveAt": {"type": "string", "format": "date-time"},
+        "provenance": {"type": "string", "minLength": 1}
+      }
+    },
+    "Declared": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["configured", "version", "duplicate", "item"],
+      "properties": {
+        "configured": {"const": true},
+        "version": {"type": "integer", "minimum": 1},
+        "duplicate": {"type": "boolean"},
+        "item": {"$ref": "#/$defs/EventView"}
+      }
+    },
+    "Started": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["configured", "version"],
+      "properties": {
+        "configured": {"const": true},
+        "version": {"type": "integer", "minimum": 1},
+        "item": {"$ref": "#/$defs/EventView"}
+      }
+    },
+    "Decide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expectedVersion", "proposalId", "decision"],
+      "properties": {
+        "expectedVersion": {"type": "integer", "minimum": 1},
+        "proposalId": {"type": "string", "minLength": 1},
+        "decision": {"enum": ["accept", "reject"]},
+        "reason": {"type": "string", "maxLength": 500}
+      }
+    },
+    "Roster": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["expectedVersion", "people", "rosterObservedAt", "rosterValidUntil"],
+      "properties": {
+        "expectedVersion": {"type": "integer", "minimum": 1},
+        "people": {"type": "array", "items": {"$ref": "#/$defs/Person"}, "minItems": 1, "maxItems": 64},
+        "rosterObservedAt": {"type": "string", "format": "date-time"},
+        "rosterValidUntil": {"type": "string", "format": "date-time"}
+      }
+    },
+    "SavedPlan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "rosterVersion",
+        "planVersion",
+        "people",
+        "rosterObservedAt",
+        "rosterValidUntil",
+        "localEvent",
+        "rules",
+        "coverage",
+        "scheduleComplete",
+        "proposals",
+        "decisions"
+      ],
+      "properties": {
+        "version": {"type": "integer", "minimum": 0},
+        "rosterVersion": {"type": "integer", "minimum": 0},
+        "planVersion": {"type": "integer", "minimum": 0},
+        "people": {"type": "array", "items": {"$ref": "#/$defs/Person"}},
+        "rosterObservedAt": {"type": "string", "format": "date-time"},
+        "rosterValidUntil": {"type": "string", "format": "date-time"},
+        "localEvent": {"$ref": "#/$defs/Event"},
+        "rules": {"$ref": "#/$defs/MoveRules"},
+        "coverage": {"$ref": "#/$defs/Interval"},
+        "scheduleComplete": {"type": "boolean"},
+        "proposals": {"type": "array", "items": {"$ref": "#/$defs/Proposal"}},
+        "decisions": {"type": "array", "items": {"$ref": "#/$defs/Decision"}}
+      }
+    }
+  }
+}

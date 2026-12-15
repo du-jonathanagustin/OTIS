@@ -137,7 +137,8 @@
         "arrivalNetworks": {
           "type": "object",
           "additionalProperties": {"type": "array", "items": {"enum": ["HIGH", "LOW"]}, "maxItems": 2, "uniqueItems": true}
-        }
+        },
+        "currentEvents": {"type": "array", "items": {"$ref": "urn:otis:contracts:1.0.0:planning#/$defs/EventView"}}
       }
     },
     "Results": {
