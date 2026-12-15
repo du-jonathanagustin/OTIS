@@ -67,6 +67,7 @@ not RFC email senders. The UI's issued-through date includes that entire day in 
 
 `meta` supplies `page`, `pageSize: 20`, `totalRecords`, `totalRelation`, optional
 `totalPages`, and opaque `currentPageToken` / `previousPageToken` / `nextPageToken`.
+A result that fits on one page omits `currentPageToken` and holds no read window.
 Tokens bind the owner, query, mode, filters and sort. Any change starts a new
 window. Browsing uses PIT plus `search_after`; counts are exact up to 10,000 and
 then explicitly have relation `gte`. PIT keepalive is 120 seconds. Previous pages

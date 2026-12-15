@@ -52,14 +52,25 @@ pub fn token(id: &str, page: usize) -> String {
     format!("{id}@{page}")
 }
 pub fn metadata(
-    id: &str,
+    id: Option<&str>,
     page: usize,
     total: u64,
     relation: &str,
     more: bool,
     scope: &str,
 ) -> Value {
-    json!({"currentPageToken":token(id,page),"previousPageToken":page.checked_sub(1).map(|v|token(id,v)),"nextPageToken":more.then(||token(id,page+1)),"page":page+1,"pageSize":PAGE_SIZE,"limit":PAGE_SIZE,"totalRecords":total,"totalRelation":relation,"totalPages":if relation=="eq" {Some(total.div_ceil(PAGE_SIZE as u64).max(1))}else{None},"countScope":scope})
+    let mut fields = json!({
+        "previousPageToken": id.and_then(|id|page.checked_sub(1).map(|v|token(id,v))),
+        "nextPageToken": id.filter(|_|more).map(|id|token(id,page+1)),
+        "page":page+1, "pageSize":PAGE_SIZE, "limit":PAGE_SIZE, "totalRecords":total,
+        "totalRelation":relation,
+        "totalPages":if relation=="eq" {Some(total.div_ceil(PAGE_SIZE as u64).max(1))}else{None},
+        "countScope":scope,
+    });
+    if let Some(id) = id {
+        fields["currentPageToken"] = json!(token(id, page));
+    }
+    fields
 }
 pub fn sort_documents(documents: &mut Vec<Value>, sort: Sort) -> Result<()> {
     if sort == Sort::Relevance {

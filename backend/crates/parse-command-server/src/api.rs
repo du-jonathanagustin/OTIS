@@ -294,7 +294,7 @@ impl App {
         let (id, page, mut state) = if let Some(value) = &request.page_token {
             let (id, page) = pagination::split_token(value)?;
             (
-                id.to_owned(),
+                Some(id),
                 page,
                 self.store()?.read_window(id, &fingerprint).await?,
             )
@@ -311,21 +311,7 @@ impl App {
                 .ok_or_else(Error::unavailable)?
                 .to_owned();
             let state = json!({"kind":"browse","pit":pit,"anchors":[[]]});
-            let stored = { self.store()?.put_read_window(&fingerprint, &state).await };
-            match stored {
-                Ok(id) => (id, 0, state),
-                Err(error) => {
-                    let _ = self
-                        .search
-                        .request(
-                            reqwest::Method::DELETE,
-                            "/_search/point_in_time",
-                            Some(json!({"pit_id":[pit]})),
-                        )
-                        .await;
-                    return Err(error);
-                }
-            }
+            (None, 0, state)
         };
         if state["kind"] != "browse" {
             return Err(Error::invalid("Invalid result page"));
@@ -334,57 +320,94 @@ impl App {
             .as_str()
             .ok_or_else(Error::unavailable)?
             .to_owned();
-        let after = state["anchors"]
-            .as_array()
-            .and_then(|v| v.get(page))
-            .ok_or_else(|| Error::invalid("Result page is not available"))?
-            .clone();
-        let response=self.search.template("","parse-command-messages-list-v2",json!({"filters":filters,"pit_id":pit,"after":after,"has_after":after.as_array().is_some_and(|v|!v.is_empty()),"sort":request.sort.browse()}),false).await?;
-        let hits = response["hits"]["hits"]
-            .as_array()
-            .ok_or_else(Error::unavailable)?;
-        let more = hits.len() > PAGE_SIZE;
-        if more {
-            let anchor = hits[PAGE_SIZE - 1]["sort"].clone();
-            let anchors = state["anchors"]
-                .as_array_mut()
+        // The first read owns its PIT until it returns a usable continuation.
+        let result: Result<(Value, bool)> = async {
+            let after = state["anchors"]
+                .as_array()
+                .and_then(|v| v.get(page))
+                .ok_or_else(|| Error::invalid("Result page is not available"))?
+                .clone();
+            let response = self
+                .search
+                .template(
+                    "",
+                    "parse-command-messages-list-v2",
+                    json!({
+                        "filters": filters,
+                        "pit_id": pit,
+                        "after": after,
+                        "has_after": after.as_array().is_some_and(|v| !v.is_empty()),
+                        "sort": request.sort.browse(),
+                    }),
+                    false,
+                )
+                .await?;
+            let hits = response["hits"]["hits"]
+                .as_array()
                 .ok_or_else(Error::unavailable)?;
-            if anchors.len() == page + 1 {
-                anchors.push(anchor);
-            } else if anchors.get(page + 1) != Some(&anchor) {
-                return Err(Error::unavailable());
-            }
-        }
-        self.store()?
-            .save_read_window(&id, &fingerprint, &state)
-            .await?;
-        let total = response["hits"]["total"]["value"]
-            .as_u64()
-            .ok_or_else(Error::unavailable)?;
-        let relation = response["hits"]["total"]["relation"]
-            .as_str()
-            .ok_or_else(Error::unavailable)?;
-        let mut messages = Vec::new();
-        let mut headers = serde_json::Map::new();
-        {
-            let store = self.store()?;
-            for hit in hits.iter().take(PAGE_SIZE) {
-                let core = &hit["_source"];
-                if !effective.matches(core)? || !request.filters.matches(core)? {
+            let more = hits.len() > PAGE_SIZE;
+            if more {
+                let anchor = hits[PAGE_SIZE - 1]["sort"].clone();
+                let anchors = state["anchors"]
+                    .as_array_mut()
+                    .ok_or_else(Error::unavailable)?;
+                if anchors.len() == page + 1 {
+                    anchors.push(anchor);
+                } else if anchors.get(page + 1) != Some(&anchor) {
                     return Err(Error::unavailable());
                 }
-                headers.insert(
-                    format!("{}@{}", text(core, "id"), text(core, "revision")),
-                    presentation::message_header(core),
-                );
-                messages.push(presentation::message(core, store, false, None, None).await?);
             }
+            let total = response["hits"]["total"]["value"]
+                .as_u64()
+                .ok_or_else(Error::unavailable)?;
+            let relation = response["hits"]["total"]["relation"]
+                .as_str()
+                .ok_or_else(Error::unavailable)?;
+            let mut messages = Vec::new();
+            let mut headers = serde_json::Map::new();
+            {
+                let store = self.store()?;
+                for hit in hits.iter().take(PAGE_SIZE) {
+                    let core = &hit["_source"];
+                    if !effective.matches(core)? || !request.filters.matches(core)? {
+                        return Err(Error::unavailable());
+                    }
+                    headers.insert(
+                        format!("{}@{}", text(core, "id"), text(core, "revision")),
+                        presentation::message_header(core),
+                    );
+                    messages.push(presentation::message(core, store, false, None, None).await?);
+                }
+            }
+            let window = match id {
+                Some(id) => {
+                    self.store()?
+                        .save_read_window(id, &fingerprint, &state)
+                        .await?;
+                    Some(id.to_owned())
+                }
+                None if more => Some(self.store()?.put_read_window(&fingerprint, &state).await?),
+                None => None,
+            };
+            let mut meta =
+                pagination::metadata(window.as_deref(), page, total, relation, more, "records");
+            meta["dataset"] = json!("canonical");
+            meta["executedMode"] = json!("browse");
+            meta["messageHeaders"] = json!(headers);
+            Ok((envelope(messages, "Canonical message page", meta), more))
         }
-        let mut meta = pagination::metadata(&id, page, total, relation, more, "records");
-        meta["dataset"] = json!("canonical");
-        meta["executedMode"] = json!("browse");
-        meta["messageHeaders"] = json!(headers);
-        Ok(envelope(messages, "Canonical message page", meta))
+        .await;
+        if id.is_none() && !matches!(result, Ok((_, true))) {
+            let _ = self
+                .search
+                .request(
+                    reqwest::Method::DELETE,
+                    "/_search/point_in_time",
+                    Some(json!({"pit_id":[pit]})),
+                )
+                .await;
+        }
+        result.map(|(body, _)| body)
     }
     async fn search_messages(
         &self,
@@ -403,7 +426,7 @@ impl App {
         if let Some(value) = &request.page_token {
             let (id, page) = pagination::split_token(value)?;
             let state = self.store()?.read_window(id, &fingerprint).await?;
-            return self.search_page(id, page, &state).await;
+            return self.search_page(Some(id), page, &state).await;
         }
         let mode = request.mode.as_str();
         let _permit = if mode != "keyword" {
@@ -486,10 +509,14 @@ impl App {
         });
         pagination::sort_documents(&mut documents, request.sort)?;
         let state = json!({"kind":"search","documents":documents,"excerpts":excerpts,"mode":mode,"windowLimited":hits.len()>=SEARCH_DEPTH,"staleHitsDropped":stale,"tookMs":response["took"],"snapshotAt":now(),"similarTo":request.similar_to});
-        let id = self.store()?.put_read_window(&fingerprint, &state).await?;
-        self.search_page(&id, 0, &state).await
+        let id = if documents.len() > PAGE_SIZE {
+            Some(self.store()?.put_read_window(&fingerprint, &state).await?)
+        } else {
+            None
+        };
+        self.search_page(id.as_deref(), 0, &state).await
     }
-    async fn search_page(&self, id: &str, page: usize, state: &Value) -> Result<Value> {
+    async fn search_page(&self, id: Option<&str>, page: usize, state: &Value) -> Result<Value> {
         if state["kind"] != "search" {
             return Err(Error::invalid("Invalid result page"));
         }

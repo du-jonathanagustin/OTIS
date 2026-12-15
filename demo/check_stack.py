@@ -43,7 +43,16 @@ def verify(args):
     key = None
     while pending and time.monotonic() < deadline:
         mode = pending[0]
-        result = api("/api/v1/messages/search", {"mode": mode, "query": marker + " reading room"})
+        try:
+            result = api("/api/v1/messages/search", {"mode": mode, "query": marker + " reading room"})
+        except HTTPError as error:
+            # Concurrent verification can fill the bounded inference pool. Retry
+            # this read until the original deadline without redelivering mail.
+            if error.code != 429:
+                raise
+            error.close()
+            time.sleep(1)
+            continue
         matches = [row["sourceMessageId"] for row in result["messages"]
                    if row["sourceMessageId"].split("@")[0] == digest]
         if not matches:

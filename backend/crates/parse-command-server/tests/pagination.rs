@@ -84,7 +84,7 @@ fn pagination_tokens_and_metadata_are_bounded_and_filters_are_literal() {
     for bad in ["bad@1", &format!("{}@10001", id), &format!("{}@-1", id)] {
         assert!(pagination::split_token(bad).is_err());
     }
-    let meta = pagination::metadata(&id, 0, 27, "eq", true, "records");
+    let meta = pagination::metadata(Some(&id), 0, 27, "eq", true, "records");
     assert_eq!(meta["pageSize"], 20);
     assert_eq!(meta["totalPages"], 2);
     assert!(meta["previousPageToken"].is_null());
@@ -99,4 +99,17 @@ fn pagination_tokens_and_metadata_are_bounded_and_filters_are_literal() {
             .contains(&json!({"terms":{"originator":["CCG 7"]}}))
     );
     assert!(serde_json::from_value::<ReadRequest>(json!({"sort":"arbitrary_script"})).is_err());
+}
+
+#[test]
+fn one_page_results_do_not_advertise_an_unusable_token() {
+    for count in [0, 1, 20] {
+        let page = pagination::metadata(None, 0, count, "eq", false, "records");
+        assert!(page.get("currentPageToken").is_none());
+        assert!(page["nextPageToken"].is_null());
+        assert!(page["previousPageToken"].is_null());
+    }
+    let last = pagination::metadata(Some("window"), 1, 21, "eq", false, "records");
+    assert_eq!(last["previousPageToken"], "window@0");
+    assert_eq!(last["currentPageToken"], "window@1");
 }
