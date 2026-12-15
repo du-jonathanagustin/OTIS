@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Run one suite from a clean checkout or a prepared developer environment.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+case "${1:-}" in
+  rust)
+    # Use the same compiler and libc as the release image.
+    image=$(awk '$1 == "FROM" && $2 ~ /^rust:/ {print $2; exit}' backend/Dockerfile)
+    [[ $image == rust:*@sha256:* ]]
+    podman run --rm -v "$PWD:/src:ro" --workdir /src/backend \
+      -e CARGO_TARGET_DIR=/tmp/target -e CARGO_PROFILE_TEST_DEBUG=0 \
+      -e CARGO_PROFILE_DEV_DEBUG=0 -e CARGO_INCREMENTAL=0 \
+      "docker.io/library/$image" sh -ec '
+        apk add --no-cache openssl python3
+        rustup component add clippy rustfmt
+        python3 tools/generate_types.py --check
+        cargo fmt --all --check
+        cargo clippy --locked --workspace --all-targets -- -D warnings
+        cargo test --locked --workspace
+      '
+    ;;
+  ui)
+    cd apps/watch-desk
+    export PATH="$PWD/ark/node_modules/.bin:$PATH"
+    bun --no-env-file --config=ark/pipeline/bunfig.toml ark/pipeline/typecheck.mjs
+    bun --no-env-file --config=ark/pipeline/bunfig.toml ark/pipeline/lint.mjs
+    bun --no-env-file --config=ark/pipeline/bunfig.toml --tsconfig-override=ark/pipeline/tsconfig.json \
+      test --preload ./ark/pipeline/test-setup.ts --timeout 15000 ./ui/src
+    NODE_ENV=production bun --no-env-file --config=ark/pipeline/bunfig.toml ark/pipeline/build-ui.ts
+    git diff --exit-code -- ui/src/gen ui/src/route-registry.generated.ts
+    ;;
+  contracts)
+    export PATH="$PWD/apps/watch-desk/ark/node_modules/.bin:$PATH"
+    python3 docs/tools/generate_connect_schema.py --check
+    python3 docs/tools/generate_contracts.py --check
+    python3 docs/tools/validate_contracts.py
+    python3 deploy/helm/tools/generate_schema.py --check
+    helm dependency build deploy/helm/otis --skip-refresh
+    for suite in backend/search backend/search/opensearch backend/tools docs/tools demo \
+                 scripts/mutation scripts/ci deploy/helm/tools deploy/uds/tools/tests; do
+      PYTHONPATH="$PWD/deploy/uds/tools" python3 -Werror -m unittest discover -s "$suite"
+    done
+    ;;
+  deploy)
+    helm dependency build deploy/helm/otis --skip-refresh
+    helm lint --strict deploy/helm/otis --namespace otis --values deploy/helm/example.yaml
+    python3 deploy/uds/tools/validate.py
+    ;;
+  *) echo "usage: $0 rust|ui|contracts|deploy" >&2; exit 2 ;;
+esac

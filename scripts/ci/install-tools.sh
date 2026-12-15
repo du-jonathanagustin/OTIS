@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Download verified Linux/amd64 tools into an isolated CI directory.
+set -euo pipefail
+[[ $(uname -sm) == "Linux x86_64" ]]
+out=${1:?provide a destination directory}
+mkdir -p "$out"
+out=$(realpath "$out")
+work=$(mktemp -d)
+cd "$work"
+fetch() {
+  curl --proto '=https' --proto-redir '=https' --retry 3 --fail --location --silent --show-error "$1" -o "$2"
+  printf '%s  %s\n' "$3" "$2" | sha256sum --check --strict
+}
+fetch https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz helm.tar.gz \
+  a7f81ce08007091b86d8bd696eb4d86b8d0f2e1b9f6c714be62f82f96a594496
+tar -xzf helm.tar.gz linux-amd64/helm
+install -m 0755 linux-amd64/helm "$out/helm"
+fetch https://github.com/defenseunicorns/uds-cli/releases/download/v0.38.0/uds-cli_v0.38.0_Linux_amd64 uds \
+  85e745bb957c5be8e40cf781b79382b7a2cb7bffdd02832e1adc2124e5035414
+install -m 0755 uds "$out/uds"
+if [[ ${2:-} == release ]]; then
+  fetch https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz syft.tar.gz \
+    ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
+  tar -xzf syft.tar.gz syft
+  install -m 0755 syft "$out/syft"
+fi
