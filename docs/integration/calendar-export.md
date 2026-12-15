@@ -18,9 +18,9 @@ individual occurrences in the requested window.
 
 Only use synthetic data. The [Compose overlay](../../compose.calendar.yml)
 places a disposable Radicale calendar on a private network with the server.
-It publishes no host ports. It uses the shared demo account and local HTTP.
+Radicale publishes no host ports. It uses the shared demo account and local HTTP.
 No production Outlook connection, email delivery or invitation service is
-involved. Prepare the pinned image before disconnecting.
+involved. Prepare the pinned images before disconnecting.
 
 From the repository root, with the usual local demo mail service available,
 create a private directory for the demo credentials once.
@@ -34,6 +34,14 @@ podman compose -f docker-compose.yml -f compose.calendar.yml up -d
 Use the same directory on subsequent runs. The setup script refuses to
 overwrite it. Reuse the two Compose files when stopping the stack. The
 calendar has a separate named volume.
+
+Open the [read-only week viewer](http://127.0.0.1:8523) on the same machine.
+Set `OTIS_CALENDAR_VIEWER_PORT` before starting Compose to change its port.
+The viewer refreshes every three seconds and displays UTC. **Latest event**
+jumps to the last event's week. Anyone on this machine can see the shared
+demo calendar. The proxy accepts only GET and HEAD on a single fixed calendar
+resource, adds the disposable credential internally and blocks writes. Keep
+the overlay off production hosts.
 
 After reviewing a selection, choose **Sync demo calendar**. The Rust server
 accepts at most 500 distinct event IDs and 128 KiB of JSON. It validates the

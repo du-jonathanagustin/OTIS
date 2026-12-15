@@ -31,6 +31,27 @@ services:
       retries: 6
       start_period: 5s
 
+  calendar-viewer:
+    image: docker.io/library/nginx:1.30.6-alpine-slim@sha256:f65ed258206d1eb6c4eb6141111715a2cf94ac0a4ec9675fc2da186f7aadb163
+    entrypoint: ["/bin/sh", "/viewer.sh"]
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:mode=1777,size=16m
+    volumes:
+      - ./demo/calendar-viewer/start.sh:/viewer.sh:ro
+      - ./demo/calendar-viewer/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./demo/calendar-viewer/html:/usr/share/nginx/html:ro
+      - ${OTIS_CALENDAR_DIR:?Run demo/calendar/setup.py first}/users:/run/calendar-users:ro
+    ports:
+      - "127.0.0.1:${OTIS_CALENDAR_VIEWER_PORT:-8523}:8080"
+    depends_on:
+      calendar:
+        condition: service_healthy
+    networks: [demo-calendar]
+
 networks:
   demo-calendar:
     internal: true
