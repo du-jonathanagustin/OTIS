@@ -1,0 +1,43 @@
+# One release per dedicated namespace with Istio sidecars and CNI policy enforcement.
+global:
+  architecture: arm64
+  # Change this non-secret identifier after rotating any mounted credential.
+  secretRevision: "1"
+mesh:
+  # Existing Istio Gateway, service account and workload label in its namespace.
+  namespace: istio-system
+  gateway: ""
+  serviceAccount: ""
+  app: ""
+  controlPlaneNamespace: istio-system
+  trustDomain: cluster.local
+  dnsNamespace: kube-system
+  dnsApp: kube-dns
+  # Private endpoint addresses as individual IPv4 /32 networks.
+  imapCidr: ""
+  issuerCidr: ""
+ui:
+  image: ""
+server:
+  image: ""
+  common:
+    host: ""
+    domain: ""
+    clientId: ""
+    imapHost: ""
+    imapPort: 993
+    issuer: ""
+  config:
+    requireStationAssignment: true
+    intake: {}
+search:
+  image: ""
+  bootstrapImage: ""
+  config:
+    releaseJob: true
+    storage:
+      size: 20Gi
+    jvm: "-Xms2g -Xmx2g -XX:MaxNewSize=384m -XX:G1PeriodicGCInterval=10000"
+    resources:
+      requests: {cpu: "1", memory: 4Gi}
+      limits: {cpu: "3", memory: 6Gi}

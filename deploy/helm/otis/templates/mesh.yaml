@@ -1,0 +1,67 @@
+{{- $mesh := .Values.mesh -}}
+{{- $ns := .Release.Namespace -}}
+{{- $tenant := printf "%s/ns/%s/sa" $mesh.trustDomain $ns -}}
+{{- $gateway := printf "%s/ns/%s/sa/%s" $mesh.trustDomain $mesh.namespace $mesh.serviceAccount -}}
+{{- $host := printf "%s.%s" .Values.server.common.host .Values.server.common.domain -}}
+{{- $config := .Values.server.config -}}
+{{- if eq $ns "default" }}{{ fail "OTIS needs a dedicated namespace" }}{{ end -}}
+{{- if eq $config.stateIndex $config.intake.custody_index }}{{ fail "Private and custody indices must differ" }}{{ end -}}
+{{- if eq $config.adminGroup $config.viewerGroup }}{{ fail "Use distinct OIDC role groups" }}{{ end -}}
+{{- if or (not $config.intake) (not .Values.search.config.releaseJob) }}{{ fail "An intake configuration and in-release search bootstrap are required" }}{{ end -}}
+{{- $namespace := lookup "v1" "Namespace" "" $ns -}}
+{{- if $namespace -}}
+  {{- if or (contains ".invalid" (toJson .Values)) (contains (repeat 64 "0") (toJson .Values)) -}}
+    {{- fail "Replace example endpoints and image digests before installation" -}}
+  {{- end -}}
+  {{- $labels := $namespace.metadata.labels | default dict -}}
+  {{- if and (ne (index $labels "istio-injection") "enabled") (empty (index $labels "istio.io/rev")) -}}
+    {{- fail "Istio sidecar injection must be enabled on the dedicated OTIS namespace" -}}
+  {{- end -}}
+{{- end -}}
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata: {name: otis}
+spec:
+  hosts: [{{ $host | quote }}]
+  gateways: [{{ printf "%s/%s" $mesh.namespace $mesh.gateway | quote }}]
+  http:
+    - route:
+        - destination:
+            host: web.{{ $ns }}.svc.cluster.local
+            port: {number: 8080}
+      timeout: 20s
+---
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata: {name: otis}
+spec:
+  mtls: {mode: STRICT}
+{{- range $app, $rule := dict
+      "ui" (dict "port" "8080" "from" (list $gateway))
+      "server" (dict "port" "8081" "from" (list (printf "%s/parse-command-ui" $tenant)))
+      "search" (dict "port" "9200" "from" (list (printf "%s/parse-command-server" $tenant) (printf "%s/parse-command-bootstrap" $tenant))) }}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata: {name: parse-command-{{ $app }}}
+spec:
+  selector:
+    matchLabels: {app: parse-command-{{ $app }}}
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: {{ $rule.from | toJson }}
+      to:
+        - operation: {ports: [{{ $rule.port | quote }}]}
+    {{- if eq $app "ui" }}
+    - from:
+        - source:
+            principals: [{{ printf "%s/parse-command-smoke" $tenant | quote }}]
+      to:
+        - operation:
+            ports: ["8080"]
+            methods: ["GET"]
+            paths: ["/healthz", "/api/ready", "/api/v1/auth/session"]
+    {{- end }}
+{{- end }}

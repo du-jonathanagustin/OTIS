@@ -57,6 +57,7 @@ spec:
     metadata:
       labels: {app: parse-command-server}
       annotations:
+        otis/secret-revision: {{ default "1" (default dict .Values.global).secretRevision | quote }}
         checksum/config: {{ $intake | toJson | sha256sum }}
     spec:
       {{- if .Values.common.idpGatewayIp }}
@@ -66,7 +67,7 @@ spec:
       {{- end }}
       serviceAccountName: parse-command-server
       automountServiceAccountToken: false
-      nodeSelector: {kubernetes.io/arch: arm64, kubernetes.io/os: linux}
+      nodeSelector: {kubernetes.io/arch: {{ default "arm64" (default dict .Values.global).architecture | quote }}, kubernetes.io/os: linux}
       terminationGracePeriodSeconds: 90
       securityContext:
         runAsNonRoot: true
@@ -88,7 +89,7 @@ spec:
             - {name: PARSE_COMMAND_DEPLOYMENT_PROFILE, value: uds}
             - {name: PARSE_COMMAND_DEMO_AUTO_ROLE, value: ""}
             - {name: PARSE_COMMAND_SEARCH_SECURITY_POLICY, value: uds_mesh_mtls}
-            - {name: PARSE_COMMAND_OIDC_ISSUER, value: {{ printf "https://sso.%s/realms/uds" .Values.common.domain | quote }}}
+            - {name: PARSE_COMMAND_OIDC_ISSUER, value: {{ default (printf "https://sso.%s/realms/uds" .Values.common.domain) .Values.common.issuer | quote }}}
             - {name: PARSE_COMMAND_OIDC_CLIENT_ID, value: {{ .Values.common.clientId | quote }}}
             - {name: PARSE_COMMAND_PUBLIC_URL, value: {{ printf "https://%s.%s" .Values.common.host .Values.common.domain | quote }}}
             - {name: PARSE_COMMAND_ADMIN_GROUP, value: {{ .Values.config.adminGroup | quote }}}
@@ -107,6 +108,7 @@ spec:
                 secretKeyRef: {name: {{ .Values.config.imapSecret }}, key: password}
           resources: {{ .Values.config.resources | toJson }}
           startupProbe:
+            timeoutSeconds: 4
             httpGet: {path: /api/health, port: 8081}
             failureThreshold: 30
             periodSeconds: 5
@@ -114,6 +116,7 @@ spec:
             httpGet: {path: /api/health, port: 8081}
             periodSeconds: 20
           readinessProbe:
+            timeoutSeconds: 4
             httpGet: {path: /api/ready, port: 8081}
             periodSeconds: 10
           volumeMounts:

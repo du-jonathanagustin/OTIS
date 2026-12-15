@@ -44,7 +44,7 @@ spec:
     spec:
       serviceAccountName: parse-command-search
       automountServiceAccountToken: false
-      nodeSelector: {kubernetes.io/arch: arm64, kubernetes.io/os: linux}
+      nodeSelector: {kubernetes.io/arch: {{ default "arm64" (default dict .Values.global).architecture | quote }}, kubernetes.io/os: linux}
       terminationGracePeriodSeconds: 90
       securityContext:
         runAsNonRoot: true
@@ -72,10 +72,12 @@ spec:
           resources: {{ .Values.config.resources | toJson }}
           startupProbe:
             exec: {command: [bash, -ec, "curl --fail --max-time 3 -s http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow > /dev/null"]}
+            timeoutSeconds: 5
             periodSeconds: 10
             failureThreshold: 60
           readinessProbe:
             exec: {command: [bash, -ec, "curl --fail --max-time 3 -s http://127.0.0.1:9200/_cluster/health?wait_for_status=yellow > /dev/null"]}
+            timeoutSeconds: 5
             periodSeconds: 10
           livenessProbe:
             tcpSocket: {port: 9200}

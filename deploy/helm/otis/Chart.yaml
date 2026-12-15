@@ -1,0 +1,20 @@
+apiVersion: v2
+name: otis
+description: OTIS web client, API, mailbox intake and local search for an Istio namespace
+type: application
+version: 0.1.0
+appVersion: "0.2.0"
+kubeVersion: ">=1.33.0-0"
+dependencies:
+  - name: parse-command-server
+    alias: server
+    version: 0.1.0
+    repository: file://../../uds/charts/server
+  - name: parse-command-ui
+    alias: ui
+    version: 0.1.0
+    repository: file://../../uds/charts/ui
+  - name: parse-command-opensearch
+    alias: search
+    version: 0.1.0
+    repository: file://../../uds/charts/opensearch

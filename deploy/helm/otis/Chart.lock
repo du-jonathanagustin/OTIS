@@ -1,0 +1,12 @@
+dependencies:
+- name: parse-command-server
+  repository: file://../../uds/charts/server
+  version: 0.1.0
+- name: parse-command-ui
+  repository: file://../../uds/charts/ui
+  version: 0.1.0
+- name: parse-command-opensearch
+  repository: file://../../uds/charts/opensearch
+  version: 0.1.0
+digest: sha256:4aeecc8235e471c081218c1d974fe6ae41ede37ad0e223ac11860f2be6455211
+generated: "2026-12-15T13:26:17.416842452-05:00"

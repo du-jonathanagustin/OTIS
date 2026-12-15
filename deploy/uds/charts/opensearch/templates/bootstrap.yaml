@@ -1,11 +1,16 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
+  {{- if .Values.config.releaseJob }}
+  # In the combined release the API waits for this job before becoming ready.
+  name: parse-command-bootstrap-{{ .Release.Revision }}
+  {{- else }}
   name: parse-command-bootstrap
   annotations:
     helm.sh/hook: post-install,post-upgrade
     helm.sh/hook-weight: "10"
     helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+  {{- end }}
 spec:
   backoffLimit: 3
   activeDeadlineSeconds: 900
@@ -18,7 +23,7 @@ spec:
     spec:
       serviceAccountName: parse-command-bootstrap
       automountServiceAccountToken: false
-      nodeSelector: {kubernetes.io/arch: arm64, kubernetes.io/os: linux}
+      nodeSelector: {kubernetes.io/arch: {{ default "arm64" (default dict .Values.global).architecture | quote }}, kubernetes.io/os: linux}
       restartPolicy: Never
       securityContext:
         runAsNonRoot: true
@@ -26,6 +31,34 @@ spec:
         runAsGroup: 65532
         fsGroup: 65532
         seccompProfile: {type: RuntimeDefault}
+      {{- if .Values.config.releaseJob }}
+      initContainers:
+        - name: wait-for-search
+          image: {{ .Values.bootstrapImage | quote }}
+          command: ["/usr/bin/python", "-I", "-B", "-c"]
+          args:
+            - |
+              import http.client, json, time
+              for attempt in range(120):
+                  connection = http.client.HTTPConnection("opensearch", 9200, timeout=3)
+                  try:
+                      connection.request("GET", "/_cluster/health")
+                      response = connection.getresponse()
+                      if response.status == 200 and json.loads(response.read(65536))["status"] in ("green", "yellow"):
+                          break
+                  except (OSError, http.client.HTTPException, ValueError, KeyError):
+                      pass
+                  finally:
+                      connection.close()
+                  time.sleep(3)
+              else:
+                  raise SystemExit("Search did not become ready")
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources: {{ .Values.config.bootstrapResources | toJson }}
+      {{- end }}
       containers:
         - name: bootstrap
           image: {{ .Values.bootstrapImage | quote }}

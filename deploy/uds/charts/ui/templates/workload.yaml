@@ -32,7 +32,7 @@ spec:
     spec:
       serviceAccountName: parse-command-ui
       automountServiceAccountToken: false
-      nodeSelector: {kubernetes.io/arch: arm64, kubernetes.io/os: linux}
+      nodeSelector: {kubernetes.io/arch: {{ default "arm64" (default dict .Values.global).architecture | quote }}, kubernetes.io/os: linux}
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532

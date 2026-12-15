@@ -142,6 +142,12 @@ Parser contributors should start with the [parsed-message ICD](docs/ICD.md)
 and [JSON Schemas](docs/schemas/README.md). Operational acceptance examples and
 manual-derived knowledge remain outside Git; see the backend and test-data guides.
 
+## Kubernetes deployment with Helm
+
+The [OTIS Helm chart](deploy/helm/README.md) installs the web client, Rust API,
+mail intake, OpenSearch, inference bootstrap and smoke test in a dedicated
+Istio namespace. It shares workload templates with the UDS bundle.
+
 ## UDS deployment
 
 Deploy the UDS platform first, then install the OTIS application bundle into it.

@@ -1,0 +1,44 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: parse-command-smoke}
+automountServiceAccountToken: false
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: parse-command-smoke
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 120
+  template:
+    metadata:
+      labels: {app: parse-command-smoke}
+      annotations:
+        sidecar.istio.io/nativeSidecar: "true"
+    spec:
+      restartPolicy: Never
+      serviceAccountName: parse-command-smoke
+      automountServiceAccountToken: false
+      nodeSelector: {kubernetes.io/arch: {{ .Values.global.architecture | quote }}, kubernetes.io/os: linux}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: smoke
+          image: {{ .Values.search.bootstrapImage | quote }}
+          command: ["/usr/bin/python", "-I", "-B", "-c"]
+          args:
+            - |
+{{ .Files.Get "files/smoke.py" | indent 14 }}
+          securityContext:
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 100m, memory: 96Mi}

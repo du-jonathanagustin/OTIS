@@ -1,0 +1,96 @@
+{{- $mesh := .Values.mesh -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: otis-default-deny}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ $mesh.dnsNamespace | quote }}}
+          podSelector:
+            matchLabels: {k8s-app: {{ $mesh.dnsApp | quote }}}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ $mesh.controlPlaneNamespace | quote }}}
+          podSelector:
+            matchLabels: {app: istiod}
+      ports: [{protocol: TCP, port: 15012}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: parse-command-ui}
+spec:
+  podSelector:
+    matchLabels: {app: parse-command-ui}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ $mesh.namespace | quote }}}
+          podSelector:
+            matchLabels: {app: {{ $mesh.app | quote }}}
+        - podSelector:
+            matchLabels: {app: parse-command-smoke}
+      ports: [{protocol: TCP, port: 8080}]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {app: parse-command-server}
+      ports: [{protocol: TCP, port: 8081}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: parse-command-server}
+spec:
+  podSelector:
+    matchLabels: {app: parse-command-server}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: parse-command-ui}
+      ports: [{protocol: TCP, port: 8081}]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {app: parse-command-search}
+      ports: [{protocol: TCP, port: 9200}]
+    - to:
+        - ipBlock: {cidr: {{ $mesh.imapCidr | quote }}}
+      ports: [{protocol: TCP, port: {{ .Values.server.common.imapPort }}}]
+    - to:
+        - ipBlock: {cidr: {{ $mesh.issuerCidr | quote }}}
+      ports: [{protocol: TCP, port: 443}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: parse-command-search}
+spec:
+  podSelector:
+    matchLabels: {app: parse-command-search}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels: {app: parse-command-server}
+        - podSelector:
+            matchLabels: {app: parse-command-bootstrap}
+      ports: [{protocol: TCP, port: 9200}]
+{{- range $app, $dest := dict "bootstrap" (dict "app" "search" "port" 9200) "smoke" (dict "app" "ui" "port" 8080) }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: parse-command-{{ $app }}}
+spec:
+  podSelector:
+    matchLabels: {app: parse-command-{{ $app }}}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {app: parse-command-{{ $dest.app }}}
+      ports: [{protocol: TCP, port: {{ $dest.port }}}]
+{{- end }}
