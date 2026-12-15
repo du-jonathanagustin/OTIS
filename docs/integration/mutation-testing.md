@@ -94,15 +94,16 @@ until one detects the change or all pass. It uses a process group and timeout
 for every subprocess. Run only in disposable development environments.
 
 - Rust covers selected functions under `backend/crates/*/src`. It skips
-  macros, constant expressions, generated types and test code. The 43
-  executables use the normal test selection. The separate live OpenSearch
-  and external corpus checks are outside this campaign.
-- The UI uses the 325 Bun tests in 70 files. A batch enables a single mutation
+  macros, constant expressions, generated types and test code. The default campaign
+  uses the normal test selection. The optional OpenSearch pass also runs
+  the ignored integration cases against a disposable node. Supply external
+  corpus fixtures separately.
+- The UI uses the Bun test files under `ui/src`. A batch enables a single mutation
   per test case and records whether the case executed that expression.
   Import-time or uncertain results are rechecked in fresh per-file processes.
   The campaign excludes generated code, test helpers and the Ark framework.
 - Python covers backend search and migration tools, contract tooling,
-  demo helpers, UDS tooling and the Helm smoke test. It runs 13 test files.
+  demo helpers, UDS tooling, candidate verification and the Helm smoke test.
   Some scripts only run during packaging or a live deployment.
 - These checks do not cover the retained Go reference, third-party code,
   chart templates or every possible mutation operator.

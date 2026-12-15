@@ -173,7 +173,7 @@ def prepare(work, mode):
                     skip in item for skip in (".test.", "generated.", "/gen/", "/test-utils/")):
                 instrument(dest, relative, dest.suffix[1:], manifest)
         if mode == "python" and item.endswith(".py") and not relative.name.startswith("test_"):
-            if item.startswith(("backend/tools/", "backend/search/", "docs/tools/", "demo/",
+            if item.startswith(("backend/tools/", "backend/search/", "docs/tools/", "demo/", "scripts/ci/",
                                 "deploy/helm/otis/files/", "deploy/uds/tools/")) and "/tests/" not in item:
                 instrument(dest, relative, "py", manifest)
     if mode == "rust":

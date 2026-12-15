@@ -34,7 +34,7 @@ def suites(root, mode, target):
                 "--timeout", "15000", "./" + str(test.relative_to(cwd))]
     else:
         for folder in ("backend/search", "backend/search/opensearch", "backend/tools",
-                       "docs/tools", "demo", "deploy/uds/tools/tests", "deploy/helm/tools"):
+                       "docs/tools", "demo", "scripts/ci", "deploy/uds/tools/tests", "deploy/helm/tools"):
             for test in sorted((root / folder).glob("test_*.py")):
                 yield str(test.relative_to(root)), root, [
                     sys.executable, "-m", "unittest", "discover", "-s", folder, "-p", test.name, "-f"]
