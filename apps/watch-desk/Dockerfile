@@ -47,8 +47,11 @@ RUN bun --no-env-file --config=/src/ark/pipeline/bunfig.toml \
 
 FROM nginx:1.30.6-alpine-slim@sha256:f65ed258206d1eb6c4eb6141111715a2cf94ac0a4ec9675fc2da186f7aadb163 AS runtime
 COPY --from=ui /src/ui/build /usr/share/nginx/html
-COPY deploy/nginx.conf /etc/nginx/nginx.conf
+COPY --chmod=0644 deploy/nginx.conf /etc/nginx/nginx.conf
+# The base nginx entrypoint reads /etc/resolv.conf and renders the DNS include
+# on the writable tmpfs, even with a non-root user and read-only root filesystem.
+COPY --chmod=0644 deploy/resolver.conf.template /etc/nginx/templates/resolver.conf.template
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 NGINX_ENVSUBST_OUTPUT_DIR=/tmp
 USER 65532:65532
 EXPOSE 8080
-HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=6 CMD wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1
-ENTRYPOINT ["nginx", "-g", "daemon off;"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=6 CMD wget -Y off -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

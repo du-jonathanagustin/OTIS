@@ -28,6 +28,16 @@ curl http://127.0.0.1:8080/api/health
 curl http://127.0.0.1:8080/api/v1/source/status
 ```
 
+Open the demo at `http://127.0.0.1:8080`. If you change `WATCH_DESK_PORT`,
+use that port in the browser. An explicit `PARSE_COMMAND_PUBLIC_URL` overrides
+the default and must match the browser origin exactly.
+
+The local web image reads the container's DNS servers at startup and renders
+`/tmp/resolver.conf` on its writable tmpfs. Keep service discovery enabled on
+the shared application network when running with Podman or Docker. To verify
+the proxy, check `/api/health` through the web port. The nginx `/healthz`
+endpoint checks only the web process.
+
 Register/deploy the approved model through `backend/search/deploy.py` **before the
 server first creates the passages index on a fresh volume**. The deployment tool
 compares index generation metadata and refuses an existing incompatible index;
