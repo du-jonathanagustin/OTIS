@@ -118,6 +118,9 @@ type. Extracted tasking requires human review, and missing or uncertain values
 remain explicit. Production Outlook/Exchange authentication and TLS integration
 require separate implementation and acceptance; the demo exercises SMTP/IMAP.
 
+[Calendar export](docs/integration/calendar-export.md) supports offline iCalendar downloads
+and an optional isolated CalDAV demo.
+
 ## Repository guide
 
 | Path | Contents |

@@ -58,6 +58,21 @@ pub struct BuilderSave {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct CalendarSyncRequest {
+    pub ics: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct CalendarSyncReply {
+    pub synced: i64,
+    pub created: i64,
+    pub updated: i64,
+    pub calendar: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct CommonReady {
     pub publication_ready: bool,
     pub model_ready: bool,

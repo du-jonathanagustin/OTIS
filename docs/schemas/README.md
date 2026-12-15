@@ -17,6 +17,7 @@ transport-level errors are outside the JSON interface.
 | Search and deployment | [Model](search-model.schema.json), [deployment](search-deployment.schema.json), [UDS profile](uds-profile.schema.json), [versions](uds-versions.schema.json) |
 | Application and identity | [Common](common.schema.json), [account](account.schema.json), [settings API](settings-api.schema.json), [settings document](settings.schema.json) |
 | Watch Desk | [Messages](messages.schema.json), [briefing](briefing.schema.json), [context](watch-context.schema.json), [notifications](notifications.schema.json), [recommendations](recommendations.schema.json), [private message drafts](builder.schema.json) |
+| Calendar | [Local demo sync](calendar.schema.json) |
 | Local generation | [Summary and model requests](summary.schema.json) |
 | Connect RPC | [Generated canonical JSON and method index](connect.schema.json), [decoded preparation](preparation.schema.json) |
 

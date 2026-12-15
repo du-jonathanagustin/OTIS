@@ -86,6 +86,10 @@
       "input": "urn:otis:contracts:1.0.0:account#/$defs/ResponsibilityInput",
       "output": "urn:otis:contracts:1.0.0:account#/$defs/ResponsibilityResult"
     },
+    "POST /api/v1/calendar/outlook-sync": {
+      "input": "urn:otis:contracts:1.0.0:calendar#/$defs/SyncRequest",
+      "output": "urn:otis:contracts:1.0.0:calendar#/$defs/SyncReply"
+    },
     "POST /api/v1/changes/list": {
       "input": "urn:otis:contracts:1.0.0:briefing#/$defs/ChangesRequest",
       "output": "urn:otis:contracts:1.0.0:briefing#/$defs/Changes"
@@ -228,6 +232,7 @@
     "urn:parse-command:icd:1.4.0:audit-event": "audit-event.schema.json",
     "urn:otis:contracts:1.0.0:briefing": "briefing.schema.json",
     "urn:otis:contracts:1.0.0:builder": "builder.schema.json",
+    "urn:otis:contracts:1.0.0:calendar": "calendar.schema.json",
     "urn:otis:contracts:1.0.0:catalog": "catalog.schema.json",
     "urn:otis:contracts:1.0.0:common": "common.schema.json",
     "urn:otis:contracts:1.0.0:connect": "connect.schema.json",

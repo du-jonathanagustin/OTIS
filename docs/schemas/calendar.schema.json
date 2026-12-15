@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:calendar",
+  "title": "Local demo calendar sync",
+  "x-version": "1.0.0",
+  "$defs": {
+    "SyncRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ics"],
+      "properties": {
+        "ics": {"type": "string", "minLength": 1, "maxLength": 131072, "description": "UTF-8 iCalendar. The entire JSON body is limited to 128 KiB."}
+      },
+      "x-rust": true
+    },
+    "SyncReply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["synced", "created", "updated", "calendar"],
+      "properties": {
+        "synced": {"type": "integer", "minimum": 1, "maximum": 500},
+        "created": {"type": "integer", "minimum": 0, "maximum": 500},
+        "updated": {"type": "integer", "minimum": 0, "maximum": 500},
+        "calendar": {"type": "string", "minLength": 1}
+      },
+      "x-rust": true
+    }
+  }
+}

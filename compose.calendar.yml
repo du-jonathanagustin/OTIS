@@ -1,0 +1,38 @@
+# Optional disposable calendar for a local demo only.
+services:
+  server:
+    env_file:
+      - ${OTIS_CALENDAR_DIR:?Run demo/calendar/setup.py first}/server.env
+    environment:
+      PARSE_COMMAND_DEMO_CALENDAR_ENABLED: "true"
+      PARSE_COMMAND_DEMO_CALENDAR_URL: http://calendar:5232/library/otis/
+      PARSE_COMMAND_DEMO_CALENDAR_USER: library
+    depends_on:
+      calendar:
+        condition: service_healthy
+    networks:
+      - demo-mail
+      - application
+      - demo-calendar
+  calendar:
+    image: docker.io/tomsquest/docker-radicale:3.5.4.0@sha256:99a1145aafab55f211389a303a553109d06ff2c00f634847a52b8561bd01f172
+    environment:
+      TZ: UTC
+    volumes:
+      - ./demo/calendar/config:/config/config:ro
+      - ${OTIS_CALENDAR_DIR:?Run demo/calendar/setup.py first}/users:/config/users:ro
+      - calendar-data:/data
+    networks:
+      - demo-calendar
+    healthcheck:
+      test: ["CMD-SHELL", "wget -S -q -O /dev/null http://127.0.0.1:5232/ 2>&1 | grep -q 'HTTP/1.[01] [24]'"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 5s
+
+networks:
+  demo-calendar:
+    internal: true
+volumes:
+  calendar-data:

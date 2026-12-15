@@ -11,6 +11,50 @@ pub struct Config {
     pub listen: String,
     pub auto_role: Option<String>,
     pub allow_fixtures: bool,
+    pub demo_calendar: Option<DemoCalendar>,
+}
+// Deliberately not Debug: configuration includes a server-side credential.
+#[derive(Clone)]
+pub struct DemoCalendar {
+    pub url: reqwest::Url,
+    pub user: String,
+    pub password: String,
+}
+impl DemoCalendar {
+    pub fn from_values(
+        flag: &str,
+        endpoint: &str,
+        user: &str,
+        password: &str,
+    ) -> Result<Option<Self>> {
+        // Calendar writes require the explicit environment opt-in, not fixture defaults.
+        if flag != "true" || endpoint.is_empty() {
+            return Ok(None);
+        }
+        let url = reqwest::Url::parse(endpoint)
+            .map_err(|_| Error::config("Invalid demo calendar configuration"))?;
+        if url.scheme() != "http"
+            || !matches!(url.host_str(), Some("calendar" | "localhost" | "127.0.0.1"))
+            || !url.username().is_empty()
+            || url.password().is_some()
+            || url.query().is_some()
+            || url.fragment().is_some()
+            || user.is_empty()
+            || user.len() > 64
+            || !user
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+            || url.path() != format!("/{user}/otis/")
+            || password.is_empty()
+        {
+            return Err(Error::config("Invalid demo calendar configuration"));
+        }
+        Ok(Some(Self {
+            url,
+            user: user.into(),
+            password: password.into(),
+        }))
+    }
 }
 fn demo_flag(value: &str, configured: bool) -> Result<bool> {
     match value {
@@ -69,7 +113,19 @@ impl Config {
             &search,
             &intake.opensearch_url,
         )?;
+        let demo_calendar = DemoCalendar::from_values(
+            &get("PARSE_COMMAND_DEMO_CALENDAR_ENABLED", ""),
+            &get("PARSE_COMMAND_DEMO_CALENDAR_URL", ""),
+            &get("PARSE_COMMAND_DEMO_CALENDAR_USER", ""),
+            &get("PARSE_COMMAND_DEMO_CALENDAR_PASSWORD", ""),
+        )?;
+        if demo_calendar.is_some() && (profile != "local" || auth.mode != "local_demo") {
+            return Err(Error::config(
+                "Demo calendar sync requires local demo authentication",
+            ));
+        }
         Ok(Self {
+            demo_calendar,
             intake,
             search: search.trim_end_matches('/').into(),
             state_index: get(

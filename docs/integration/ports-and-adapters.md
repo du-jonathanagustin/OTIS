@@ -12,6 +12,7 @@ direction independently of the network-free contract tests.
 | Generate one summary | Server worker | Source, Model | Hash-verified preserved text through App and a local chat service through Ai |
 | Recommend messages | Shift page HTTP handler | Catalog | OpenSearch vector search and station-scoped canonical reads |
 | Update a private draft | Authenticated draft handler | Pure revision and change rules | Server-owned ID and conditional storage write |
+| Split a calendar export into event resources | Authenticated local demo HTTP handler | Pure iCalendar validation and UID mapping | Local CalDAV adapter |
 
 The application decides whether to stage, reject, retry, or advance a cursor.
 Adapters own credentials, protocol limits, serialization, timeouts,

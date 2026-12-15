@@ -1,3 +1,4 @@
+import { CalendarOutlook } from "../components/calendar-outlook";
 import { AppButton, Notice, TextInput } from "../components/ui";
 import { CalendarParamsProvider, useCalendarParams } from "../components/calendar-params";
 import { BrowserPreferenceScope, CalendarPreferencesProvider } from "../components/calendar-preferences";
@@ -130,6 +131,13 @@ function CalendarPage() {
           value={query}
           placeholder="Search"
           onChange={(event) => update("q", event.target.value)}
+        />
+        <CalendarOutlook
+          date={date}
+          selectedShips={ships}
+          commands={roster.isError ? [] : roster.data?.commands ?? []}
+          dataset={dataset}
+          returnTo={returnTo}
         />
         <div className="join" aria-label="Calendar view">
           <AppButton

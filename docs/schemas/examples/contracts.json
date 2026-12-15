@@ -486,5 +486,44 @@
         }
       }
     }
+  },
+  {
+    "route": "POST /api/v1/calendar/outlook-sync",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "ics": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:library\r\nDTSTAMP:20261215T120000Z\r\nDTSTART:20261216T120000Z\r\nSUMMARY:Reading room\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    }
+  },
+  {
+    "route": "POST /api/v1/calendar/outlook-sync",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "ics": "invalid",
+      "url": "http://example.invalid"
+    }
+  },
+  {
+    "route": "POST /api/v1/calendar/outlook-sync",
+    "side": "output",
+    "valid": true,
+    "value": {
+      "synced": 1,
+      "created": 1,
+      "updated": 0,
+      "calendar": "library"
+    }
+  },
+  {
+    "route": "POST /api/v1/calendar/outlook-sync",
+    "side": "output",
+    "valid": false,
+    "value": {
+      "synced": 501,
+      "created": 501,
+      "updated": 0,
+      "calendar": "library"
+    }
   }
 ]

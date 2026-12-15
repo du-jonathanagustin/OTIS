@@ -296,6 +296,17 @@ export interface BuilderSave {
   "remove"?: boolean;
 }
 
+export interface CalendarSyncRequest {
+  "ics": string;
+}
+
+export interface CalendarSyncReply {
+  "synced": number;
+  "created": number;
+  "updated": number;
+  "calendar": string;
+}
+
 export interface Catalog {
   "version": "1.0.0";
   "dialect": "https://json-schema.org/draft/2020-12/schema";
@@ -1411,6 +1422,7 @@ export interface HttpOperations {
   "PATCH /api/v1/users/{id}": { input: AccountUserPatch; output: AccountUpdatedUser };
   "POST /api/v1/briefing": { input: BriefingRequest; output: BriefingResponse };
   "POST /api/v1/briefing/responsibilities": { input: AccountResponsibilityInput; output: AccountResponsibilityResult };
+  "POST /api/v1/calendar/outlook-sync": { input: CalendarSyncRequest; output: CalendarSyncReply };
   "POST /api/v1/changes/list": { input: BriefingChangesRequest; output: BriefingChanges };
   "POST /api/v1/commands/list": { input: CommonEmpty; output: BriefingCommands };
   "POST /api/v1/message-drafts": { input: BuilderSave; output: BuilderShelf };

@@ -4,6 +4,7 @@ pub mod proto {
 }
 pub mod auth;
 pub mod builder;
+pub mod calendar;
 pub mod casualties;
 pub mod changes;
 pub mod commands;
