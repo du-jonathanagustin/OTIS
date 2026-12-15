@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 FROM node:24.11.1-bookworm-slim AS node-tools
-FROM oven/bun:1.4.2 AS ui
+FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS ui
 COPY --from=node-tools /usr/local/bin/node /usr/local/bin/node
 ENV PATH="/opt/ark-toolchain/node_modules/.bin:${PATH}"
 WORKDIR /src

@@ -20,7 +20,7 @@ import {
   type ReactNode,
 } from "react";
 import {
-  Calendar,
+  Calendar as CalendarWrapper,
   type EventProps,
   type EventWrapperProps,
   type DayLayoutFunction,
@@ -41,6 +41,13 @@ import { calendarLanes, useCalendarMeasurements } from "./calendar-layout";
 import { inShipColumns, shipResources, type ShipResource } from "./calendar-resources";
 import { calendarGridWidth, openingScrollTime, useOpeningScroll, useCalendarOverflow } from "./calendar-viewport";
 import { useCalendarFocus } from "./calendar-focus";
+
+// Date and view come from the URL, and selection navigates to the reader.
+// Use react-big-calendar's controlled implementation directly. Its optional
+// uncontrollable 7 wrapper still creates elements with legacy JSX metadata.
+const Calendar = (CalendarWrapper as typeof CalendarWrapper & {
+  ControlledComponent: typeof CalendarWrapper;
+}).ControlledComponent;
 
 export interface LocalCalendarEvent {
   id: string;
