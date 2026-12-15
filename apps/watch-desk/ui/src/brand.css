@@ -164,7 +164,7 @@
   --font-body-stack: system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono-stack: "IBM Plex Mono", "Courier New", Courier, monospace;
   --font-ship-stack: Impact, Eurostile, "Arial Black", sans-serif;
-  --font-hull-stack: "ITC Machine", "Machine ITC", "MachineITC", monospace;
+  --font-hull-stack: "OTIS Hull", "ITC Machine", "Machine ITC", "MachineITC", monospace;
   --brand-space-1: 4px;
   --brand-space-2: 8px;
   --brand-space-3: 12px;

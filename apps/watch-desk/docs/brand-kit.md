@@ -72,7 +72,7 @@ browser preferences, not server settings or account-wide preferences.
 | Body and headings | `system-ui, -apple-system, "Segoe UI", sans-serif` | Reading baseline: 16px with 1.5 line height; headings use size and weight for hierarchy |
 | Raw message text, identifiers, times, and status labels | `"IBM Plex Mono", "Courier New", Courier, monospace` | Bundled regular/bold faces; preserve source spacing where required; tabular time displays |
 | Ship names | `Impact, Eurostile, "Arial Black", sans-serif` | Display face reserved for ship identity |
-| Supplied hull numbers | `"ITC Machine", "Machine ITC", "MachineITC", monospace` | White letters with `2px 2px 0 #11171D` shadow: a crisp offset, with no blur |
+| Supplied hull numbers | `"OTIS Hull", "ITC Machine", "Machine ITC", "MachineITC", monospace` | White letters with `2px 2px 0 #11171D` shadow: a crisp offset, with no blur |
 
 Body text and headings restore the application's original system sans-serif
 stack in the maritime and Vice appearances. Windows retains its Segoe UI stack.
@@ -83,11 +83,30 @@ M-5216.5. Use the shared font roles rather than page-specific font declarations.
 IBM Plex Mono 2.5.0 is bundled locally under the SIL Open Font License, with
 regular and bold WOFF2 files. No external font service is required. The About
 page links to the shipped license; see the [font provenance](licenses/ibm-plex-mono.md).
-Other stacks use fonts installed on the reader's device and otherwise fall back
-in order. Naming ITC Machine in CSS does not make the font available; its exact
-letterforms require a licensed local installation or an appropriately licensed
-webfont added to the application. The monospace fallback is not an ITC Machine
-substitute. The same availability constraint applies to the ship display faces.
+Other display stacks use fonts installed on the reader's device and fall back
+in order.
+
+### Optional licensed hull lettering
+
+The UI requests upright ITC Machine at CSS weight 400 for supplied hull
+identifiers. Check A–Z, 0–9, spaces, hyphens and any additional punctuation
+used by your source. The exact vendor cut and version are pending approval.
+No ITC font file or license is included. Obtain written coverage for self-hosted
+web use, offline installations and distribution from the
+[distributor](https://www.myfonts.com/collections/machine-font-itc).
+Record the permitted style, font version, digest and redistribution terms in
+the deployment inventory. Keep the file out of the repository and images.
+
+Mount the licensed WOFF2 read-only at
+`/usr/share/nginx/html/fonts/itc-machine.woff2` in the UI container. The
+`OTIS Hull` face in `ui/index.html` checks local installations before the
+same-origin URL. Both Nginx configurations return 404 for an absent asset,
+allowing the monospace fallback. No external font service is contacted.
+
+Use a clean browser without locally installed Machine fonts. Inspect rendered
+fonts on a supplied `HullNumber`, confirm the asset digest and white lettering
+with the crisp shadow in all themes, then repeat with the mount removed to
+check fallback legibility. Verify the actual licensed face before sign-off.
 
 ## Ship identity
 
