@@ -1,4 +1,5 @@
 //! Application use cases. Adapters depend on these ports, never the reverse.
+pub mod accounts;
 pub mod anchor_lineage;
 pub mod calendar;
 pub mod drafts;

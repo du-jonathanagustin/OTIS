@@ -42,7 +42,7 @@ pub async fn list(
         .retain(|command| effective.command_visible(&command.id));
     snapshot.context.default_ships.retain(|id| {
         if id == "unassigned:" {
-            effective.include_unassigned && !effective.match_none
+            effective.visibility.includes_unassigned() && !effective.visibility.is_empty()
         } else {
             id.strip_prefix("unit:")
                 .is_some_and(|id| effective.command_visible(id))

@@ -11,10 +11,11 @@ use serde_json::{Value, json};
 mod support;
 fn scope(ids: Option<Vec<String>>) -> station::ResolvedScope {
     station::ResolvedScope {
-        assigned_commands: ids,
-        include_unassigned: false,
-        message_types: Some(vec!["OPTASK COMMS".into()]),
-        match_none: false,
+        visibility: parse_command_application::accounts::Visibility::new(
+            ids,
+            false,
+            Some(vec!["OPTASK COMMS".into()]),
+        ),
         fingerprint: "station-a".into(),
         context: json!({}),
     }
@@ -233,8 +234,8 @@ async fn native_profile_metadata_persists_and_station_profiles_only_narrow_prefe
     let effective = station::effective_scope(&app.private, "demo:dev-user")
         .await
         .unwrap();
-    assert_eq!(effective.assigned_commands, Some(vec!["ship-a".into()]));
-    assert!(!effective.include_unassigned);
+    assert_eq!(effective.visibility.commands().unwrap(), ["ship-a"]);
+    assert!(!effective.visibility.includes_unassigned());
     assert!(!effective.matches(&core("other", "r1", "ship-b")).unwrap());
     let identity = parse_command_server::api::role_identity("viewer").unwrap();
     assert_eq!(

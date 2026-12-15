@@ -5,51 +5,11 @@ use crate::{
     private::{now, text, token_hash},
 };
 use axum::{Json, extract::State, http::HeaderMap};
+pub use parse_command_application::accounts::MessageScope;
 use parse_command_state::{Record, Store};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, sync::Arc};
-#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MessageScope {
-    pub all_commands: bool,
-    pub command_ids: Vec<String>,
-    pub include_unassigned: bool,
-    #[serde(default)]
-    pub responsibility_ids: Vec<String>,
-}
-impl Default for MessageScope {
-    fn default() -> Self {
-        Self {
-            all_commands: true,
-            command_ids: vec![],
-            include_unassigned: true,
-            responsibility_ids: vec![],
-        }
-    }
-}
-impl MessageScope {
-    pub fn validate(&self) -> Result<()> {
-        if self.command_ids.len() > 32
-            || self
-                .command_ids
-                .iter()
-                .any(|id| id.trim().is_empty() || id.len() > 256)
-        {
-            return Err(Error::invalid(
-                "Select at most 32 exact command IDs of at most 256 bytes",
-            ));
-        }
-        if self.responsibility_ids.len() > 32
-            || self.responsibility_ids.iter().any(|id| {
-                id.trim().is_empty() || id.len() > 128 || id.chars().any(char::is_control)
-            })
-        {
-            return Err(Error::invalid("Select at most 32 responsibility profiles"));
-        }
-        Ok(())
-    }
-}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

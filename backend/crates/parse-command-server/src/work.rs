@@ -153,7 +153,7 @@ pub async fn save(app: &App, previous: &Document, workflow: &Workflow) -> Result
     Ok(())
 }
 pub fn can_act(task: &Task, actor: &Identity) -> bool {
-    actor.role == "admin" || task.owner_id.as_deref() == Some(&actor.owner)
+    actor.is_admin() || task.owner_id.as_deref() == Some(&actor.owner)
 }
 pub fn reviewed(task: &Task) -> bool {
     task.reviews
@@ -383,7 +383,7 @@ pub async fn synchronize(app: &App, actor: &Identity) -> Result<Vec<String>> {
         let core = match app.search.canonical(id, revision).await {
             Ok(core) => core,
             Err(error) if error.code == "not_found" => {
-                if actor.role == "admin" {
+                if actor.is_admin() {
                     pending.push(binding.name);
                 }
                 continue;

@@ -87,11 +87,7 @@ impl App {
     pub async fn scope(&self, key: &str, owner: &str) -> Result<()> {
         let effective = crate::station::effective_scope(self.store()?, owner).await?;
         if key.starts_with("legacy:") {
-            if effective.assigned_commands.is_some()
-                || effective.message_types.is_some()
-                || !effective.include_unassigned
-                || effective.match_none
-            {
+            if !effective.unrestricted() {
                 return Err(Error::new(
                     "permission_denied",
                     "Legacy fixtures cannot satisfy the selected station scope",
@@ -140,12 +136,7 @@ impl App {
                 .await?;
         }
         if request.dataset == Dataset::Legacy {
-            if effective.assigned_commands.is_some()
-                || effective.message_types.is_some()
-                || !effective.include_unassigned
-                || effective.match_none
-                || op == "similar"
-            {
+            if !effective.unrestricted() || op == "similar" {
                 return Err(Error::new(
                     "permission_denied",
                     "Legacy fixtures cannot satisfy the selected station scope",
@@ -226,7 +217,7 @@ impl App {
         }?;
         if result.get("meta").is_some() {
             result["meta"]["stationContext"] = effective.context.clone();
-            result["meta"]["effectiveScope"] = json!({"allCommands":effective.assigned_commands.is_none(),"commandIds":effective.assigned_commands.as_deref().unwrap_or_default(),"includeUnassigned":effective.include_unassigned,"messageTypes":effective.message_types,"matchNone":effective.match_none});
+            result["meta"]["effectiveScope"] = effective.context["effectiveScope"].clone();
         }
         Ok(result)
     }
@@ -986,6 +977,13 @@ pub struct Identity {
     #[serde(skip)]
     pub owner: String,
 }
+impl Identity {
+    pub fn is_admin(&self) -> bool {
+        parse_command_application::accounts::Role::from_account(&self.role, true)
+            == parse_command_application::accounts::Role::Admin
+    }
+}
+
 pub fn role_identity(role: &str) -> Result<Identity> {
     match role {
         "user" | "viewer" => Ok(Identity {

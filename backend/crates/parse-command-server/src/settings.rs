@@ -230,7 +230,7 @@ impl Settings {
     }
 }
 pub fn admin(identity: &Identity) -> Result<()> {
-    if identity.role != "admin" {
+    if !identity.is_admin() {
         return Err(Error::new(
             "permission_denied",
             "Administrator access required",
@@ -333,7 +333,7 @@ pub async fn execute(
     match operation {
         "get" => {
             let (mut settings, doc) = shared(store).await?;
-            if identity.role != "admin" {
+            if !identity.is_admin() {
                 settings.ai = None;
             }
             Ok(json!({"settings":settings,"revision":revision(&doc)}))

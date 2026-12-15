@@ -1,19 +1,36 @@
 //! Profile metadata shares native authentication's stable user records and ownership.
 pub use crate::private::{random_token, token_hash as digest};
-use crate::{
-    Error, Result,
-    api::App,
-    station::{Assignment, AssignmentPatch},
-};
+use crate::{Error, Result, api::App};
 use axum::{
     Json,
     extract::{Path, State},
     http::HeaderMap,
 };
-use parse_command_state::Store;
+use parse_command_application::accounts::{
+    self, AssignmentChange, ChangeError, InvalidProfile, Role,
+};
+use parse_command_state::{Record, Store};
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::sync::Arc;
+
+impl From<InvalidProfile> for Error {
+    fn from(value: InvalidProfile) -> Self {
+        match value {
+            InvalidProfile::Invalid(reason) => Self::invalid(reason),
+            InvalidProfile::AssignmentRequired => Self::new(
+                "permission_denied",
+                "Your account needs a station assignment from an administrator",
+            ),
+            InvalidProfile::RevisionExhausted => Self::new(
+                "resource_exhausted",
+                "Station assignment revision limit reached",
+            ),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct User {
@@ -32,14 +49,9 @@ pub struct User {
 }
 impl User {
     pub fn permissions(&self) -> Vec<&'static str> {
-        if !self.active {
-            return vec![];
-        }
-        match self.role.as_str() {
-            "admin" => vec!["schedule:read", "draft:write", "users:manage"],
-            "viewer" => vec!["schedule:read", "draft:write"],
-            _ => vec![],
-        }
+        Role::from_account(&self.role, self.active)
+            .permissions()
+            .to_vec()
     }
     pub fn require(&self, permission: &str) -> Result<()> {
         if self.permissions().contains(&permission) {
@@ -74,17 +86,12 @@ impl Default for Settings {
 }
 impl Settings {
     pub fn validate(&self) -> Result<()> {
-        if self.timezone.parse::<chrono_tz::Tz>().is_err()
-            || !matches!(self.calendar_refresh_seconds, 0 | 30 | 60 | 300)
-            || !matches!(
-                self.default_calendar_view.as_str(),
-                "day" | "week" | "month"
-            )
-        {
+        if self.timezone.parse::<chrono_tz::Tz>().is_err() {
             return Err(Error::invalid(
                 "Choose a supported timezone, refresh interval and calendar view",
             ));
         }
+        accounts::validate_calendar(self.calendar_refresh_seconds, &self.default_calendar_view)?;
         self.message_scope.validate()?;
         Ok(())
     }
@@ -100,16 +107,19 @@ pub async fn account(store: &Store, owner: &str) -> Result<User> {
         .get("user", owner)
         .await?
         .ok_or_else(|| Error::new("not_found", "Account not found"))?;
-    let p = &doc.record.payload;
+    decode_user(&doc.record)
+}
+fn decode_user(row: &Record) -> Result<User> {
+    let p = &row.payload;
     Ok(User {
-        id: owner.into(),
+        id: row.key.clone(),
         username: crate::private::text(p, "username").into(),
         display_name: p["displayName"]
             .as_str()
             .unwrap_or(crate::private::text(p, "username"))
             .into(),
         email: crate::private::text(p, "email").into(),
-        role: doc.record.category,
+        role: row.category.clone(),
         active: p["enabled"] == true,
         created_at: crate::private::text(p, "created_at").into(),
         last_login_at: p["last_login"].as_str().map(str::to_owned),
@@ -173,7 +183,8 @@ pub async fn users(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<Js
     let identity = app.headers_identity(&headers).await?;
     crate::settings::admin(&identity)?;
     let docs = app.private.state.list("user", vec![], 1000).await?;
-    let mut items = Vec::new();
+    // Search can lag a conditional update. Read current account records by key.
+    let mut items = Vec::with_capacity(docs.len());
     for doc in docs {
         items.push(account(&app.private.state, &doc.record.key).await?);
     }
@@ -188,35 +199,91 @@ pub async fn update_user(
     let identity = app.headers_identity(&headers).await?;
     crate::settings::admin(&identity)?;
     let before = account(&app.private.state, &id).await?;
-    if matches!(update.station_assignment, AssignmentPatch::Keep) {
+    let Some(change) = AssignmentChange::plan(update.station_assignment, before.station_revision)?
+    else {
         return Ok(Json(json!({"user":before})));
-    }
-    let assignment = match &update.station_assignment {
-        AssignmentPatch::Keep => before.station_assignment.clone(),
-        AssignmentPatch::Clear => None,
-        AssignmentPatch::Set(input) => {
-            input.validate()?;
-            crate::responsibilities::resolve(&app.private.state, &input.responsibility_ids).await?;
-            Some(Assignment {
-                details: input.clone(),
-                revision: before.station_revision + 1,
-                source: "admin".into(),
-            })
-        }
     };
-    app.private.state.update("user",&id,|old|{
-        let mut row=old.cloned().ok_or(parse_command_state::Error("state_missing"))?;
-        if row.payload["stationRevision"].as_u64().unwrap_or(0)!=before.station_revision {return Err(parse_command_state::Error("state_conflict"));}
-        row.payload["epoch"]=json!(row.payload["epoch"].as_u64().unwrap_or(0)+1);
-        if !matches!(update.station_assignment,AssignmentPatch::Keep) {
-            row.payload["stationAssignment"]=json!(assignment);
-            row.payload["stationRevision"]=json!(before.station_revision+1);
-        }
-        let mut audit=row.payload["access_audit"].as_array().cloned().unwrap_or_default();
-        audit.push(json!({"actor":identity.owner,"at":crate::private::now(),"action":"profile_updated","stationAssignment":assignment}));
-        if audit.len()>100 {audit.remove(0);}
-        row.payload["access_audit"]=json!(audit);
-        Ok(row)
-    }).await?;
-    Ok(Json(json!({"user":account(&app.private.state,&id).await?})))
+    if let Some(assignment) = change.assignment() {
+        crate::responsibilities::resolve(
+            &app.private.state,
+            &assignment.details.responsibility_ids,
+        )
+        .await?;
+    }
+    let at = crate::private::now();
+    let saved = app
+        .private
+        .state
+        .update("user", &id, |old| {
+            persist_assignment(old, &change, &identity.owner, &at)
+        })
+        .await?;
+    Ok(Json(json!({"user":decode_user(&saved.record)?})))
+}
+
+fn persist_assignment(
+    old: Option<&Record>,
+    change: &AssignmentChange,
+    actor: &str,
+    at: &str,
+) -> parse_command_state::Result<Record> {
+    let mut row = old
+        .cloned()
+        .ok_or(parse_command_state::Error("state_missing"))?;
+    let revision = row.payload["stationRevision"].as_u64().unwrap_or(0);
+    let epoch = row.payload["epoch"].as_u64().unwrap_or(0);
+    let next = change
+        .next_epoch(revision, epoch)
+        .map_err(|err| match err {
+            ChangeError::Conflict => parse_command_state::Error("state_conflict"),
+            ChangeError::EpochExhausted => parse_command_state::Error("state_capacity"),
+        })?;
+    row.payload["epoch"] = json!(next);
+    row.payload["stationAssignment"] = json!(change.assignment());
+    row.payload["stationRevision"] = json!(change.revision());
+    let mut audit = row.payload["access_audit"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    audit.push(json!({"actor":actor,"at":at,"action":"profile_updated","stationAssignment":change.assignment()}));
+    audit.drain(..audit.len().saturating_sub(accounts::ACCESS_HISTORY_LIMIT));
+    row.payload["access_audit"] = json!(audit);
+    Ok(row)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn absent_and_null_assignment_fields_have_distinct_effects() {
+        let patch = |v| {
+            serde_json::from_value::<UserUpdate>(v)
+                .unwrap()
+                .station_assignment
+        };
+        assert!(
+            AssignmentChange::plan(patch(json!({})), 3)
+                .unwrap()
+                .is_none()
+        );
+        let change = AssignmentChange::plan(patch(json!({"stationAssignment":null})), 3)
+            .unwrap()
+            .unwrap();
+        let row = Record::new(
+            "user",
+            "u",
+            json!({"epoch":7,"stationRevision":3,"enabled":true,"access_audit":vec![json!({});100]}),
+        );
+        let saved = persist_assignment(Some(&row), &change, "admin", "time").unwrap();
+        assert_eq!(saved.payload["epoch"], 8);
+        assert_eq!(saved.payload["stationRevision"], 4);
+        assert_eq!(saved.payload["access_audit"].as_array().unwrap().len(), 100);
+        assert_eq!(saved.payload["access_audit"][99]["actor"], "admin");
+        assert_eq!(saved.payload["enabled"], true);
+        assert!(matches!(
+            persist_assignment(Some(&saved), &change, "admin", "time"),
+            Err(parse_command_state::Error("state_conflict"))
+        ));
+    }
 }

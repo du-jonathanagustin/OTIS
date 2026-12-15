@@ -429,7 +429,7 @@ async fn scoped(
 ) -> Result<Snapshot> {
     snapshot.context.default_ships.retain(|id| {
         if id == UNASSIGNED {
-            scope.include_unassigned && !scope.match_none
+            scope.visibility.includes_unassigned() && !scope.visibility.is_empty()
         } else {
             id.strip_prefix("unit:")
                 .is_some_and(|id| scope.command_visible(id))
@@ -543,6 +543,6 @@ pub async fn handle(
         .filter(|s| !snapshot.dismissed.contains(&s.id))
         .collect();
     Ok(Json(
-        json!({"context":snapshot.context,"confirmations":snapshot.confirmations,"updatedBy":snapshot.updated_by,"updatedAt":snapshot.updated_at,"canEdit":identity.role=="admin","suggestions":suggestions,"suggestionState":if !needs_metadata{"not_requested"}else if available{"available"}else{"unavailable"},"suggestionsLimited":metadata.limited,"suggestionScope":"At most 200 published records, 400 metadata fields, 20 groups and 20 citations per group","demoRoster":demo,"defaultsSource":if demo{parse_command_intake::demo::CONFIG_SOURCE}else{"Built-in UTC turnovers; no command roster configured"}}),
+        json!({"context":snapshot.context,"confirmations":snapshot.confirmations,"updatedBy":snapshot.updated_by,"updatedAt":snapshot.updated_at,"canEdit":identity.is_admin(),"suggestions":suggestions,"suggestionState":if !needs_metadata{"not_requested"}else if available{"available"}else{"unavailable"},"suggestionsLimited":metadata.limited,"suggestionScope":"At most 200 published records, 400 metadata fields, 20 groups and 20 citations per group","demoRoster":demo,"defaultsSource":if demo{parse_command_intake::demo::CONFIG_SOURCE}else{"Built-in UTC turnovers; no command roster configured"}}),
     ))
 }
