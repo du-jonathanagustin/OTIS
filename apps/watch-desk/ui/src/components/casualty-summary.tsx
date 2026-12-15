@@ -27,15 +27,15 @@ export function CasualtySummary({ message }: { message: MessageRecord }) {
       </header>
       <p className="text-sm">Source report · Requires review</p>
       <div className="usmtf-set-fields">
-        {labels.map(
-          ([label, key]) =>
-            typeof value[key] === "string" && (
-              <dl key={key}>
-                <dt>{label}</dt>
-                <dd>{value[key]}</dd>
-              </dl>
-            )
-        )}
+        {labels.map(([label, key]) => {
+          const field = value[key];
+          return typeof field === "string" && (
+            <dl key={key}>
+              <dt>{label}</dt>
+              <dd>{field}</dd>
+            </dl>
+          );
+        })}
       </div>
       {typeof value.repair_estimate_date === "string" && (
         <p className="text-sm">

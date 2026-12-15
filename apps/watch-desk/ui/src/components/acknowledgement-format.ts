@@ -20,7 +20,10 @@ export function acknowledgementDefaults(
   identity = acknowledgementIdentity
 ): PreparationFields {
   const payload = structuredPayload(message);
-  const text = (key: string) => (typeof payload?.[key] === "string" ? payload[key] : "");
+  const text = (key: string) => {
+    const value = payload?.[key];
+    return typeof value === "string" ? value : "";
+  };
   // F541 REF has minute precision; keep the source instant separately. Seconds do not
   // justify changing its minute or substituting receipt time for an unresolved issue date.
   const issue = text("issued_at");
