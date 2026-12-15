@@ -57,6 +57,24 @@ test("acknowledgement defaults use source identity and reference time, never rec
   });
   expect(acknowledgementDefaults(fromSet).serial).toBe("PC-C001");
 });
+test("only a single unambiguous context is prefilled", () => {
+  const defaults = (...ids: string[]) => {
+    const item = message();
+    item.structuredPayloadJson = JSON.stringify({
+      sets: ids.map((set_id) => ({
+        set_id,
+        fields: [{ position: 1, value: " Sample " }],
+        rows: [],
+      })),
+    });
+    return acknowledgementDefaults(item);
+  };
+  for (const kind of ["EXER", "OPER"]) {
+    expect(defaults(kind)).toMatchObject({ contextKind: kind, context: "Sample" });
+  }
+  expect(defaults("EXER", "OPER")).toMatchObject({ contextKind: "", context: "" });
+  expect(defaults("MSGID")).toMatchObject({ contextKind: "", context: "" });
+});
 test("viewer one-dropdown modal generates an unsent draft, handles retry and keeps acknowledgement status accurate", async () => {
   let saved = "";
   let fail = true;

@@ -438,8 +438,7 @@ test("Viewer and admin reset only their own catch-up with the default, turnover 
     const { view, requests, pins, client, close } = watch(role);
     const invalidate = spyOn(client, "invalidateQueries");
     try {
-      await view.findByText("Reset my catch-up", { selector: "button" });
-      const reset = view.getByRole("button", { name: "Reset my catch-up" });
+      const reset = await view.findByRole("button", { name: "Reset my catch-up" });
       expect(reset).toHaveClass("btn", "btn-sm");
       expect(view.getByRole("region", { name: "Demo" }).textContent).toContain(
         "Clears your reviews and sets 'since you were last here' to the chosen time. Demo only."
@@ -477,9 +476,7 @@ test("Viewer and admin reset only their own catch-up with the default, turnover 
 test("Demo reset checks the UTC time before sending and shows server errors", async () => {
   const { view, requests, pins, close } = watch("viewer");
   try {
-    await waitFor(() =>
-      expect(view.getByRole("button", { name: "Reset my catch-up" })).toBeTruthy()
-    );
+    await view.findByRole("button", { name: "Reset my catch-up" });
     for (const [value, message] of [
       ["31 NOV 2026 1600Z", "valid UTC"],
       ["01 JAN 9000 0000Z", "not in the future"],

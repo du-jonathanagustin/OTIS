@@ -26,6 +26,9 @@ test("filter selections apply together and sort choices expose the approved orde
     />
   );
   fireEvent.click(view.getByRole("button", { name: "Message filters" }));
+  for (const label of ["Issued through", "Effective from", "Effective through"]) {
+    expect(view.getByLabelText(`${label} (Zulu)`)).toBeTruthy();
+  }
   fireEvent.change(view.getByLabelText("Message type"), { target: { value: "OPTASK RAS" } });
   fireEvent.change(view.getByLabelText("Sender"), { target: { value: "TRAINING GROUP 99" } });
   fireEvent.change(view.getByLabelText("Issued from (Zulu)"), { target: { value: "2008-04-01" } });
@@ -40,8 +43,37 @@ test("filter selections apply together and sort choices expose the approved orde
   expect(view.queryByRole("dialog")).toBeNull();
   fireEvent.click(view.getByRole("button", { name: "Sort results" }));
   expect(view.getAllByRole("menuitemradio").length).toBe(3);
+  expect(view.getByRole("menuitemradio", { name: "Relevance", checked: true })).toBeEnabled();
   fireEvent.click(view.getByRole("menuitemradio", { name: "Issue time — oldest first" }));
   expect(sorted).toBe("issued_asc");
+});
+test("empty searches preserve missing filter choices and cannot use relevance order", () => {
+  const view = renderWithProviders(
+    <MessageSearchControls
+      fields={{ messageType: "Historical", sender: "Former sender", fromDate: "", throughDate: "" }}
+      sort="issued_desc"
+      query="   "
+      activeFilters={2}
+      options={{ messageTypes: [], originators: [] }}
+      optionsPending={false}
+      optionsFailed={false}
+      retryOptions={() => {}}
+      onApply={() => {}}
+      onSort={() => {}}
+    />
+  );
+  fireEvent.click(view.getByRole("button", { name: "Message filters" }));
+  expect(view.getByLabelText("Message type")).toHaveValue("Historical");
+  expect(view.getByLabelText("Sender")).toHaveValue("Former sender");
+  fireEvent.click(view.getByRole("button", { name: "Apply filters" }));
+  fireEvent.click(view.getByRole("button", { name: "Sort results" }));
+  const selected = view.getByRole("menuitemradio", { checked: true });
+  expect(selected).toHaveTextContent("Issue time — newest first");
+  expect(selected).toBeEnabled();
+  expect(selected.querySelector("svg")).toBeTruthy();
+  const relevance = view.getByRole("menuitemradio", { name: "Relevance" });
+  expect(relevance).toBeDisabled();
+  expect(relevance.querySelector("svg")).toBeNull();
 });
 test("pagination shows the record count and follows opaque previous/next pages", () => {
   let page = "";

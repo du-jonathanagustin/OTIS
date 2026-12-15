@@ -6,6 +6,7 @@ import { renderWithProviders, testSession } from "../test-utils/render";
 import { SessionContext, type AccountUser } from "./session";
 import Users from "../pages/users";
 import Account from "../pages/account";
+import { StationAssignmentNotice } from "./station-assignment";
 
 const assignment = {
   shipName: "USS America",
@@ -28,6 +29,43 @@ const catalog = {
   ],
   messageTypes: ["OPTASK ENGINEERING"],
 };
+test("the assignment warning follows station policy and the current account", () => {
+  for (const [required, station, visible] of [
+    [false, null, false],
+    [true, undefined, true],
+    [true, null, true],
+    [true, assignment, false],
+  ] as const) {
+    const session = {
+      ...testSession,
+      stationAssignmentRequired: required,
+      user: { ...testSession.user!, stationAssignment: station },
+    };
+    const view = renderWithProviders(
+      <SessionContext.Provider
+        value={{
+          session,
+          refresh: async () => {},
+          saveSettings: async () => {},
+          logout: async () => {},
+        }}
+      >
+        <StationAssignmentNotice />
+      </SessionContext.Provider>
+    );
+    try {
+      expect(view.queryByRole("alert") !== null).toBe(visible);
+      if (visible) {
+        expect(view.getByRole("link", { name: "View account" })).toHaveAttribute(
+          "href",
+          "/account"
+        );
+      }
+    } finally {
+      view.unmount();
+    }
+  }
+});
 test("administrator assigns and clears a station without changing application permission", async () => {
   const admin = {
     ...testSession,

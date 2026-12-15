@@ -2,12 +2,16 @@ import { create } from "@bufbuild/protobuf";
 import type { Interceptor } from "@connectrpc/connect";
 import { getIdentity } from "../gen/app/v1/app-AppService_connectquery";
 import { QueryClient } from "@tanstack/react-query";
-import { render, type RenderOptions } from "@testing-library/react";
+import { configure, render, type RenderOptions } from "@testing-library/react";
 import { useEffect, useState, type ReactElement, type PropsWithChildren } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { ConnectQueryProvider } from "@defense-unicorns/ark-ui";
 import { themeName } from "../theme";
 import { SessionContext, defaultSettings, type AccountSession } from "../components/session";
+
+// Allow React Query and large option lists to settle on shared CI runners.
+// findBy and waitFor still resolve as soon as the assertion succeeds.
+configure({ asyncUtilTimeout: 3000 });
 
 export const testSession: AccountSession = {
   authenticated: true,
