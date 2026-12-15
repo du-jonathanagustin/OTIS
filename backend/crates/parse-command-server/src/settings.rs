@@ -95,7 +95,7 @@ fn authority(value: &str, max: usize) -> bool {
             .bytes()
             .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b" .,'()&+-".contains(&b))
 }
-fn allowed_endpoint(value: &str) -> Result<reqwest::Url> {
+pub(crate) fn allowed_endpoint(value: &str) -> Result<reqwest::Url> {
     let allowed = std::env::var("PARSE_COMMAND_AI_ENDPOINTS")
         .unwrap_or_default()
         .split(',')
@@ -171,7 +171,7 @@ impl Settings {
         Ok(())
     }
 }
-fn secret(reference: &str) -> Result<Option<String>> {
+pub(crate) fn secret(reference: &str) -> Result<Option<String>> {
     if reference.is_empty() {
         return Ok(None);
     }

@@ -174,6 +174,10 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
             status,
             inference: Arc::new(tokio::sync::Semaphore::new(1)),
         });
+        tokio::spawn(parse_command_server::summary::worker(
+            app.clone(),
+            state_cancel.clone(),
+        ));
         let lease_store = app.custody.clone();
         let lease_cancel = state_cancel.clone();
         tokio::spawn(async move {

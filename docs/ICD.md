@@ -383,3 +383,11 @@ coordinates are separate labeled positions; no route segment or area boundary
 is inferred. Named places are not geocoded. Invalid coordinate-shaped fields
 retain an unresolved location and a geospatial review flag. Their source sets
 are indexed as passages alongside MARACT, TASKORG, SAIL, REF and CANX.
+
+### Reader enrichment outside the canonical parser record
+
+AI summaries are derived, untrusted display text. They do not extend the core
+message, facts, transport evidence or audit schemas. A separate OpenSearch
+custody record uses the existing strict state mapping and disabled indexing
+of the payload. Its key is the exact message ID and parser revision. See the
+[summary contract](opensearch/summaries.md) for generation and retention.

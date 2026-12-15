@@ -7,6 +7,7 @@ import { messageTitle } from "./structured-message-format";
 import { MessageLifecycle } from "./message-lifecycle";
 import { MessageAcknowledgement } from "./message-acknowledgement";
 import { MessageMap } from "./message-map";
+import { MessageSummary } from "./message-summary";
 import { RecordStatus } from "./ui";
 import type { MessageRecord } from "../gen/app/v1/models_pb";
 
@@ -44,6 +45,9 @@ export function MessageReader({ message }: { message: MessageRecord }) {
           </div>
         </header>
         <div className="reader-content">
+          {message.rawText && message.sourceMessageId.startsWith("sha256:") && (
+            <MessageSummary key={message.sourceMessageId} source={message.sourceMessageId} />
+          )}
           <MessageMap message={message} />
           <div role="tablist" aria-label="Message views" className="tabs tabs-border">
             {views.map((view, index) => (
