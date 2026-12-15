@@ -151,6 +151,16 @@ pub async fn account(store: &Store, owner: &str) -> Result<User> {
         .ok_or_else(|| Error::new("not_found", "Account not found"))?;
     decode_user(&doc.record)
 }
+fn station_revision(payload: &Value) -> parse_command_state::Result<u64> {
+    match payload.get("stationRevision") {
+        // Accounts created before the first assignment have no revision yet.
+        None if payload["stationAssignment"].is_null() => Ok(0),
+        Some(value) => value
+            .as_u64()
+            .ok_or(parse_command_state::Error("state_revision")),
+        None => Err(parse_command_state::Error("state_revision")),
+    }
+}
 fn decode_user(row: &Record) -> Result<User> {
     let p = &row.payload;
     Ok(User {
@@ -168,7 +178,7 @@ fn decode_user(row: &Record) -> Result<User> {
         previous_login_at: p["previous_login"].as_str().map(str::to_owned),
         station_assignment: serde_json::from_value(p["stationAssignment"].clone())
             .map_err(|_| Error::unavailable())?,
-        station_revision: p["stationRevision"].as_u64().unwrap_or(0),
+        station_revision: station_revision(p)?,
     })
 }
 pub async fn preferences(store: &Store, owner: &str) -> Result<Settings> {
@@ -271,8 +281,10 @@ fn persist_assignment(
     let mut row = old
         .cloned()
         .ok_or(parse_command_state::Error("state_missing"))?;
-    let revision = row.payload["stationRevision"].as_u64().unwrap_or(0);
-    let epoch = row.payload["epoch"].as_u64().unwrap_or(0);
+    let revision = station_revision(&row.payload)?;
+    let epoch = row.payload["epoch"]
+        .as_u64()
+        .ok_or(parse_command_state::Error("state_epoch"))?;
     let next = change
         .next_epoch(revision, epoch)
         .map_err(|err| match err {
@@ -362,7 +374,7 @@ mod tests {
         let mut row = Record::new(
             "user",
             "u",
-            json!({"access_audit":vec![json!({"action":"revoke"});9_999]}),
+            json!({"epoch":0,"access_audit":vec![json!({"action":"revoke"});9_999]}),
         );
         let change = AssignmentChange::plan(crate::station::AssignmentPatch::Clear, 0)
             .unwrap()
@@ -381,6 +393,32 @@ mod tests {
         row.payload["access_audit"] = json!("malformed");
         assert!(append_access_event(&mut row, json!({})).is_err());
         assert_eq!(row.payload["access_audit"], "malformed");
+    }
+
+    #[test]
+    fn corrupt_assignment_counters_cannot_reset_an_account() {
+        let patch =
+            serde_json::from_value::<UserUpdate>(json!({"stationAssignment":null})).unwrap();
+        let change = AssignmentChange::plan(patch.station_assignment, 0)
+            .unwrap()
+            .unwrap();
+        let initial = Record::new("user", "u", json!({"epoch":2}));
+        assert_eq!(decode_user(&initial).unwrap().station_revision, 0);
+        let first = persist_assignment(Some(&initial), &change, "actor", "time").unwrap();
+        assert_eq!(first.payload["epoch"], 3);
+        assert_eq!(first.payload["stationRevision"], 1);
+        for invalid in [json!(null), json!(-1), json!(1.5), json!("0"), json!(false)] {
+            let mut row = initial.clone();
+            row.payload["stationRevision"] = invalid.clone();
+            assert!(decode_user(&row).is_err());
+            assert!(persist_assignment(Some(&row), &change, "actor", "time").is_err());
+            let mut row = initial.clone();
+            row.payload["epoch"] = invalid;
+            assert!(persist_assignment(Some(&row), &change, "actor", "time").is_err());
+        }
+        assert!(station_revision(&json!({"stationAssignment":{"revision":1}})).is_err());
+        let missing = Record::new("user", "u", json!({}));
+        assert!(persist_assignment(Some(&missing), &change, "actor", "time").is_err());
     }
 
     #[test]

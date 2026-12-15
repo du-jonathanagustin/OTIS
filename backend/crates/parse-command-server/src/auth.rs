@@ -184,6 +184,18 @@ pub struct Auth {
 fn denied() -> Error {
     Error::new("unauthenticated", "Sign in to Parse Command")
 }
+fn valid_callback(mode: &str, state: &str, code: &str, binding: &str) -> bool {
+    mode == "oidc"
+        && (1..=512).contains(&state.len())
+        && (1..=8192).contains(&code.len())
+        && binding.len() == 64
+        && binding.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn pending_transaction(row: &Record, now: i64) -> bool {
+    row.state == "pending" && row.expires > now
+}
+
 impl Auth {
     pub fn new(config: Config, store: Store) -> Result<Self> {
         let mut client = reqwest::Client::builder()
@@ -343,11 +355,7 @@ impl Auth {
         code: &str,
         binding: &str,
     ) -> Result<(String, String)> {
-        if self.config.mode != "oidc"
-            || state.len() > 512
-            || code.len() > 8192
-            || binding.len() != 64
-        {
+        if !valid_callback(&self.config.mode, state, code, binding) {
             return Err(denied());
         }
         let _permit = self
@@ -360,7 +368,7 @@ impl Auth {
             .get("oidc_transaction", &key)
             .await?
             .ok_or_else(denied)?;
-        if doc.record.expires <= epoch() || doc.record.state != "pending" {
+        if !pending_transaction(&doc.record, epoch()) {
             return Err(denied());
         }
         let transaction = self.decrypt(&key, text(&doc.record.payload, "sealed"))?;
@@ -731,6 +739,36 @@ mod tests {
             viewer_group: "/Parse Command/Viewer".into(),
         }
     }
+    #[test]
+    fn callback_requires_a_bounded_response_and_live_single_use_transaction() {
+        let binding = random_token().unwrap();
+        assert!(valid_callback("oidc", "s", "c", &binding));
+        assert!(valid_callback(
+            "oidc",
+            &"s".repeat(512),
+            &"c".repeat(8192),
+            &binding
+        ));
+        assert!(!valid_callback("local_demo", "s", "c", &binding));
+        for state in [String::new(), "s".repeat(513)] {
+            assert!(!valid_callback("oidc", &state, "c", &binding));
+        }
+        for code in [String::new(), "c".repeat(8193)] {
+            assert!(!valid_callback("oidc", "s", &code, &binding));
+        }
+        for bad in ["a".repeat(63), "a".repeat(65), "z".repeat(64)] {
+            assert!(!valid_callback("oidc", "s", "c", &bad));
+        }
+        let mut transaction = Record::new("oidc_transaction", "key", json!({}));
+        transaction.expires = 100;
+        transaction.state = "pending".into();
+        assert!(pending_transaction(&transaction, 99));
+        assert!(!pending_transaction(&transaction, 100));
+        assert!(!pending_transaction(&transaction, 101));
+        transaction.state = "consumed".into();
+        assert!(!pending_transaction(&transaction, 99));
+    }
+
     #[test]
     fn approval_groups_origin_and_local_returns_fail_closed() {
         let c = config();
