@@ -31,6 +31,9 @@ https://github.com/user-attachments/assets/dbff970d-6c2c-439f-afee-a96526ad0685
   including equipment, repair estimates, assistance and parts; retain linked source history.
 - **Search message traffic:** combine keyword and local semantic search through
   OpenSearch, with filters for command, message type, originator, and issue date.
+  Save private interests in Account settings for live recommendations on Shift.
+  The reader can show [revision-specific summaries](docs/opensearch/summaries.md)
+  when a local model is configured.
 - **Build the watch picture:** browse day, week, and month schedules in Zulu or
   local time; keep incomplete times and unresolved facts visible for review.
 - **Plan the watch:** assign station and department responsibilities, narrow message
@@ -122,6 +125,9 @@ require separate implementation and acceptance; the demo exercises SMTP/IMAP.
 and an optional isolated CalDAV demo.
 
 ## Repository guide
+
+See the [fork verification record](docs/integration/fork-verification.md)
+for tested behavior and remaining dependencies.
 
 | Path | Contents |
 | --- | --- |
