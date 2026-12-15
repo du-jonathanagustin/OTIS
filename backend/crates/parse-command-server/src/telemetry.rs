@@ -32,7 +32,10 @@ impl Metrics {
     }
 
     fn render(&self, status: &Status) -> String {
-        let mut out = String::from("# TYPE otis_http_requests_total counter\n");
+        let mut out = String::from(
+            "# HELP otis_http_requests_total HTTP responses by status class.\n\
+             # TYPE otis_http_requests_total counter\n",
+        );
         let mut count = 0;
         for (index, counter) in self.responses.iter().enumerate() {
             let n = counter.load(Relaxed);
@@ -44,7 +47,10 @@ impl Metrics {
             )
             .unwrap();
         }
-        writeln!(out, "# TYPE otis_http_request_duration_seconds summary").unwrap();
+        out.push_str(
+            "# HELP otis_http_request_duration_seconds Time to produce response headers in seconds.\n\
+             # TYPE otis_http_request_duration_seconds summary\n",
+        );
         writeln!(out, "otis_http_request_duration_seconds_count {count}").unwrap();
         writeln!(
             out,
@@ -52,29 +58,37 @@ impl Metrics {
             self.micros.load(Relaxed) as f64 / 1_000_000.0
         )
         .unwrap();
-        for (name, kind, value) in [
+        for (name, kind, help, value) in [
             (
                 "otis_publication_ready",
                 "gauge",
+                "Whether the latest publication cycle succeeded.",
                 u64::from(status.ready.load(Relaxed)),
             ),
             (
                 "otis_model_ready",
                 "gauge",
+                "Whether the model passed its latest inference check.",
                 u64::from(status.model.load(Relaxed)),
             ),
             (
                 "otis_embedding_confirmation_failures_total",
                 "counter",
+                "Passage embedding checks that did not confirm readiness.",
                 status.embedding_failures.load(Relaxed),
             ),
             (
                 "otis_publication_failures_total",
                 "counter",
+                "Publication cycles that failed.",
                 status.publication_failures.load(Relaxed),
             ),
         ] {
-            writeln!(out, "# TYPE {name} {kind}\n{name} {value}").unwrap();
+            writeln!(
+                out,
+                "# HELP {name} {help}\n# TYPE {name} {kind}\n{name} {value}"
+            )
+            .unwrap();
         }
         out
     }
@@ -187,6 +201,15 @@ mod tests {
         status.ready.store(true, Relaxed);
         status.embedding_failures.store(7, Relaxed);
         let rendered = metrics.render(&status);
+        let mut families = 0;
+        for line in rendered.lines().filter(|line| line.starts_with("# TYPE ")) {
+            let name = line.split_whitespace().nth(2).unwrap();
+            let prefix = format!("# HELP {name} ");
+            let help = rendered.lines().find_map(|s| s.strip_prefix(&prefix));
+            assert!(help.is_some_and(|s| !s.is_empty()), "{name}");
+            families += 1;
+        }
+        assert_eq!(families, 6);
         for line in [
             "otis_http_requests_total{class=\"2xx\"} 1",
             "otis_http_requests_total{class=\"4xx\"} 1",
