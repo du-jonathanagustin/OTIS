@@ -1,6 +1,6 @@
 use crate::{IntakeError, Result, config::Config};
 use base64::{Engine, engine::general_purpose::STANDARD};
-use parse_command_state::{BlockingStore, Record};
+use parse_command_state::{BlockingStore, PageOrder, Record, StatePages};
 use parse_command_types::{AuditEvent, Message, Validate, event_id, message_id};
 use serde_json::{Value, json};
 use std::{
@@ -548,17 +548,12 @@ impl Journal {
     }
     fn export_kind(&self, kind: &str, mut out: impl std::io::Write) -> Result<()> {
         self.store.refresh()?;
-        let mut after: Option<Value> = None;
+        let mut pages = StatePages::new(100, PageOrder::OldestFirst);
         loop {
-            let mut query =
-                json!({"size":100,"query":{"term":{"kind":kind}},"sort":["order","key"]});
-            if let Some(value) = after {
-                query["search_after"] = value;
-            }
-            let response = self.store.search(query)?;
-            let hits = response["hits"]["hits"]
-                .as_array()
-                .ok_or(IntakeError("custody_status"))?;
+            let response = self
+                .store
+                .search(pages.query(json!({"term":{"kind":kind}})))?;
+            let (hits, more) = pages.advance(&response)?;
             for hit in hits {
                 let mut value = if kind == "projection" {
                     hit["_source"]["payload"]["core"].clone()
@@ -574,10 +569,9 @@ impl Journal {
                 }
                 writeln!(out, "{value}")?;
             }
-            if hits.len() < 100 {
+            if !more {
                 break;
             }
-            after = hits.last().map(|h| h["sort"].clone());
         }
         Ok(())
     }

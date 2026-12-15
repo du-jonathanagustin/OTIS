@@ -9,7 +9,7 @@ use axum::{
     extract::{Json, Path, State},
     http::HeaderMap,
 };
-use parse_command_state::{Record, Store};
+use parse_command_state::{PageOrder, Record, StatePages, Store};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -396,17 +396,15 @@ async fn execute_desk(
             // The server owns the bounded inbox. Read markers are compared with
             // indexed versions; payload/member traffic is excluded from this scan.
             let mut unread = 0;
-            let mut after = None;
+            let mut pages = StatePages::new(500, PageOrder::NewestFirst);
             let mut scanned = 0;
             loop {
-                let mut q = json!({"size":500,"_source":["kind","key","order","payload.id"],"query":{"bool":{"filter":[{"term":{"kind":"notification"}},{"range":{"order":{"gt":through}}},network_filter]}},"sort":[{"order":"desc"},"key"]});
-                if let Some(v) = after {
-                    q["search_after"] = v;
-                }
-                let value = store.search(q).await?;
-                let hits = value["hits"]["hits"]
-                    .as_array()
-                    .ok_or_else(Error::unavailable)?;
+                let mut query = pages.query(json!({"bool":{"filter":[
+                    {"term":{"kind":"notification"}},{"range":{"order":{"gt":through}}},network_filter
+                ]}}));
+                query["_source"] = json!(["kind", "key", "order", "payload.id"]);
+                let value = store.search(query).await?;
+                let (hits, more_pages) = pages.advance(&value)?;
                 for hit in hits {
                     let row = &hit["_source"];
                     let id = row["payload"]["id"]
@@ -420,10 +418,9 @@ async fn execute_desk(
                     }
                 }
                 scanned += hits.len();
-                if hits.len() < 500 || scanned >= 5000 {
+                if !more_pages || scanned >= 5000 {
                     break;
                 }
-                after = hits.last().map(|h| h["sort"].clone());
             }
             let next = if more {
                 items.last().map(|i| i["version"].clone())
@@ -580,17 +577,20 @@ pub async fn execute_scoped(
     let store = &app.private.state;
     let mut visible = Vec::new();
     let mut scanned = 0;
-    let mut after = None;
+    let mut pages = StatePages::new(100, PageOrder::NewestFirst);
     loop {
-        let mut query = json!({"size":100,"query":{"bool":{"filter":[{"term":{"kind":"notification"}},crate::xnet::view::notification_filter(desk)]}},"sort":[{"order":"desc"},"key"]});
-        if let Some(cursor) = after {
-            query["search_after"] = cursor;
-        }
+        let query = pages.query(json!({"bool":{"filter":[
+            {"term":{"kind":"notification"}},crate::xnet::view::notification_filter(desk)
+        ]}}));
         let response = store.search(query).await?;
-        let hits = response["hits"]["hits"]
-            .as_array()
-            .ok_or_else(Error::unavailable)?;
+        let (hits, more) = pages.advance(&response)?;
         scanned += hits.len();
+        if scanned > 5000 {
+            return Err(Error::new(
+                "resource_exhausted",
+                "Scoped inbox exceeds retained notification bound",
+            ));
+        }
         for doc in parse_command_state::hits(&response)? {
             let keep_members =
                 operation == "members" && doc.record.payload["id"].as_i64() == request.id;
@@ -598,16 +598,9 @@ pub async fn execute_scoped(
                 visible.push(row);
             }
         }
-        if hits.len() < 100 {
+        if !more {
             break;
         }
-        if scanned > 5000 {
-            return Err(Error::new(
-                "resource_exhausted",
-                "Scoped inbox exceeds retained notification bound",
-            ));
-        }
-        after = hits.last().map(|h| h["sort"].clone());
     }
     visible.sort_by_key(|r| std::cmp::Reverse(r.order));
     let watermark = visible.iter().map(|r| r.order).max().unwrap_or(0);

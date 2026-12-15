@@ -6,6 +6,9 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{future::Future, time::Duration};
 
+mod pages;
+pub use pages::{PageOrder, StatePages};
+
 pub const MAX_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_HITS: usize = 1000;
 pub const DEFAULT_INDEX: &str = ".parse-command-state-v1";

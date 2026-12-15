@@ -1,5 +1,5 @@
 use crate::{Error, Result, config::Config, private::now, search::*};
-use parse_command_state::{BlockingStore, Document, Record, epoch};
+use parse_command_state::{BlockingStore, Document, PageOrder, Record, StatePages, epoch};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -88,21 +88,18 @@ impl Publisher {
             return Ok(());
         }
         self.store.refresh()?;
-        let mut after = None;
+        let mut pages = StatePages::new(100, PageOrder::Key);
         let mut committed = Record::new(
             "availability_log",
             "committed",
             json!({"entries":[],"next":0}),
         );
         loop {
-            let mut query = json!({"size":100,"query":{"bool":{"filter":[{"term":{"kind":"publication"}},{"term":{"category":"message"}},{"term":{"state":"published"}}]}},"sort":["key"]});
-            if let Some(cursor) = after {
-                query["search_after"] = cursor;
-            }
+            let query = pages.query(json!({"bool":{"filter":[
+                {"term":{"kind":"publication"}},{"term":{"category":"message"}},{"term":{"state":"published"}}
+            ]}}));
             let response = self.store.search(query)?;
-            let hits = response["hits"]["hits"]
-                .as_array()
-                .ok_or_else(Error::unavailable)?;
+            let (_, more) = pages.advance(&response)?;
             for doc in parse_command_state::hits(&response)? {
                 let first = doc.record.payload["events"]
                     .as_array()
@@ -120,10 +117,9 @@ impl Publisher {
                     &at,
                 )?;
             }
-            if hits.len() < 100 {
+            if !more {
                 break;
             }
-            after = hits.last().map(|h| h["sort"].clone());
         }
         order_backfill(&mut committed)?;
         match self.store.put(&committed, None) {
@@ -301,13 +297,13 @@ impl Publisher {
         {
             return Ok(());
         }
-        let mut after = None;
+        let mut pages = StatePages::new(32, PageOrder::Key);
         loop {
-            let mut q = json!({"size":32,"query":{"bool":{"filter":[{"term":{"kind":"publication"}},{"term":{"owner":target}}]}},"sort":["key"]});
-            if let Some(value) = after {
-                q["search_after"] = value;
-            }
-            let result = self.store.search(q)?;
+            let query = pages.query(json!({"bool":{"filter":[
+                {"term":{"kind":"publication"}},{"term":{"owner":target}}
+            ]}}));
+            let result = self.store.search(query)?;
+            let (_, more) = pages.advance(&result)?;
             let docs = parse_command_state::hits(&result)?;
             for doc in &docs {
                 let mut row = doc.record.clone();
@@ -316,13 +312,9 @@ impl Publisher {
                 row.payload["published_at"] = Value::Null;
                 self.store.put(&row, Some(doc))?;
             }
-            if docs.len() < 32 {
+            if !more {
                 break;
             }
-            after = result["hits"]["hits"]
-                .as_array()
-                .and_then(|h| h.last())
-                .map(|h| h["sort"].clone());
         }
         self.store.put(
             &Record::new("publication_index", target, json!({"uuid":uuid})),
