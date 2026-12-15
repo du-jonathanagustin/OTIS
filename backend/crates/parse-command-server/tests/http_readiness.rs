@@ -126,3 +126,51 @@ async fn native_rest_and_rpc_reject_forged_identity_headers_and_demo_cookie_fall
         assert_eq!(response.status(), StatusCode::NOT_FOUND, "{path}");
     }
 }
+
+#[tokio::test]
+async fn metrics_require_authentication_and_failures_get_correlation_ids() {
+    let response = http::router(inert_native_app())
+        .oneshot(Request::get("/api/metrics").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let id = response.headers()["x-request-id"].to_str().unwrap();
+    assert_eq!(id.len(), 16);
+    assert!(id.bytes().all(|b| b.is_ascii_hexdigit()));
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn metrics_reject_viewers_and_never_export_request_values() {
+    let app = support::app().await;
+    let routes = http::router(app.clone());
+    for (role, status) in [("viewer", StatusCode::FORBIDDEN), ("admin", StatusCode::OK)] {
+        let token = app.private.create_session(role).await.unwrap();
+        let response = routes
+            .clone()
+            .oneshot(
+                Request::get("/api/metrics?ignored=private-marker")
+                    .header("cookie", format!("parse_command_session={token}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), status);
+        if status.is_success() {
+            assert!(
+                response.headers()["content-type"]
+                    .to_str()
+                    .unwrap()
+                    .starts_with("text/plain")
+            );
+            let text =
+                String::from_utf8(to_bytes(response.into_body(), 4096).await.unwrap().to_vec())
+                    .unwrap();
+            assert!(text.contains("otis_http_requests_total{class=\"4xx\"} 1"));
+            assert!(!text.contains(&token));
+            assert!(!text.contains("private-marker"));
+        }
+    }
+    support::cleanup(&app.private.state).await;
+}

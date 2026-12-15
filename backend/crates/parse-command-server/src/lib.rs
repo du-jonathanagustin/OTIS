@@ -25,6 +25,7 @@ pub mod recurrence;
 pub mod search;
 pub mod settings;
 pub mod summary;
+mod telemetry;
 pub mod watch;
 pub use error::{Error, Result};
 

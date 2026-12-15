@@ -8,6 +8,7 @@ use axum::{
 };
 use std::{sync::Arc, time::Duration};
 pub fn router(app: Arc<App>) -> axum::Router {
+    let metrics = Arc::new(crate::telemetry::Metrics::default());
     let rpc_router = rpc::router(app.clone());
     let rpc_service = rpc_router
         .into_axum_service()
@@ -30,6 +31,7 @@ pub fn router(app: Arc<App>) -> axum::Router {
     }
     routes
         .route("/api/health", get(web::health))
+        .route("/api/metrics", get(crate::telemetry::scrape))
         .route(
             "/api/v1/calendar/outlook-sync",
             post(crate::calendar::handle),
@@ -112,6 +114,11 @@ pub fn router(app: Arc<App>) -> axum::Router {
         .layer(middleware::from_fn_with_state(
             Arc::new(tokio::sync::Semaphore::new(8)),
             bounds,
+        ))
+        .layer(axum::Extension(metrics.clone()))
+        .layer(middleware::from_fn_with_state(
+            metrics,
+            crate::telemetry::observe,
         ))
 }
 async fn same_origin(State(app): State<Arc<App>>, request: Request, next: Next) -> Response {
