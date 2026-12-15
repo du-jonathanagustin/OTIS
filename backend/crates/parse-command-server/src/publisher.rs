@@ -88,6 +88,24 @@ fn same_audit(previous: &Value, incoming: &Value) -> parse_command_state::Result
     Ok(fields(previous)? == fields(incoming)?)
 }
 
+/// Each bootstrap pass may submit at most one asynchronous deployment.
+/// Probing an undeployed model can itself trigger automatic deployment.
+fn reconcile_model(state: &str, probe: impl FnOnce() -> bool, deploy: impl FnOnce()) -> bool {
+    match state {
+        "DEPLOYED" | "PARTIALLY_DEPLOYED" => {
+            // A node restart may leave the persisted status ahead of the runtime.
+            if probe() {
+                return true;
+            }
+        }
+        "REGISTERED" | "UNDEPLOYED" | "DEPLOY_FAILED" => {}
+        // Leave in-progress tasks and unknown states alone.
+        _ => return false,
+    }
+    deploy();
+    false
+}
+
 impl Publisher {
     pub fn open(config: Config, status: Status) -> Result<Self> {
         let mut file = std::fs::File::open(&config.tokenizer)?;
@@ -307,19 +325,14 @@ impl Publisher {
             .iter()
             .filter(|h| h["_source"]["model_content_hash_value"] == MODEL_HASH)
             .collect::<Vec<_>>();
-        let model_id = if matching.len() == 1 {
-            matching[0]["_id"].as_str()
-        } else {
-            None
+        let model = match matching.as_slice() {
+            [hit] => hit["_id"]
+                .as_str()
+                .zip(hit["_source"]["model_state"].as_str()),
+            _ => None,
         };
+        let model_id = model.map(|(id, _)| id);
         if let Some(id) = model_id {
-            if matching[0]["_source"]["model_state"] != "DEPLOYED" {
-                let _ = self.request(
-                    reqwest::Method::POST,
-                    &format!("/_plugins/_ml/models/{id}/_deploy"),
-                    json!({}),
-                );
-            }
             let failure = json!([{"remove":{"field":"embedding","ignore_missing":true}},{"set":{"field":"embedding_status","value":"failed"}}]);
             self.request(reqwest::Method::PUT,&format!("/_ingest/pipeline/{INGEST}"),json!({"description":"Local CPU inference; failed text remains searchable","processors":[{"fail":{"if":"ctx.text == null || ctx.text.trim().length() == 0","message":"passage_text_required"}},{"remove":{"field":"embedding","ignore_missing":true}},{"set":{"field":"embedding_status","value":"pending"}},{"text_embedding":{"model_id":id,"field_map":{"text":"embedding"},"batch_size":1,"skip_existing":true,"on_failure":failure}},{"script":{"if":"ctx.embedding_status != 'failed'","source":"if (ctx.embedding == null || ctx.embedding.size() != 384) { throw new IllegalArgumentException('embedding_dimension'); } ctx.embedding_status = 'ready';","on_failure":failure}}]}))?;
         }
@@ -331,8 +344,25 @@ impl Publisher {
             )?;
         }
         self.request(reqwest::Method::PUT,"/_search/pipeline/parse-command-hybrid-rrf-v1",json!({"phase_results_processors":[{"score-ranker-processor":{"combination":{"technique":"rrf","rank_constant":60}}}]}))?;
-        // Persisted model metadata is insufficient after a node restart.
-        let inference_ready = model_id.is_some() && self.request(
+        let ready = model.is_some_and(|(id, state)| {
+            reconcile_model(
+                state,
+                || self.embedding_ready(),
+                || {
+                    let _ = self.request(
+                        reqwest::Method::POST,
+                        &format!("/_plugins/_ml/models/{id}/_deploy"),
+                        json!({}),
+                    );
+                },
+            )
+        });
+        self.status.model.store(ready, Ordering::Relaxed);
+        Ok(())
+    }
+
+    fn embedding_ready(&self) -> bool {
+        self.request(
             reqwest::Method::POST,
             &format!("/_ingest/pipeline/{INGEST}/_simulate"),
             json!({"docs":[{"_index":PASSAGES,"_id":"readiness-probe","_source":{"text":"Coordinate the communications plan and reporting requirements."}}]}),
@@ -340,17 +370,9 @@ impl Publisher {
             let source = &value["docs"][0]["doc"]["_source"];
             source["embedding_status"] == "ready" && source["embedding"].as_array().is_some_and(|v|
                 v.len() == 384 && v.iter().all(|n| n.as_f64().is_some_and(f64::is_finite)))
-        });
-        self.status.model.store(inference_ready, Ordering::Relaxed);
-        if !inference_ready && let Some(id) = model_id {
-            let _ = self.request(
-                reqwest::Method::POST,
-                &format!("/_plugins/_ml/models/{id}/_deploy"),
-                json!({}),
-            );
-        }
-        Ok(())
+        })
     }
+
     fn reset_index(&self, target: &str, uuid: &str) -> Result<()> {
         let previous = self.store.get("publication_index", target)?;
         if previous
@@ -1258,6 +1280,42 @@ mod recurrence_tests {
                 .any(|q| q["nested"]["path"] == "recurrences"
                     && q["nested"]["query"]["match_all"] == json!({}))
         );
+    }
+}
+
+#[cfg(test)]
+mod model_tests {
+    use super::reconcile_model;
+
+    #[test]
+    fn pending_models_never_start_another_deployment() {
+        for state in ["DEPLOYING", "REGISTERING", "UNDEPLOYING", "unknown"] {
+            assert!(!reconcile_model(
+                state,
+                || panic!("unexpected probe"),
+                || panic!("unexpected deployment")
+            ));
+        }
+    }
+
+    #[test]
+    fn deployment_is_requested_once_and_only_verified_inference_is_ready() {
+        for state in ["REGISTERED", "UNDEPLOYED", "DEPLOY_FAILED"] {
+            let mut requests = 0;
+            assert!(!reconcile_model(
+                state,
+                || panic!("probe before deployment"),
+                || requests += 1
+            ));
+            assert_eq!(requests, 1);
+        }
+        for state in ["DEPLOYED", "PARTIALLY_DEPLOYED"] {
+            let mut requests = 0;
+            assert!(reconcile_model(state, || true, || requests += 1));
+            assert_eq!(requests, 0);
+            assert!(!reconcile_model(state, || false, || requests += 1));
+            assert_eq!(requests, 1);
+        }
     }
 }
 
