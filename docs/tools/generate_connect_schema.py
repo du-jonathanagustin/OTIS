@@ -8,7 +8,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGET = ROOT / "docs/schemas/connect.schema.json"
-VERSION = "1.0.0"
+VERSION = json.loads((ROOT / "docs/schemas/catalog.json").read_text())["version"]
 IDENTIFIER = f"urn:otis:contracts:{VERSION}:connect"
 
 

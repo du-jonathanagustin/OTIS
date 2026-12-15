@@ -1,6 +1,6 @@
 import "../route-registry";
 import { expect, spyOn, test } from "bun:test";
-import { waitFor } from "@testing-library/react";
+import { fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderWithProviders, testSession } from "../test-utils/render";
 import { SessionContext, type AccountSession } from "../components/session";
@@ -60,6 +60,69 @@ test("station administration keeps provider roles read-only and routes account l
       "href",
       "/account?settings=users"
     );
+  } finally {
+    view.unmount();
+    client.clear();
+    fetch.mockRestore();
+  }
+});
+
+test("stale station removal sends the displayed revision and requires an explicit reload", async () => {
+  const admin = { ...testSession, permissions: ["users:manage"] };
+  const assignment = {
+    shipName: "Example",
+    commandIds: ["a"],
+    department: "Desk",
+    watchStation: "Front",
+    responsibilityIds: ["ops"],
+    includeUnassigned: false,
+    revision: 2,
+    source: "admin",
+  };
+  let version = "9007199254740993";
+  const writes: unknown[] = [];
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async (path, init) => {
+    if (init?.method === "PATCH") {
+      writes.push(JSON.parse(String(init.body)));
+      version = "9007199254740994";
+      return Response.json({ message: "Conflict" }, { status: 409 });
+    }
+    if (String(path).includes("/briefing/responsibilities"))
+      return Response.json({ items: [], messageTypes: [] });
+    return Response.json({
+      users: [
+        {
+          ...testSession.user!,
+          id: "target",
+          displayName: "Taylor",
+          stationRevision: version,
+          stationAssignment: version.endsWith("3") ? assignment : null,
+        },
+      ],
+    });
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = renderWithProviders(
+    <SessionContext.Provider value={sessionValue(admin)}>
+      <QueryClientProvider client={client}>
+        <Users />
+      </QueryClientProvider>
+    </SessionContext.Provider>
+  );
+  try {
+    const checkbox = await view.findByLabelText("Assign a station for Taylor");
+    fireEvent.click(checkbox);
+    const save = view.getByRole("button", { name: "Save station assignment" });
+    fireEvent.click(save);
+    const reload = await view.findByRole("button", { name: "Reload assignment" });
+    expect(writes).toEqual([
+      { stationAssignment: null, expectedStationRevision: "9007199254740993" },
+    ]);
+    expect(save).toBeDisabled();
+    fireEvent.click(reload);
+    await waitFor(() => expect(reload.isConnected).toBe(false));
+    expect(view.getByLabelText("Assign a station for Taylor")).not.toBeChecked();
+    expect(writes).toHaveLength(1);
   } finally {
     view.unmount();
     client.clear();

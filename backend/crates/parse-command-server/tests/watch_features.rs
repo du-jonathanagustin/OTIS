@@ -200,7 +200,7 @@ async fn native_profile_metadata_persists_and_station_profiles_only_narrow_prefe
     let admin = app.private.create_session("admin").await.unwrap();
     let viewer = app.private.create_session("viewer").await.unwrap();
     app.private.state.put(&Record::new("responsibility","ops",json!({"id":"ops","name":"Operations","kind":"department","messageTypes":["OPTASK COMMS"]})),None).await.unwrap();
-    let input:accounts::UserUpdate=serde_json::from_value(json!({"stationAssignment":{"shipName":"A","commandIds":["ship-a"],"department":"Ops","watchStation":"Watch","responsibilityIds":["ops"],"includeUnassigned":false}})).unwrap();
+    let input:accounts::UserUpdate=serde_json::from_value(json!({"expectedStationRevision":"0","stationAssignment":{"shipName":"A","commandIds":["ship-a"],"department":"Ops","watchStation":"Watch","responsibilityIds":["ops"],"includeUnassigned":false}})).unwrap();
     let response = accounts::update_user(
         State(app.clone()),
         Path("demo:dev-user".into()),
@@ -211,6 +211,19 @@ async fn native_profile_metadata_persists_and_station_profiles_only_narrow_prefe
     .unwrap()
     .0;
     assert_eq!(response["user"]["role"], "viewer");
+    assert_eq!(response["user"]["stationRevision"], "1");
+    let stale =
+        serde_json::from_value(json!({"expectedStationRevision":"0","stationAssignment":null}))
+            .unwrap();
+    let conflict = accounts::update_user(
+        State(app.clone()),
+        Path("demo:dev-user".into()),
+        headers(&admin),
+        Json(stale),
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(conflict.code, "aborted");
     assert!(
         app.private.session(&viewer).await.unwrap().is_none(),
         "assignment change revokes prior native session epoch"

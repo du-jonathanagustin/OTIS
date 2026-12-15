@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:otis:contracts:1.0.0:briefing",
+  "$id": "urn:otis:contracts:2.0.0:briefing",
   "title": "Shift briefing, commands and change pages",
-  "x-version": "1.0.0",
+  "x-version": "2.0.0",
   "$comment": "Select the named definition for the operation in catalog.json.",
   "$defs": {
     "Request": {
@@ -50,8 +50,8 @@
         "totalRecords": {"type": "integer", "minimum": 0},
         "nextPageToken": {"anyOf": [{"type": "string"}, {"type": "null"}]},
         "previousPageToken": {"anyOf": [{"type": "string"}, {"type": "null"}]},
-        "stationContext": {"$ref": "urn:otis:contracts:1.0.0:messages#/$defs/StationContext"},
-        "messageScope": {"$ref": "urn:otis:contracts:1.0.0:account#/$defs/MessageScope"}
+        "stationContext": {"$ref": "urn:otis:contracts:2.0.0:messages#/$defs/StationContext"},
+        "messageScope": {"$ref": "urn:otis:contracts:2.0.0:account#/$defs/MessageScope"}
       }
     },
     "CommandOptions": {

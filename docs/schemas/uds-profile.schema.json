@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:otis:contracts:1.0.0:uds-profile",
+  "$id": "urn:otis:contracts:2.0.0:uds-profile",
   "title": "Isolated UDS validation profile",
-  "x-version": "1.0.0",
+  "x-version": "2.0.0",
   "type": "object",
   "additionalProperties": false,
   "required": [

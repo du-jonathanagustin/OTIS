@@ -79,6 +79,9 @@ impl From<parse_command_state::Error> for Error {
     fn from(error: parse_command_state::Error) -> Self {
         match error.0 {
             "xnet_version" => Self::invalid("Select a published notice version"),
+            "access_audit_full" => {
+                Self::config("Archive the account access history before further changes")
+            }
             "state_conflict" => Self::new("aborted", "State changed; reload and try again"),
             "state_capacity" | "state_size" | "state_response_bound" => {
                 Self::new("resource_exhausted", "State storage limit reached")

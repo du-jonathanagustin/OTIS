@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:otis:contracts:1.0.0:state-record",
+  "$id": "urn:otis:contracts:2.0.0:state-record",
   "title": "Hidden application and custody index record",
-  "x-version": "1.0.0",
+  "x-version": "2.0.0",
   "type": "object",
   "additionalProperties": false,
   "required": ["kind", "key", "payload"],
@@ -23,19 +23,19 @@
   "allOf": [
     {
       "if": {"properties": {"kind": {"const": "receipt"}}},
-      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:custody#/$defs/Receipt"}}}
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:2.0.0:custody#/$defs/Receipt"}}}
     },
     {
       "if": {"properties": {"kind": {"const": "publication"}}},
-      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:custody#/$defs/Publication"}}}
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:2.0.0:custody#/$defs/Publication"}}}
     },
     {
       "if": {"properties": {"kind": {"const": "availability_log"}}},
-      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:custody#/$defs/Availability"}}}
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:2.0.0:custody#/$defs/Availability"}}}
     },
     {
       "if": {"properties": {"kind": {"const": "projection"}}},
-      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:custody#/$defs/Projection"}}}
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:2.0.0:custody#/$defs/Projection"}}}
     },
     {
       "if": {"properties": {"kind": {"const": "message_summary"}}},
@@ -48,29 +48,29 @@
           "state": {"enum": ["ready", "failed", "pending"]}
         },
         "if": {"properties": {"state": {"const": "ready"}}},
-        "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:summary#/$defs/Stored"}}},
-        "else": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:summary#/$defs/Pending"}}}
+        "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:2.0.0:summary#/$defs/Stored"}}},
+        "else": {"properties": {"payload": {"$ref": "urn:otis:contracts:2.0.0:summary#/$defs/Pending"}}}
       }
     },
     {
       "if": {"properties": {"kind": {"const": "interests"}}},
-      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:recommendations#/$defs/Stored"}}}
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:2.0.0:recommendations#/$defs/Stored"}}}
     },
     {
       "if": {"properties": {"kind": {"const": "message_drafts"}}},
-      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:builder#/$defs/Shelf"}}}
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:2.0.0:builder#/$defs/Shelf"}}}
     },
     {
       "if": {"properties": {"kind": {"const": "watch_reviews"}}},
-      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:briefing#/$defs/ReviewLog"}}}
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:2.0.0:briefing#/$defs/ReviewLog"}}}
     },
     {
       "if": {"properties": {"kind": {"const": "xnet_ship"}}},
-      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:xnet#/$defs/ShipLog"}}}
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:2.0.0:xnet#/$defs/ShipLog"}}}
     },
     {
       "if": {"properties": {"kind": {"const": "xnet_copy"}}},
-      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:xnet#/$defs/Copy"}}}
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:2.0.0:xnet#/$defs/Copy"}}}
     },
     {
       "if": {"properties": {"kind": {"const": "xnet_cursor"}}},
@@ -78,7 +78,7 @@
     },
     {
       "if": {"properties": {"kind": {"const": "priority_workflow"}}},
-      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:planning#/$defs/Workflow"}}}
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:2.0.0:planning#/$defs/Workflow"}}}
     }
   ]
 }

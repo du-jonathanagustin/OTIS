@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:otis:contracts:1.0.0:settings-api",
+  "$id": "urn:otis:contracts:2.0.0:settings-api",
   "title": "Administrator settings and account actions",
-  "x-version": "1.0.0",
+  "x-version": "2.0.0",
   "$comment": "Select the named definition for the operation in catalog.json.",
   "$defs": {
     "Snapshot": {
@@ -29,7 +29,7 @@
       "additionalProperties": false,
       "required": ["suggestions", "revision", "limited", "state"],
       "properties": {
-        "suggestions": {"type": "array", "items": {"$ref": "urn:otis:contracts:1.0.0:watch-context#/$defs/Suggestion"}},
+        "suggestions": {"type": "array", "items": {"$ref": "urn:otis:contracts:2.0.0:watch-context#/$defs/Suggestion"}},
         "revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
         "limited": {"type": "boolean"},
         "state": {"type": "string"}

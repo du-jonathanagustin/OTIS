@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:otis:contracts:1.0.0:planning",
+  "$id": "urn:otis:contracts:2.0.0:planning",
   "title": "Local Meridian task review, version history and training calendar",
-  "x-version": "1.0.0",
+  "x-version": "2.0.0",
   "$comment": "Select the named definition for the operation in catalog.json.",
   "$defs": {
     "Interval": {
@@ -162,7 +162,7 @@
       "additionalProperties": false,
       "required": ["messageKey", "contentHash", "factId"],
       "properties": {
-        "messageKey": {"$ref": "urn:otis:contracts:1.0.0:common#/$defs/MessageKey"},
+        "messageKey": {"$ref": "urn:otis:contracts:2.0.0:common#/$defs/MessageKey"},
         "contentHash": {"type": "string"},
         "factId": {"anyOf": [{"type": "string"}, {"type": "null"}]}
       }
@@ -266,7 +266,7 @@
       "additionalProperties": false,
       "required": ["messageKey", "factId"],
       "properties": {
-        "messageKey": {"$ref": "urn:otis:contracts:1.0.0:common#/$defs/MessageKey"},
+        "messageKey": {"$ref": "urn:otis:contracts:2.0.0:common#/$defs/MessageKey"},
         "factId": {"anyOf": [{"type": "string"}, {"type": "null"}]}
       }
     },
@@ -277,7 +277,7 @@
       "properties": {
         "name": {"type": "string"},
         "file": {"type": "string"},
-        "sourceKey": {"$ref": "urn:otis:contracts:1.0.0:common#/$defs/MessageKey"},
+        "sourceKey": {"$ref": "urn:otis:contracts:2.0.0:common#/$defs/MessageKey"},
         "logicalEventId": {"type": "string"},
         "factId": {"anyOf": [{"type": "string"}, {"type": "null"}]}
       }
@@ -678,7 +678,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "messageKey": {"$ref": "urn:otis:contracts:1.0.0:common#/$defs/MessageKey"},
+        "messageKey": {"$ref": "urn:otis:contracts:2.0.0:common#/$defs/MessageKey"},
         "logicalEventId": {"type": "string", "minLength": 1}
       }
     },

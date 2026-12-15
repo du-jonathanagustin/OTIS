@@ -214,11 +214,60 @@ impl AssignmentChange {
         if revision != self.expected {
             return Err(ChangeError::Conflict);
         }
-        epoch.checked_add(1).ok_or(ChangeError::EpochExhausted)
+        next_epoch(epoch)
     }
 }
 
-pub const ACCESS_HISTORY_LIMIT: usize = 100;
+fn next_epoch(epoch: u64) -> Result<u64, ChangeError> {
+    epoch.checked_add(1).ok_or(ChangeError::EpochExhausted)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccessAction {
+    Enable,
+    Disable,
+    Revoke,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct AccessChange {
+    pub enabled: bool,
+    pub epoch: u64,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum AccessError {
+    SelfDisable,
+    EpochExhausted,
+}
+
+impl AccessAction {
+    pub fn apply(
+        self,
+        own_account: bool,
+        enabled: bool,
+        epoch: u64,
+    ) -> Result<AccessChange, AccessError> {
+        let enabled = match self {
+            Self::Disable if own_account => return Err(AccessError::SelfDisable),
+            Self::Disable => false,
+            Self::Enable => true,
+            Self::Revoke => enabled,
+        };
+        Ok(AccessChange {
+            enabled,
+            epoch: next_epoch(epoch).map_err(|_| AccessError::EpochExhausted)?,
+        })
+    }
+}
+
+/// A full history requires archival. No account edit implicitly deletes earlier evidence.
+pub const ACCESS_HISTORY_LIMIT: usize = 10_000;
+
+pub fn can_record_access(history_len: usize) -> bool {
+    history_len < ACCESS_HISTORY_LIMIT
+}
 
 fn intersection(left: Option<Vec<String>>, right: Option<Vec<String>>) -> Option<Vec<String>> {
     match (left, right) {
@@ -314,6 +363,34 @@ impl Visibility {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn lifecycle_edits_invalidate_sessions_and_preserve_disabled_users_on_revoke() {
+        for active in [true, false] {
+            for (action, enabled) in [
+                (AccessAction::Revoke, active),
+                (AccessAction::Enable, true),
+                (AccessAction::Disable, false),
+            ] {
+                assert_eq!(
+                    action.apply(false, active, 6),
+                    Ok(AccessChange { enabled, epoch: 7 })
+                );
+                assert_eq!(
+                    action.apply(false, active, u64::MAX),
+                    Err(AccessError::EpochExhausted)
+                );
+            }
+        }
+        assert_eq!(
+            AccessAction::Disable.apply(true, true, 1),
+            Err(AccessError::SelfDisable)
+        );
+        assert!(AccessAction::Revoke.apply(true, true, 1).is_ok());
+        assert!(can_record_access(9_999));
+        assert!(!can_record_access(10_000));
+        assert!(!can_record_access(10_001));
+    }
 
     fn assignment() -> AssignmentInput {
         AssignmentInput {

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:otis:contracts:1.0.0:summary",
+  "$id": "urn:otis:contracts:2.0.0:summary",
   "title": "Message summary state and local chat completion boundary",
-  "x-version": "1.0.0",
+  "x-version": "2.0.0",
   "$comment": "Select the named definition for the operation in catalog.json.",
   "$defs": {
     "Request": {

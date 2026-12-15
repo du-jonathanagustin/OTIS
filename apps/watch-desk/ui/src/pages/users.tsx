@@ -15,9 +15,16 @@ import {
   accountTime,
   usePermission,
   useSession,
-  type AccountUser,
+  AccountRequestError,
   roleLabel,
 } from "../components/session";
+
+import type {
+  AccountUser,
+  AccountUserPatch,
+  AccountUpdatedUser,
+  AccountUsers,
+} from "../gen/contracts";
 
 export const route: RouteMeta = {
   path: "/users",
@@ -31,7 +38,7 @@ export default function Users() {
   const { session } = useSession();
   const result = useQuery({
     queryKey: ["account-users", session?.user?.id],
-    queryFn: ({ signal }) => accountRequest<{ users: AccountUser[] }>("/api/v1/users", { signal }),
+    queryFn: ({ signal }) => accountRequest<AccountUsers>("/api/v1/users", { signal }),
     enabled: allowed,
     retry: false,
   });
@@ -75,7 +82,7 @@ export default function Users() {
       <div className="space-y-3">
         {result.data?.users.map((user) => (
           <UserCard
-            key={`${user.id}:${user.role}:${user.active}:${JSON.stringify(user.stationAssignment)}`}
+            key={`${user.id}:${user.role}:${user.active}:${user.stationRevision}`}
             user={user}
           />
         ))}
@@ -90,6 +97,7 @@ function UserCard({ user }: { user: AccountUser }) {
   const stationChanged =
     JSON.stringify(assigned) !== JSON.stringify(editableStation(user.stationAssignment));
   const [saving, setSaving] = useState(false);
+  const [conflict, setConflict] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const client = useQueryClient();
@@ -97,6 +105,9 @@ function UserCard({ user }: { user: AccountUser }) {
   const current = session?.user?.id === user.id;
   const name = accountName(user);
   async function save() {
+    if (conflict || saving || !stationChanged) {
+      return;
+    }
     if (!validStation(assigned)) {
       setError(
         "Provide a ship, department, and watch station, with 1–32 exact command IDs and department or watch profiles."
@@ -107,11 +118,12 @@ function UserCard({ user }: { user: AccountUser }) {
     setError("");
     setMessage("");
     try {
-      await accountRequest<{ user: AccountUser }>(`/api/v1/users/${encodeURIComponent(user.id)}`, {
+      await accountRequest<AccountUpdatedUser>(`/api/v1/users/${encodeURIComponent(user.id)}`, {
         method: "PATCH",
         body: JSON.stringify({
-          ...(stationChanged ? { stationAssignment: assigned } : {}),
-        }),
+          stationAssignment: assigned,
+          expectedStationRevision: user.stationRevision,
+        } satisfies AccountUserPatch),
       });
       setMessage("Station assignment updated.");
       await client.invalidateQueries({ queryKey: ["account-users"] });
@@ -119,6 +131,10 @@ function UserCard({ user }: { user: AccountUser }) {
         await refresh();
       }
     } catch (reason) {
+      if (reason instanceof AccountRequestError && reason.status === 409) {
+        setConflict(true);
+        return;
+      }
       setError(
         reason instanceof Error ? reason.message : "Access could not be updated. Please retry."
       );
@@ -156,14 +172,18 @@ function UserCard({ user }: { user: AccountUser }) {
           Permission level:{" "}
           <span aria-label={`Permission level for ${name}`}>{roleLabel(user.role)}</span>
         </p>
-        <button className="btn btn-primary" type="submit" disabled={saving || !stationChanged}>
+        <button
+          className="btn btn-primary"
+          type="submit"
+          disabled={saving || conflict || !stationChanged}
+        >
           {saving ? "Saving…" : "Save station assignment"}
         </button>
       </fieldset>
       <StationAssignmentEditor
         value={assigned}
         name={name}
-        disabled={saving}
+        disabled={saving || conflict}
         onChange={(value) => {
           setStation(value);
           setMessage("");
@@ -171,6 +191,18 @@ function UserCard({ user }: { user: AccountUser }) {
         }}
       />
       {message && <p role="status">{message}</p>}
+      {conflict && (
+        <div role="alert">
+          Another administrator changed this assignment. Reload the latest version before editing.
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => void client.invalidateQueries({ queryKey: ["account-users"] })}
+          >
+            Reload assignment
+          </button>
+        </div>
+      )}
       {error && <p role="alert">{error}</p>}
     </form>
   );

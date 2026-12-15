@@ -10,6 +10,7 @@ use axum::{
     extract::{Json, Path, State},
     http::HeaderMap,
 };
+use parse_command_application::accounts::{AccessAction, AccessError};
 use parse_command_state::{Record, Store};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -481,9 +482,8 @@ pub async fn execute(
             let action = request
                 .action
                 .ok_or_else(|| Error::invalid("Select an action"))?;
-            if key == identity.owner && action == "disable" {
-                return Err(Error::invalid("You cannot disable your own account"));
-            }
+            let action: AccessAction = serde_json::from_value(Value::String(action))
+                .map_err(|_| Error::invalid("Invalid user action"))?;
             let doc = store
                 .get("user", &key)
                 .await?
@@ -492,29 +492,28 @@ pub async fn execute(
                 return Err(Error::new("aborted", "User changed; reload before saving"));
             }
             let mut row = doc.record.clone();
-            match action.as_str() {
-                "disable" => row.payload["enabled"] = json!(false),
-                "enable" => row.payload["enabled"] = json!(true),
-                "revoke" => {}
-                _ => return Err(Error::invalid("Invalid user action")),
-            }
-            row.payload["epoch"] = json!(
-                row.payload["epoch"]
-                    .as_u64()
-                    .unwrap_or(0)
-                    .checked_add(1)
-                    .ok_or_else(Error::unavailable)?
-            );
-            if row.payload["access_audit"].is_null() {
-                row.payload["access_audit"] = json!([]);
-            }
-            let audit = row.payload["access_audit"]
-                .as_array_mut()
-                .ok_or_else(Error::unavailable)?;
-            if audit.len() >= 10000 {
-                return Err(Error::config("Access audit capacity reached"));
-            }
-            audit.push(json!({"actor":identity.owner,"action":action,"at":now()}));
+            let change = action
+                .apply(
+                    key == identity.owner,
+                    row.payload["enabled"]
+                        .as_bool()
+                        .ok_or_else(Error::unavailable)?,
+                    row.payload["epoch"]
+                        .as_u64()
+                        .ok_or_else(Error::unavailable)?,
+                )
+                .map_err(|e| match e {
+                    AccessError::SelfDisable => {
+                        Error::invalid("You cannot disable your own account")
+                    }
+                    AccessError::EpochExhausted => Error::unavailable(),
+                })?;
+            row.payload["enabled"] = json!(change.enabled);
+            row.payload["epoch"] = json!(change.epoch);
+            crate::accounts::append_access_event(
+                &mut row,
+                json!({"actor":identity.owner,"action":action,"at":now()}),
+            )?;
             store.put(&row, Some(&doc)).await?;
             Ok(json!({"saved":true}))
         }

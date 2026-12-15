@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:otis:contracts:1.0.0:catalog",
+  "$id": "urn:otis:contracts:2.0.0:catalog",
   "title": "OTIS contract release index",
-  "x-version": "1.0.0",
+  "x-version": "2.0.0",
   "type": "object",
   "additionalProperties": false,
   "required": ["version", "dialect", "http", "httpError", "connect", "documents", "cli", "resources"],
   "properties": {
-    "version": {"const": "1.0.0"},
+    "version": {"const": "2.0.0"},
     "dialect": {"const": "https://json-schema.org/draft/2020-12/schema"},
     "http": {
       "type": "object",

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:otis:contracts:1.0.0:calendar",
+  "$id": "urn:otis:contracts:2.0.0:calendar",
   "title": "Local demo calendar sync",
-  "x-version": "1.0.0",
+  "x-version": "2.0.0",
   "$defs": {
     "SyncRequest": {
       "type": "object",

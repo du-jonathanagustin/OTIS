@@ -44,9 +44,17 @@ pub struct User {
     pub last_login_at: Option<String>,
     pub previous_login_at: Option<String>,
     pub station_assignment: Option<crate::station::Assignment>,
-    #[serde(skip)]
+    #[serde(serialize_with = "serialize_revision")]
     pub station_revision: u64,
 }
+// A decimal string round-trips through JavaScript even above Number.MAX_SAFE_INTEGER.
+fn serialize_revision<S: serde::Serializer>(
+    value: &u64,
+    serializer: S,
+) -> std::result::Result<S::Ok, S::Error> {
+    serializer.collect_str(value)
+}
+
 impl User {
     pub fn permissions(&self) -> Vec<&'static str> {
         Role::from_account(&self.role, self.active)
@@ -99,9 +107,43 @@ impl Settings {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct UserUpdate {
+    #[serde(default, deserialize_with = "parse_revision")]
+    expected_station_revision: Option<u64>,
     #[serde(default)]
     pub station_assignment: crate::station::AssignmentPatch,
 }
+fn parse_revision<'de, D: serde::Deserializer<'de>>(
+    de: D,
+) -> std::result::Result<Option<u64>, D::Error> {
+    let raw = String::deserialize(de)?;
+    raw.parse::<u64>()
+        .ok()
+        .filter(|n| n.to_string() == raw)
+        .map(Some)
+        .ok_or_else(|| serde::de::Error::custom("Expected a decimal station revision"))
+}
+
+impl UserUpdate {
+    fn plan(self, current: u64) -> Result<Option<AssignmentChange>> {
+        if matches!(
+            self.station_assignment,
+            crate::station::AssignmentPatch::Keep
+        ) {
+            return Ok(None);
+        }
+        let expected = self
+            .expected_station_revision
+            .ok_or_else(|| Error::invalid("Reload the user before updating their station"))?;
+        if expected != current {
+            return Err(Error::new(
+                "aborted",
+                "Station assignment changed. Reload the user before saving.",
+            ));
+        }
+        Ok(AssignmentChange::plan(self.station_assignment, expected)?)
+    }
+}
+
 pub async fn account(store: &Store, owner: &str) -> Result<User> {
     let doc = store
         .get("user", owner)
@@ -199,8 +241,7 @@ pub async fn update_user(
     let identity = app.headers_identity(&headers).await?;
     crate::settings::admin(&identity)?;
     let before = account(&app.private.state, &id).await?;
-    let Some(change) = AssignmentChange::plan(update.station_assignment, before.station_revision)?
-    else {
+    let Some(change) = update.plan(before.station_revision)? else {
         return Ok(Json(json!({"user":before})));
     };
     if let Some(assignment) = change.assignment() {
@@ -241,19 +282,106 @@ fn persist_assignment(
     row.payload["epoch"] = json!(next);
     row.payload["stationAssignment"] = json!(change.assignment());
     row.payload["stationRevision"] = json!(change.revision());
-    let mut audit = row.payload["access_audit"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
-    audit.push(json!({"actor":actor,"at":at,"action":"profile_updated","stationAssignment":change.assignment()}));
-    audit.drain(..audit.len().saturating_sub(accounts::ACCESS_HISTORY_LIMIT));
-    row.payload["access_audit"] = json!(audit);
+    append_access_event(
+        &mut row,
+        json!({"actor":actor,"at":at,"action":"profile_updated","stationAssignment":change.assignment()}),
+    )?;
     Ok(row)
+}
+
+pub(crate) fn append_access_event(
+    row: &mut Record,
+    event: Value,
+) -> parse_command_state::Result<()> {
+    let history = &mut row.payload["access_audit"];
+    if history.is_null() {
+        *history = json!([]);
+    }
+    let events = history
+        .as_array_mut()
+        .ok_or(parse_command_state::Error("state_record"))?;
+    if !accounts::can_record_access(events.len()) {
+        return Err(parse_command_state::Error("access_audit_full"));
+    }
+    events.push(event);
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn station_patch_requires_the_displayed_revision_even_after_removal() {
+        let patch = |v| serde_json::from_value::<UserUpdate>(v).unwrap();
+        assert!(patch(json!({})).plan(8).unwrap().is_none());
+        assert_eq!(
+            patch(json!({"stationAssignment":null}))
+                .plan(8)
+                .unwrap_err()
+                .code,
+            "invalid_argument"
+        );
+        assert_eq!(
+            patch(json!({"stationAssignment":null,"expectedStationRevision":"7"}))
+                .plan(8)
+                .unwrap_err()
+                .code,
+            "aborted"
+        );
+        for invalid in [
+            json!(null),
+            json!("01"),
+            json!("+1"),
+            json!(7),
+            json!("18446744073709551616"),
+        ] {
+            assert!(
+                serde_json::from_value::<UserUpdate>(json!({"expectedStationRevision":invalid}))
+                    .is_err()
+            );
+        }
+        let change = patch(json!({"stationAssignment":null,"expectedStationRevision":"8"}))
+            .plan(8)
+            .unwrap()
+            .unwrap();
+        assert_eq!(change.revision(), 9);
+        let row = Record::new(
+            "user",
+            "u",
+            json!({"stationRevision":u64::MAX,"stationAssignment":null}),
+        );
+        assert_eq!(
+            json!(decode_user(&row).unwrap())["stationRevision"],
+            u64::MAX.to_string()
+        );
+    }
+
+    #[test]
+    fn mixed_audit_history_is_never_truncated_or_replaced() {
+        let mut row = Record::new(
+            "user",
+            "u",
+            json!({"access_audit":vec![json!({"action":"revoke"});9_999]}),
+        );
+        let change = AssignmentChange::plan(crate::station::AssignmentPatch::Clear, 0)
+            .unwrap()
+            .unwrap();
+        row = persist_assignment(Some(&row), &change, "admin", "time").unwrap();
+        assert_eq!(row.payload["access_audit"][0]["action"], "revoke");
+        assert_eq!(
+            row.payload["access_audit"][9999]["action"],
+            "profile_updated"
+        );
+        assert!(append_access_event(&mut row, json!({})).is_err());
+        let next = AssignmentChange::plan(crate::station::AssignmentPatch::Clear, 1)
+            .unwrap()
+            .unwrap();
+        assert!(persist_assignment(Some(&row), &next, "admin", "time").is_err());
+        row.payload["access_audit"] = json!("malformed");
+        assert!(append_access_event(&mut row, json!({})).is_err());
+        assert_eq!(row.payload["access_audit"], "malformed");
+    }
 
     #[test]
     fn absent_and_null_assignment_fields_have_distinct_effects() {
@@ -278,8 +406,8 @@ mod tests {
         let saved = persist_assignment(Some(&row), &change, "admin", "time").unwrap();
         assert_eq!(saved.payload["epoch"], 8);
         assert_eq!(saved.payload["stationRevision"], 4);
-        assert_eq!(saved.payload["access_audit"].as_array().unwrap().len(), 100);
-        assert_eq!(saved.payload["access_audit"][99]["actor"], "admin");
+        assert_eq!(saved.payload["access_audit"].as_array().unwrap().len(), 101);
+        assert_eq!(saved.payload["access_audit"][100]["actor"], "admin");
         assert_eq!(saved.payload["enabled"], true);
         assert!(matches!(
             persist_assignment(Some(&saved), &change, "admin", "time"),

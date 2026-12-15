@@ -34,7 +34,8 @@ test("administrator assigns and clears a station without changing application pe
     permissions: ["schedule:read", "users:manage"],
     user: { ...testSession.user!, role: "admin" as const },
   };
-  let target: AccountUser = {
+  let target: AccountUser & { stationRevision: string } = {
+    stationRevision: "0",
     ...testSession.user!,
     id: "target",
     displayName: "Sailor",
@@ -56,7 +57,7 @@ test("administrator assigns and clears a station without changing application pe
       writes.push(update);
       target = {
         ...target,
-        ...update,
+        stationRevision: String(writes.length),
         stationAssignment:
           update.stationAssignment === null
             ? null
@@ -117,12 +118,12 @@ test("administrator assigns and clears a station without changing application pe
       expect(button?.disabled).toBe(true);
     });
     const { revision: _revision, source: _source, ...editable } = assignment;
-    expect(writes).toEqual([{ stationAssignment: editable }]);
+    expect(writes).toEqual([{ stationAssignment: editable, expectedStationRevision: "0" }]);
     expect(view.getByLabelText("Permission level for Sailor")).toHaveTextContent("Viewer");
     fireEvent.click(view.getByLabelText("Assign a station for Sailor"));
     fireEvent.click(view.getByRole("button", { name: "Save station assignment" }));
     await waitFor(() => expect(writes).toHaveLength(2));
-    expect(writes[1]).toEqual({ stationAssignment: null });
+    expect(writes[1]).toEqual({ stationAssignment: null, expectedStationRevision: "1" });
   } finally {
     view.unmount();
     client.clear();

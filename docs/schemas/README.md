@@ -1,6 +1,18 @@
 # OTIS JSON contracts
 
-## Interface release 1.0.0
+## Interface release 2.0.0
+
+Release 2 requires a revision on station changes. Deploy the API and Watch
+Desk together. A client reads `stationRevision` from each user in
+`GET /api/v1/users` and sends that exact decimal string as
+`expectedStationRevision` with `stationAssignment` in the PATCH. A missing
+assignment leaves it unchanged. An explicit null clears it and advances
+the revision. After HTTP 409, reload and review the current assignment
+before making a new edit. This protects edits across removal and reassignment.
+The stored revision remains a 64-bit counter. Existing data needs no migration.
+
+The [1.0.0 catalog](https://github.com/du-jonathanagustin/OTIS/tree/0c0abfd/docs/schemas)
+describes older clients.
 
 [The catalog](catalog.json) indexes Draft 2020-12 resources, HTTP methods
 and paths, configuration files, and the intake CLI. Resolve each ID from the
@@ -30,8 +42,8 @@ records are separate contracts.
 Use semantic versioning for the catalog and new resource IDs. Patch releases
 clarify the existing contract, minor releases add compatible shapes and major
 releases cover breaking changes. This version is independent of the binary,
-the ICD and the version field of an individual settings document. Existing
-resource IDs and message bodies remain compatible.
+the ICD and the version field of an individual settings document. The parser
+ICD and its resource IDs have separate versioning.
 
 Run from the repository root using an isolated Python environment and Buf
 on PATH for the descriptor check.
