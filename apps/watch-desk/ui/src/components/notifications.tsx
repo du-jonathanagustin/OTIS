@@ -85,11 +85,17 @@ export function NotificationPanel({ identity }: { identity: string }) {
   }
   async function openItem(item: DeskNotification) {
     if (item.unread) {
+      // Move focus before disabling the row so Escape still reaches the panel.
+      const openedFrom = heading.current;
+      openedFrom?.focus({ preventScroll: true });
       try {
         await mark.mutateAsync({ id: item.id, version: item.version });
       } catch {
         return;
       }
+      // A dismissed panel (even if reopened) no longer owns this navigation.
+      // The read itself still completes and refreshes the unread count.
+      if (!openedFrom || heading.current !== openedFrom) return;
     }
     if (item.kind === "traffic" && item.count === 1 && item.messageKey) {
       void navigate(messageHref(item.messageKey, returnTo));

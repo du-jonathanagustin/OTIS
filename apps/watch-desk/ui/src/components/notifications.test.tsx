@@ -1,6 +1,6 @@
 import "../route-registry";
 import { expect, test, spyOn } from "bun:test";
-import { fireEvent, waitFor } from "@testing-library/react";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { renderWithProviders, testSession } from "../test-utils/render";
@@ -124,6 +124,48 @@ test("opening an item persists its exact version then navigates; bulk read uses 
     fetch.mockRestore();
   }
 });
+for (const dismiss of ["close", "escape", "outside", "toggle and reopen"] as const) {
+  test(`late notification read preserves dismissal via ${dismiss}`, async () => {
+    let finishRead: (() => void) | undefined;
+    let saved = false;
+    const fetch = spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      if (String(input).endsWith("/read")) {
+        await new Promise<void>((resolve) => { finishRead = resolve; });
+        saved = true;
+        return Response.json({ saved });
+      }
+      return Response.json(page([{ ...item, unread: !saved }]));
+    });
+    const view = mount(page([item]));
+    try {
+      const bell = view.getByRole("button", { name: "Notifications, 1 unread" });
+      fireEvent.click(bell);
+      fireEvent.click(view.getByRole("button", { name: /New message received EXAMPLE/ }));
+      await waitFor(() => expect(finishRead).toBeDefined());
+      if (dismiss === "close") {
+        fireEvent.click(view.getByRole("button", { name: "Close notifications" }));
+      } else if (dismiss === "escape") {
+        fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      } else if (dismiss === "outside") {
+        fireEvent.pointerDown(document.body);
+      } else {
+        fireEvent.click(bell);
+        fireEvent.click(bell);
+      }
+      const expanded = String(dismiss === "toggle and reopen");
+      expect(bell.getAttribute("aria-expanded")).toBe(expanded);
+      await act(async () => { finishRead!(); });
+      await waitFor(() => expect(bell.getAttribute("aria-label")).toBe("Notifications"));
+      expect(view.getByLabelText("Current route").textContent).toBe("");
+      expect(bell.getAttribute("aria-expanded")).toBe(expanded);
+    } finally {
+      view.unmount();
+      view.client.clear();
+      fetch.mockRestore();
+    }
+  });
+}
+
 test("group opens its messages, and a failed save keeps unread state with retry", async () => {
   const group = { ...item, count: 12, messageKey: "", unread: false };
   const fetch = spyOn(globalThis, "fetch").mockImplementation(
