@@ -1,16 +1,23 @@
 """Zarf 0.86 embeds a tar of Syft JSON reports, including one per image."""
+from contextlib import redirect_stdout
+import hashlib
 import io
 import json
 from pathlib import Path
 import sys
 import tarfile
+import tempfile
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from verify_artifacts import verify_sboms
+from verify_artifacts import verify_packages, verify_sboms, verify_transfer
 
 SEARCH = 'registry.invalid/search@sha256:' + 'a' * 64
 BOOTSTRAP = 'registry.invalid/bootstrap@sha256:' + 'b' * 64
+IMAGES = {'SEARCH_IMAGE': SEARCH, 'BOOTSTRAP_IMAGE': BOOTSTRAP,
+          'SERVER_IMAGE': 'registry.invalid/server@sha256:' + 'c' * 64,
+          'UI_IMAGE': 'registry.invalid/ui@sha256:' + 'd' * 64}
 
 
 def image(ref):
@@ -51,3 +58,121 @@ class PackageInventoryTests(unittest.TestCase):
                      [image(SEARCH), bad_digest]]:
             with self.subTest(docs=docs), self.assertRaises(ValueError):
                 verify(docs)
+
+
+class TransferTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        root = Path(work.name)
+        self.bundle = root / 'uds-bundle-parse-command-arm64-1.2.3.tar.zst'
+        self.bundle.write_bytes(b'bundle')
+        self.lock = root / 'artifact-lock.json'
+        self.lock.write_text(json.dumps({'version': '1.2.3', 'namespace': 'otis'}))
+        self.manifest = root / 'SHA256SUMS'
+        self.lines = [hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.name
+                      for p in (self.bundle, self.lock)]
+        self.manifest.write_text('\n'.join(self.lines) + '\n')
+
+    def test_bundle_and_lock_are_both_verified(self):
+        verify_transfer(self.bundle, 'otis')
+        with self.assertRaisesRegex(ValueError, 'namespace'):
+            verify_transfer(self.bundle, 'different')
+        with self.assertRaisesRegex(ValueError, 'filename'):
+            verify_transfer(self.bundle.with_name('different.tar.zst'), 'otis')
+        self.bundle.write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError, 'Bundle checksum'):
+            verify_transfer(self.bundle, 'otis')
+        self.bundle.write_bytes(b'bundle')
+        self.lock.write_text(json.dumps({'version': '1.2.3', 'namespace': 'different'}))
+        with self.assertRaisesRegex(ValueError, 'lock checksum'):
+            verify_transfer(self.bundle, 'different')
+
+    def test_missing_duplicate_or_invalid_checksums_fail(self):
+        for lines in [self.lines[:1], self.lines[1:], self.lines * 2,
+                      self.lines + ['bad  extra'], self.lines + ['a' * 64]]:
+            with self.subTest(lines=lines), self.assertRaises(ValueError):
+                self.manifest.write_text('\n'.join(lines))
+                verify_transfer(self.bundle, 'otis')
+
+
+def write_package(directory, name, edit=None):
+    """Mirror the Zarf 0.86 component layout with small in-memory tar files."""
+    values = {'image': IMAGES['SEARCH_IMAGE' if name == 'opensearch' else name.upper() + '_IMAGE']}
+    if name == 'opensearch':
+        values['bootstrapImage'] = BOOTSTRAP
+    chart = {'name': 'parse-command-' + name, 'version': '0.1.0', 'namespace': 'otis',
+             'valuesFiles': ['images.yaml']}
+    component = {'name': name, 'required': True, 'images': list(values.values()), 'charts': [chart]}
+    definition = {'metadata': {'name': chart['name'], 'version': '1.2.3', 'architecture': 'arm64'},
+                  'components': [component]}
+    chart_id = chart['name'] + '-' + chart['version']
+    files = [(f'{name}/charts/{chart_id}.tgz', b'chart'),
+             (f'{name}/values/{chart_id}-0', json.dumps(values).encode())]
+    nested = []
+    if name == 'opensearch':
+        config = {'name': 'parse-command-config', 'version': '0.1.0', 'namespace': 'otis'}
+        definition['components'].insert(0, {'name': 'uds-config', 'required': True, 'charts': [config]})
+        nested.append(('components/uds-config.tar', archive([
+            ('uds-config/charts/parse-command-config-0.1.0.tgz', b'chart')])))
+    if edit:
+        edit(definition, files)
+    nested.append((f'components/{name}.tar', archive(files)))
+    reports = [(f'{key}.json', json.dumps(image(ref)).encode()) for key, ref in values.items()]
+    nested.extend([('sboms.tar', archive(reports)), ('zarf.yaml', json.dumps(definition).encode())])
+    (directory / f'zarf-package-parse-command-{name}-arm64-1.2.3.tar.zst').write_bytes(archive(nested))
+
+
+@patch('verify_artifacts.yaml_json', json.loads)
+class PackageStructureTests(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.directory = Path(work.name)
+        for name in ('opensearch', 'server', 'ui'):
+            write_package(self.directory, name)
+
+    def check(self, images=IMAGES):
+        with redirect_stdout(io.StringIO()):
+            verify_packages(self.directory, '1.2.3', 'otis', images)
+
+    def test_all_packages_and_digest_pins_are_required(self):
+        self.check()
+        for images in [{}, dict(IMAGES, UI_IMAGE='registry.invalid/ui:latest'),
+                       dict(IMAGES, SERVER_IMAGE=None)]:
+            with self.subTest(images=images), self.assertRaisesRegex(ValueError, 'digest-pinned'):
+                self.check(images)
+
+    def test_incorrect_release_or_missing_component_fails(self):
+        for field in ('name', 'version', 'architecture'):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, 'release'):
+                write_package(self.directory, 'ui', lambda d, files: d['metadata'].pop(field))
+                self.check()
+        write_package(self.directory, 'opensearch', lambda d, files: d['components'].reverse())
+        with self.assertRaisesRegex(ValueError, 'deployment order'):
+            self.check()
+
+    def test_components_must_include_the_right_chart_and_images(self):
+        for edit in [
+            lambda c: c.update(required=False),
+            lambda c: c['charts'].clear(),
+            lambda c: c['charts'][0].update(name='other'),
+            lambda c: c['charts'][0].update(namespace='other'),
+            lambda c: c['charts'][0].pop('valuesFiles'),
+            lambda c: c['images'].append(c['images'][0]),
+        ]:
+            with self.subTest(edit=edit), self.assertRaises(ValueError):
+                write_package(self.directory, 'server', lambda d, files: edit(d['components'][0]))
+                self.check()
+
+    def test_missing_empty_duplicate_and_unlocked_files_fail(self):
+        for edit in [
+            lambda f: f.pop(0),
+            lambda f: f.append(f[0]),
+            lambda f: f.__setitem__(0, (f[0][0], b'')),
+            lambda f: f.pop(1),
+            lambda f: f.__setitem__(1, (f[1][0], b'{}')),
+        ]:
+            with self.subTest(edit=edit), self.assertRaises(ValueError):
+                write_package(self.directory, 'server', lambda d, files: edit(files))
+                self.check()

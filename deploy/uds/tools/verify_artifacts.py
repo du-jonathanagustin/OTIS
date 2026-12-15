@@ -4,9 +4,11 @@
 Requires Python 3.14's standard-library Zstandard archive reader.
 """
 import argparse
+import hashlib
 import io
 import json
 from pathlib import Path
+import re
 import subprocess
 import tarfile
 
@@ -14,6 +16,62 @@ import tarfile
 def yaml_json(data):
     return json.loads(subprocess.check_output(
         ['uds', 'zarf', 'tools', 'yq', '-o=json', '.'], input=data))
+
+
+def verify_transfer(bundle, namespace):
+    """Check the two inputs used by the installer before accessing Kubernetes."""
+    directory = bundle.parent
+    checksums = {}
+    for line in (directory / 'SHA256SUMS').read_text().splitlines():
+        digest, _, name = line.partition('  ')
+        if not name or not re.fullmatch(r'[0-9a-f]{64}', digest) or name in checksums:
+            raise ValueError('Malformed or duplicate release checksum')
+        checksums[name] = digest
+    raw = (directory / 'artifact-lock.json').read_bytes()
+    if hashlib.sha256(raw).hexdigest() != checksums.get('artifact-lock.json'):
+        raise ValueError('Artifact lock checksum mismatch')
+    lock = json.loads(raw)
+    if not isinstance(lock, dict) or not lock.get('version'):
+        raise ValueError('Missing version in artifact lock')
+    if lock.get('namespace') != namespace:
+        raise ValueError('Bundle namespace does not match configuration')
+    if bundle.name != f"uds-bundle-parse-command-arm64-{lock['version']}.tar.zst":
+        raise ValueError('Bundle filename does not match the locked release')
+    with bundle.open('rb') as stream:
+        if hashlib.file_digest(stream, 'sha256').hexdigest() != checksums.get(bundle.name):
+            raise ValueError('Bundle checksum mismatch')
+
+
+def read_member(archive, name):
+    members = [m for m in archive if m.name == name]
+    if len(members) != 1 or not members[0].isfile() or not members[0].size:
+        raise ValueError(f'Expected one nonempty file named {name}')
+    return archive.extractfile(members[0]).read()
+
+
+def verify_component(archive, component, namespace, values):
+    """Match the single chart declared by each OTIS component to its archive."""
+    name = component['name']
+    charts = component.get('charts', [])
+    if component.get('required') is not True or len(charts) != 1:
+        raise ValueError(f'{name}: expected a required component with one chart')
+    chart = charts[0]
+    expected = 'parse-command-config' if name == 'uds-config' else f'parse-command-{name}'
+    if chart.get('name') != expected or chart.get('namespace') != namespace:
+        raise ValueError(f'{name}: incorrect chart name or namespace')
+    if chart.get('valuesFiles', []) != (['images.yaml'] if values else []):
+        raise ValueError(f'{name}: incorrect chart values references')
+    if sorted(component.get('images', [])) != sorted(values.values()):
+        raise ValueError(f'{name}: packaged image inventory differs from lock')
+    payload = read_member(archive, f'components/{name}.tar')
+    with tarfile.open(fileobj=io.BytesIO(payload)) as nested:
+        chart_id = f"{expected}-{chart['version']}"
+        read_member(nested, f'{name}/charts/{chart_id}.tgz')
+        files = [m for m in nested if m.isfile() and '/values/' in m.name]
+        if len(files) != len(chart.get('valuesFiles', [])):
+            raise ValueError(f'{name}: incorrect number of chart values files')
+        if values and yaml_json(read_member(nested, f'{name}/values/{chart_id}-0')) != values:
+            raise ValueError(f'{name}: packaged chart image values differ from lock')
 
 
 def verify_sboms(archive, expected):
@@ -45,27 +103,31 @@ def verify_sboms(archive, expected):
 
 
 def verify_packages(directory, version, namespace, images):
+    keys = {'BOOTSTRAP_IMAGE', 'SEARCH_IMAGE', 'SERVER_IMAGE', 'UI_IMAGE'}
+    if set(images) != keys or any(
+        not isinstance(ref, str) or not re.fullmatch(r'[^@\s]+@sha256:[0-9a-f]{64}', ref)
+        for ref in images.values()
+    ):
+        raise ValueError('Expected four digest-pinned images in the artifact lock')
     for name, key in [('opensearch', 'SEARCH'), ('server', 'SERVER'), ('ui', 'UI')]:
         path = directory / f'zarf-package-parse-command-{name}-arm64-{version}.tar.zst'
         with tarfile.open(path) as archive:
-            definition = yaml_json(archive.extractfile('zarf.yaml').read())
+            definition = yaml_json(read_member(archive, 'zarf.yaml'))
+            metadata = definition['metadata']
+            if (metadata.get('name') != f'parse-command-{name}'
+                    or metadata.get('version') != version or metadata.get('architecture') != 'arm64'):
+                raise ValueError(f'{name}: packaged name, version or architecture differs from release')
             expected = {'image': images[key + '_IMAGE']}
+            components = definition['components']
+            names = ['uds-config', name] if name == 'opensearch' else [name]
+            if [c['name'] for c in components] != names:
+                raise ValueError(f'{name}: incorrect component list or deployment order')
             if name == 'opensearch':
                 expected['bootstrapImage'] = images['BOOTSTRAP_IMAGE']
-            packaged_images = []
-            for component in definition['components']:
-                packaged_images += component.get('images', [])
-                for chart in component.get('charts', []):
-                    if chart['namespace'] != namespace:
-                        raise ValueError(f'{name}: unresolved or incorrect chart namespace')
-            if set(packaged_images) != set(expected.values()):
-                raise ValueError(f'{name}: packaged image inventory differs from lock')
+                verify_component(archive, components[0], namespace, {})
+            verify_component(archive, components[-1], namespace, expected)
             for ref, count in verify_sboms(archive, set(expected.values())).items():
                 print(f'{name}: {ref} has {count} SBOM artifacts')
-            with tarfile.open(fileobj=io.BytesIO(archive.extractfile(f'components/{name}.tar').read())) as component:
-                values = [m for m in component.getmembers() if m.isfile() and '/values/' in m.name]
-                if len(values) != 1 or yaml_json(component.extractfile(values[0]).read()) != expected:
-                    raise ValueError(f'{name}: packaged chart image values differ from lock')
     print('Verified all packaged chart namespaces, concrete digest values, image inventories and SBOMs.')
 
 

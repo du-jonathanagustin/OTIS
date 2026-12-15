@@ -121,6 +121,12 @@ each package against the locked image references. Search and bootstrap travel
 together, with one more report each for server and UI. A missing, duplicate,
 empty or mismatched image inventory fails verification.
 
+The verifier also matches each package's name, version and ARM64 architecture
+to the release. It checks that the configuration chart precedes OpenSearch,
+each required chart is present in its component archive, and its namespace,
+values file and image references agree with the lock. These checks target the
+archive layout produced by the pinned Zarf version.
+
 To retrieve the evidence from an existing build, use Python 3.14 or later
 and the pinned UDS CLI. From the checkout root, set `RELEASE` to the directory
 containing the artifact lock and checksums. Leave extracted files outside it.
@@ -136,6 +142,15 @@ do
   uds zarf package inspect sbom "$package" --output "$evidence"
 done
 find "$evidence" -type f -name '*.json'
+```
+
+To inspect the inventories inside the combined bundle, run the following
+from the same shell. The UDS CLI writes the extracted reports in the working
+directory. Use an absolute bundle path.
+
+```sh
+bundle=$(realpath "$RELEASE"/uds-bundle-parse-command-arm64-*.tar.zst)
+(cd "$evidence" && uds inspect "$bundle" --architecture arm64 --sbom --extract)
 ```
 
 Hand over the exact release checksums, image digests, package inventories,
@@ -247,7 +262,12 @@ python3 deploy/uds/tools/deploy.py --context <target> \
   --bundle deploy/uds/.artifacts/<version>/uds-bundle-parse-command-arm64-<version>.tar.zst
 ```
 
-Transfer artifacts and verify checksums first. Disable public egress while
+Transfer artifacts and verify checksums first. Keep the original bundle
+filename. Before accessing Kubernetes the installer checks both the bundle
+and `artifact-lock.json` against `SHA256SUMS`, rejects duplicate entries and
+matches the selected namespace and bundle version to the lock. Authenticate
+the manifest separately with the receiving team's trusted signing identity.
+Disable public egress while
 retaining DNS, private registry, Keycloak and configured mail connectivity. The
 config package establishes strict mesh/network/SSO policy before creating app
 pods. Search bootstrap verifies local model assets and real finite 384-vector

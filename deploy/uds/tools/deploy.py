@@ -2,13 +2,13 @@
 """Deploy a transferred app bundle to an explicitly selected existing UDS cluster."""
 import argparse
 import base64
-import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 from validate import inputs, load_config, required_secrets
+from verify_artifacts import verify_transfer
 
 
 def capture(*command, **kwargs):
@@ -48,20 +48,18 @@ def main():
     p.add_argument('--config', type=Path, required=True)
     p.add_argument('--bundle', type=Path, required=True)
     a = p.parse_args()
+    if not a.context.strip():
+        p.error('specify a nonempty target context')
     config = a.config.resolve()
     bundle = a.bundle.resolve()
     shared = inputs(load_config(config))
     common = shared['COMMON']
     if common['imapHost'].endswith('.invalid'):
         p.error('replace the example mailbox endpoint before deployment')
-    lock = json.loads((bundle.parent / 'artifact-lock.json').read_text())
-    if lock.get('namespace') != shared['NAMESPACE']:
-        p.error('bundle namespace does not match configuration; rebuild with --namespace ' + shared['NAMESPACE'])
-    checksums = bundle.parent / 'SHA256SUMS'
-    lines = dict(line.split('  ', 1)[::-1] for line in checksums.read_text().splitlines())
-    with bundle.open('rb') as stream:
-        if hashlib.file_digest(stream, 'sha256').hexdigest() != lines[bundle.name]:
-            raise SystemExit('bundle checksum mismatch')
+    try:
+        verify_transfer(bundle, shared['NAMESPACE'])
+    except (OSError, ValueError) as error:
+        p.error(str(error))
     # Keep a context-specific kubeconfig private and temporary; do not alter the user's context.
     with tempfile.TemporaryDirectory(prefix='parse-command-deploy-') as directory:
         kubeconfig = Path(directory) / 'kubeconfig'
