@@ -5,10 +5,11 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { ExtractedEventSchema } from "../gen/app/v1/models_pb";
 import type { TimelineItem } from "./source-data";
 import { Link, useNavigate } from "react-router-dom";
-import { TbArrowLeft, TbX } from "react-icons/tb";
+import { TbArrowLeft, TbArrowRight, TbList, TbX } from "react-icons/tb";
 import {
   cloneElement,
   isValidElement,
+  useLayoutEffect,
   useMemo,
   useState,
   useRef,
@@ -188,10 +189,20 @@ export function DayTimeline({
   const measurements = useCalendarMeasurements(calendarRoot);
   const [selected, setSelected] = useState<ScheduleEntry | null>(null);
   const [showIndex, setShowIndex] = useState(false);
+  const lastChoice = useRef<string | null>(null);
+  // Mount the new content before native dialog focus runs. Restore the row on Back.
+  useLayoutEffect(() => {
+    const panel = dialog.current;
+    if (!panel || (!showIndex && !selected)) return;
+    if (!panel.open) panel.showModal();
+    const choices = panel.querySelectorAll<HTMLButtonElement>(".week-details-row");
+    const previous = Array.from(choices).find((choice) => choice.dataset.choice === lastChoice.current);
+    (previous ?? choices[0] ?? panel.querySelector<HTMLElement>(".week-details-source"))?.focus();
+  }, [showIndex, selected]);
   function disclose(row: ScheduleEntry) {
+    lastChoice.current = eventKey(row);
     setSelected(row);
     setShowIndex(false);
-    dialog.current?.showModal();
   }
   const localizer = useMemo(() => calendarLocalizer(zone), [zone]);
   // A week has seven independent clock windows, not one long min/max range.
@@ -341,8 +352,8 @@ export function DayTimeline({
     <>
       {view !== "month" && overflow && <div className="calendar-overflow">
         Readable lanes extend beyond this view. Scroll horizontally for more {side ? "ships" : "days"}.
-        <button className="btn btn-xs" aria-label="Scroll calendar left" onClick={() => calendarRoot.current?.scrollBy({ left: -320, behavior: "smooth" })}>←</button>
-        <button className="btn btn-xs" aria-label="Scroll calendar right" onClick={() => calendarRoot.current?.scrollBy({ left: 320, behavior: "smooth" })}>→</button>
+        <button className="btn btn-xs" aria-label="Scroll calendar left" onClick={() => calendarRoot.current?.scrollBy({ left: -320, behavior: "smooth" })}><TbArrowLeft aria-hidden="true" /></button>
+        <button className="btn btn-xs" aria-label="Scroll calendar right" onClick={() => calendarRoot.current?.scrollBy({ left: 320, behavior: "smooth" })}><TbArrowRight aria-hidden="true" /></button>
       </div>}
       <div
         ref={calendarRoot}
@@ -472,12 +483,20 @@ export function DayTimeline({
             onClick={() => {
               setShowIndex(true);
               setSelected(null);
-              dialog.current?.showModal();
+              lastChoice.current = null;
             }}
           >
-            Events in window <span className="week-index-count">{rows.length}</span>
+            <TbList aria-hidden="true" />Events in window <span className="week-index-count">{rows.length}</span>
           </AppButton>
-          <dialog ref={dialog} className="modal" aria-labelledby="week-detail-heading">
+          <dialog
+            ref={dialog}
+            className="modal"
+            aria-labelledby="week-detail-heading"
+            onClose={() => {
+              setSelected(null);
+              setShowIndex(false);
+            }}
+          >
             <div className="modal-box week-details">
               <header className="week-details-header">
                 <div className="week-details-heading">
@@ -517,16 +536,20 @@ export function DayTimeline({
                         variant="ghost"
                         size="xs"
                         className="week-details-row"
-                        onClick={() => {
-                          setSelected(row);
-                          setShowIndex(false);
-                        }}
+                        data-choice={eventKey(row)}
+                        onClick={() => disclose(row)}
                       >
                         <span className="week-details-row-title">{row.title}</span>
                         <span className="week-details-row-meta">
+                          <time dateTime={row.start.toISOString()}>{format(row.event.startAt)}</time>
                           <CommandChips ids={row.commandIds} commands={commands} />
                           {row.event.isRevised && <span>Revised</span>}
                         </span>
+                        {(row.message.subject?.trim() || row.message.sender?.trim()) && (
+                          <span className="week-details-origin">
+                            {[row.message.sender?.trim(), row.message.subject?.trim()].filter(Boolean).join(" · ")}
+                          </span>
+                        )}
                       </AppButton>
                     </li>
                   ))}

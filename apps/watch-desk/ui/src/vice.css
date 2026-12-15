@@ -1,11 +1,10 @@
 /* Static vaporwave scenery lives behind the shell, never over source records. */
-[data-theme="app-vice"] #root {
+[data-theme="app-vice"] body {
   isolation: isolate;
-  position: relative;
 }
 
-[data-theme="app-vice"] #root::before,
-[data-theme="app-vice"] #root::after {
+[data-theme="app-vice"] body::before,
+[data-theme="app-vice"] body::after {
   content: "";
   position: fixed;
   z-index: -1;
@@ -13,7 +12,7 @@
 }
 
 /* A striped sunset, visible in the open canvas around the working surfaces. */
-[data-theme="app-vice"] #root::before {
+[data-theme="app-vice"] body::before {
   top: 80px;
   right: 8vw;
   width: clamp(140px, 18vw, 220px);
@@ -25,7 +24,7 @@
 }
 
 /* Only this decorative plane is transformed; fixed menus retain their viewport. */
-[data-theme="app-vice"] #root::after {
+[data-theme="app-vice"] body::after {
   inset: auto 0 0;
   height: min(44vh, 440px);
   background-image: linear-gradient(var(--vice-grid) 1px, transparent 1px), linear-gradient(90deg, var(--vice-grid) 1px, transparent 1px);
@@ -36,18 +35,8 @@
 }
 
 [data-theme="app-vice"] .desk-header {
-  isolation: isolate;
-  z-index: 40;
+  background: repeating-linear-gradient(0deg, transparent 0 7px, #ff79d60d 7px 8px), var(--brand-header);
   box-shadow: 0 1px 0 var(--color-secondary), 0 5px 24px #ff79d62b;
-}
-
-[data-theme="app-vice"] .desk-header::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: repeating-linear-gradient(0deg, transparent 0 7px, #ff79d60d 7px 8px);
 }
 
 [data-theme="app-vice"] .wordmark-title {
@@ -87,12 +76,12 @@
 }
 
 @media (max-width: 640px) {
-  [data-theme="app-vice"] #root::before {
+  [data-theme="app-vice"] body::before {
     top: 120px;
     right: 16px;
     opacity: .24;
   }
-  [data-theme="app-vice"] #root::after {
+  [data-theme="app-vice"] body::after {
     height: 28vh;
   }
 }

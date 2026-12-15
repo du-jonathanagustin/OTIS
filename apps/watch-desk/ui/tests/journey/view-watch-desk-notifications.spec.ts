@@ -31,6 +31,28 @@ test("compact notification inbox, grouped traffic and persistent read transport"
     await expect(panel.getByText("04 NOV 2026 2230Z")).toBeVisible();
     await expect(panel).not.toContainText("Daily reminder");
     await expect(panel).not.toContainText("In-app only");
+    // A visible SVG can still be covered by a calendar layer or squeezed to zero.
+    const initialTheme = await page.locator("html").getAttribute("data-theme");
+    for (const theme of ["app", "app-dark", "app-vice"]) {
+      await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
+      for (const name of ["Mark all as read", "Close notifications", /^Mark as read:/]) {
+        const action = panel.getByRole("button", { name }).first();
+        await action.hover();
+        await action.focus();
+        const icon = action.locator("svg");
+        await expect(icon).toBeVisible();
+        expect(await icon.evaluate(svg => {
+          const box = svg.getBoundingClientRect();
+          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+          return box.width >= 16 && box.height >= 16 && getComputedStyle(svg).stroke !== "none"
+            && svg.closest("button")?.contains(hit);
+        })).toBe(true);
+      }
+    }
+    await page.evaluate(value => {
+      if (value === null) delete document.documentElement.dataset.theme;
+      else document.documentElement.dataset.theme = value;
+    }, initialTheme);
     await stack.screenshot({ page, deliverable: true });
     await panel.getByRole("button", { name: /^12 new messages received/ }).click();
     await expect(panel.getByRole("link", { name: /Exercise tasking/ })).toBeVisible();
@@ -47,6 +69,7 @@ test("compact notification inbox, grouped traffic and persistent read transport"
     await bell.click();
     await expect(bell).toHaveAccessibleName("Notifications");
     await expect(panel.getByRole("button", { name: "Mark all as read" })).toBeDisabled();
+    await expect(panel.getByRole("button", { name: "Mark all as read" }).locator("svg")).toBeVisible();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ colorScheme: "dark" });
     await expect(panel).toBeVisible();

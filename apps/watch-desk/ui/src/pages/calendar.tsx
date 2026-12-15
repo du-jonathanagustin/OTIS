@@ -3,7 +3,7 @@ import { CalendarParamsProvider, useCalendarParams } from "../components/calenda
 import { BrowserPreferenceScope, CalendarPreferencesProvider } from "../components/calendar-preferences";
 import { useSettings } from "../components/settings-data";
 import { useContext, useState } from "react";
-import { TbRefresh } from "react-icons/tb";
+import { TbArrowLeft, TbArrowRight, TbRefresh } from "react-icons/tb";
 import { useAccountSettings } from "../components/session";
 import moment from "moment-timezone";
 import type { RouteMeta } from "../route-registry";
@@ -178,13 +178,13 @@ function CalendarPage() {
           </div>
         )}
         <AppButton size="sm" onClick={() => move(-1)} aria-label={`Previous ${view}`}>
-          ← Previous
+          <TbArrowLeft aria-hidden="true" /> Previous
         </AppButton>
         <AppButton size="sm" onClick={() => update("date", today)}>
           Today
         </AppButton>
         <AppButton size="sm" onClick={() => move(1)} aria-label={`Next ${view}`}>
-          Next →
+          Next <TbArrowRight aria-hidden="true" />
         </AppButton>
         <TextInput
           className="calendar-date input-sm"

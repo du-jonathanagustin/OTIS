@@ -211,6 +211,35 @@ test("week is an accessible URL-owned view with civil DST/year boundaries", asyn
   expect(new Date(weekBounds("2027-01-01").from).toISOString()).toBe("2026-12-27T00:00:00.000Z");
   });
 });
+test("Week choices distinguish matching titles and preserve keyboard focus and return filters", () => {
+  const returnTo = "/calendar?view=week&date=2026-11-04&q=meeting&ships=all";
+  const messages = ["East", "West"].map((subject) =>
+    create(MessageRecordSchema, {
+      sourceMessageId: `private-${subject}`,
+      subject,
+      events: [event],
+    })
+  );
+  const view = renderWithProviders(
+    <DayTimeline messages={messages} {...weekBounds("2026-11-04")} view="week" interval={30} returnTo={returnTo} />
+  );
+  fireEvent.click(view.getByRole("button", { name: "Browse 2 events in window" }));
+  for (const message of messages) {
+    const name = new RegExp(`Short event.*${message.subject}`);
+    const choice = view.getByRole("button", { name });
+    expect(choice.querySelector("time")?.dateTime).toBe("2026-11-04T08:15:00.000Z");
+    expect(choice.textContent).not.toContain("private-");
+    fireEvent.click(choice);
+    const link = view.getByRole("link", { name: "View source message" });
+    expect(document.activeElement).toBe(link);
+    const target = new URL(link.getAttribute("href")!, "https://watch.invalid");
+    expect(target.searchParams.get("record")).toBe(message.sourceMessageId);
+    expect(target.searchParams.get("returnTo")).toBe(returnTo);
+    fireEvent.click(view.getByRole("button", { name: "Back to events" }));
+    expect(document.activeElement).toBe(view.getByRole("button", { name }));
+  }
+});
+
 test("weekly daily windows include the last day and exclude unresolved events", () => {
   const bounds = weekBounds("2026-11-04");
   const last = {

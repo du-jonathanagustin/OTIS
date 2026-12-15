@@ -9,6 +9,8 @@ import {
   TbBell,
   TbCheck,
   TbChecks,
+  TbChevronDown,
+  TbRefresh,
   TbCircleCheck,
   TbInbox,
   TbAlertTriangle,
@@ -210,7 +212,7 @@ export function NotificationPanel({ identity }: { identity: string }) {
                 size="xs"
                 onClick={() => mark.mutate(mark.variables)}
               >
-                Retry
+                <TbRefresh aria-hidden="true" /> Retry
               </AppButton>
             </Notice>
           )}
@@ -224,7 +226,7 @@ export function NotificationPanel({ identity }: { identity: string }) {
                   size="sm"
                   onClick={() => void feed.refetch()}
                 >
-                  Retry
+                  <TbRefresh aria-hidden="true" /> Retry
                 </AppButton>
               </Notice>
             ) : feed.isPending ? (
@@ -244,7 +246,7 @@ export function NotificationPanel({ identity }: { identity: string }) {
                     <Notice role="alert" tone="error">
                       Unable to load messages{" "}
                       <AppButton variant="ghost" size="sm" onClick={() => void members.refetch()}>
-                        Retry
+                        <TbRefresh aria-hidden="true" /> Retry
                       </AppButton>
                     </Notice>
                   ) : members.isPending ? (
@@ -275,7 +277,7 @@ export function NotificationPanel({ identity }: { identity: string }) {
                           disabled={members.isFetchingNextPage}
                           onClick={() => void members.fetchNextPage()}
                         >
-                          Show more
+                          <TbChevronDown aria-hidden="true" /> Show more
                         </AppButton>
                       )}
                     </>
@@ -298,7 +300,7 @@ export function NotificationPanel({ identity }: { identity: string }) {
                         to={`${messageHref(detail.messageKey, returnTo)}&tab=lifecycle`}
                         onClick={close}
                       >
-                        View message
+                        <TbInbox aria-hidden="true" /> View message
                       </Link>
                     )}
                   </>
@@ -371,7 +373,7 @@ export function NotificationPanel({ identity }: { identity: string }) {
                     disabled={feed.isFetchingNextPage}
                     onClick={() => void feed.fetchNextPage()}
                   >
-                    Show more
+                    <TbChevronDown aria-hidden="true" /> Show more
                   </AppButton>
                 )}
                 {first?.catchingUp === true && (

@@ -49,6 +49,26 @@ const page = (items: DeskNotification[]): NotificationPage => ({
   catchingUp: false,
 });
 
+test("notification action buttons retain a visible Tabler glyph, including disabled actions", () => {
+  for (const unread of [true, false]) {
+    const view = mount(page([{ ...item, unread }]));
+    try {
+      fireEvent.click(view.getByRole("button", { name: /^Notifications/ }));
+      const bulk = view.getByRole("button", { name: "Mark all as read" });
+      expect(bulk.hasAttribute("disabled")).toBe(!unread);
+      const names = ["Close notifications", "Mark all as read"];
+      if (unread) names.push("Mark as read: New message received");
+      for (const name of names) {
+        const button = view.getByRole("button", { name });
+        expect(button.querySelector('svg[aria-hidden="true"][stroke="currentColor"] path[d]')).toBeTruthy();
+      }
+    } finally {
+      view.unmount();
+      view.client.clear();
+    }
+  }
+});
+
 test("bell opens without marking read, hides internal identifiers, and Escape returns focus", () => {
   const view = mount(page([item]));
   const button = view.getByRole("button", { name: "Notifications, 1 unread" });
@@ -134,7 +154,9 @@ test("group opens its messages, and a failed save keeps unread state with retry"
     fireEvent.click(view.getByRole("button", { name: /12 new messages received/ }));
     await waitFor(() => expect(view.getByRole("link", { name: /Exercise tasking/ })).toBeTruthy());
     expect(view.container.textContent).not.toContain("private-id");
-    fireEvent.click(view.getByRole("button", { name: "Back to notifications" }));
+    const back = view.getByRole("button", { name: "Back to notifications" });
+    expect(back.querySelector('svg[aria-hidden="true"] path[d]')).toBeTruthy();
+    fireEvent.click(back);
     view.client.setQueryData(
       ["notifications", "watch", "list", testSession.user!.id, sourceScopeKey(testSession)],
       {
