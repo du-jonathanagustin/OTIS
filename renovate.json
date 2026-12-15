@@ -1,0 +1,65 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "forkProcessing": "enabled",
+  "dependencyDashboard": { "enabled": false },
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": "deps",
+  "automerge": false,
+  "prConcurrentLimit": 4,
+  "prHourlyLimit": 2,
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/target/**",
+    "**/.artifacts/**",
+    "apps/watch-desk/ark/**",
+    "**/.ark-handoff/**",
+    "deploy/uds/charts/**/values.yaml"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Keep the UDS image lock in the same update as the Dockerfile",
+      "managerFilePatterns": ["/^deploy/uds/versions\\.json$/"],
+      "matchStrings": [
+        "\"[a-z_]+_image\":\\s*\"(?<depName>[^\\s\"]+?):(?<currentValue>[^@\"]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Observe the Ark release age floor for Bun packages",
+      "matchDatasources": ["npm"],
+      "minimumReleaseAge": "7 days",
+      "rangeStrategy": "pin"
+    },
+    {
+      "description": "Update exact peers together with the read-only Ark distribution",
+      "matchDatasources": ["npm"],
+      "matchPackageNames": ["react", "react-dom", "@connectrpc/connect", "@connectrpc/connect-web"],
+      "enabled": false
+    },
+    {
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "Rust patches"
+    },
+    {
+      "matchManagers": ["bun"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "UI patches"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "pinDigests": true
+    },
+    {
+      "description": "Review image definitions and deployment pins together per image",
+      "matchDatasources": ["docker"],
+      "groupName": "image {{depName}}"
+    }
+  ]
+}
