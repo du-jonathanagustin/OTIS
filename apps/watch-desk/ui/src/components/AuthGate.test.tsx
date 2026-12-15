@@ -238,3 +238,58 @@ test("scrolling renews an expired access token without losing the current view",
     setSystemTime();
   }
 });
+
+test("unmount aborts the session request and a late 401 cannot start a refresh", async () => {
+  let finish!: (response: Response) => void;
+  const check = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(() => check);
+  const view = renderWithProviders(
+    <AuthGate>
+      <p>Private messages</p>
+    </AuthGate>
+  );
+  try {
+    const signal = fetch.mock.calls[0]?.[1]?.signal;
+    expect(signal?.aborted).toBe(false);
+    view.unmount();
+    expect(signal?.aborted).toBe(true);
+    await act(async () => {
+      finish(new Response(null, { status: 401 }));
+      await check;
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  } finally {
+    view.unmount();
+    fetch.mockRestore();
+  }
+});
+
+test("a current session can refresh after a 401 before showing private content", async () => {
+  const fetch = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response(null, { status: 401 }))
+    .mockResolvedValueOnce(
+      Response.json({
+        scope: "a".repeat(64),
+        mode: "oidc",
+        expiresAt: Math.floor(Date.now() / 1000) + 120,
+        sessionExpiresAt: Math.floor(Date.now() / 1000) + 900,
+      })
+    );
+  const view = renderWithProviders(
+    <AuthGate>
+      <p>Private messages</p>
+    </AuthGate>
+  );
+  try {
+    expect(await view.findByText("Private messages")).toBeTruthy();
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls[1]?.[0]).toBe("/auth/refresh");
+    expect(fetch.mock.calls[1]?.[1]?.method).toBe("POST");
+    expect(fetch.mock.calls[1]?.[1]?.signal).toBe(fetch.mock.calls[0]?.[1]?.signal);
+  } finally {
+    view.unmount();
+    fetch.mockRestore();
+  }
+});

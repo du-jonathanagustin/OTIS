@@ -25,7 +25,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     "loading"
   );
   const access = useRef<ReturnType<typeof beginSessionAccess> | null>(null);
-  const busy = useRef<ReturnType<typeof beginSessionAccess> | null>(null);
+  const pending = useRef<AbortController | null>(null);
   const expiry = useRef<number | null>(null);
   const updateWatch = useCallback(
     (pin: WatchPin) => setSession((current) => (current ? { ...current, ...pin } : current)),
@@ -33,10 +33,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
   );
   const check = useCallback(async (renew = false, obscure = false) => {
     const currentAccess = access.current;
-    if (currentAccess === null || busy.current === currentAccess) {
+    if (currentAccess === null || pending.current !== null) {
       return;
     }
-    busy.current = currentAccess;
+    const controller = new AbortController();
+    pending.current = controller;
     if (obscure) {
       setState("checking");
     }
@@ -45,9 +46,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
         method: renew ? "POST" : "GET",
         credentials: "same-origin",
         cache: "no-store",
+        signal: controller.signal,
       });
+      if (currentAccess !== access.current) {
+        return;
+      }
       if (!renew && response.status === 401) {
-        response = await fetch("/auth/refresh", { method: "POST", credentials: "same-origin" });
+        response = await fetch("/auth/refresh", {
+          method: "POST",
+          credentials: "same-origin",
+          signal: controller.signal,
+        });
       }
       if (currentAccess !== access.current) {
         return;
@@ -95,8 +104,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
       setState("error");
       setSession(null);
     } finally {
-      if (busy.current === currentAccess) {
-        busy.current = null;
+      if (pending.current === controller) {
+        pending.current = null;
       }
     }
   }, []);
@@ -108,6 +117,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
       currentAccess.release();
       if (access.current === currentAccess) {
         access.current = null;
+        pending.current?.abort();
+        pending.current = null;
       }
     };
   }, [check]);
