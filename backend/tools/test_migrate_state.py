@@ -104,6 +104,14 @@ class MigrationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Conflicting immutable'):
             migration.availability_record({}, source)
 
+    def test_issue_time_is_only_included_when_supplied(self):
+        for issued_at in (None, '2026-11-05T00:00:00Z'):
+            with self.subTest(issued_at=issued_at):
+                source = {'message_availability': [self.available(issued_at=issued_at)]}
+                core = migration.availability_record({}, source)['payload']['entries'][0]['core']
+                self.assertEqual('issued_at' in core, issued_at is not None)
+                self.assertEqual(core.get('issued_at'), issued_at)
+
     def test_availability_backfill_requires_confirmed_published_document(self):
         row = self.available()
         core = dict(id=row['message_id'], revision=row['revision'], subject='PUBLISHED', type=row['type'], originator=row['originator'], command_ids=['SHIP-A'])
@@ -126,6 +134,9 @@ class MigrationTests(unittest.TestCase):
         rows = {(r['kind'], r['key']): r for r in queue}
         retained = rows['receipt', 'receipt-1']['payload']
         self.assertEqual(migration.base64.b64decode(retained['raw']), raw)
+        self.assertEqual(retained['metadata'], {})
+        self.assertEqual(rows['receipt', 'receipt-1']['source'], body_id + '@r1')
+        self.assertNotIn('missing_received_time', rows['receipt', 'receipt-1']['flags'])
         self.assertEqual(retained['audit'], [audit])
         self.assertEqual(retained['audit_state'], 'pending')
         self.assertIn('audit_pending', rows['receipt', 'receipt-1']['flags'])

@@ -11,6 +11,15 @@ class BootstrapRetryTests(unittest.TestCase):
     def rejection(self, code):
         return urllib.error.HTTPError('http://opensearch/test', code, 'rejected', {}, io.BytesIO(b'{}'))
 
+    def test_only_structured_bodies_are_serialized_to_json(self):
+        with patch.object(deploy.OPENER, 'open') as open_request:
+            open_request.return_value.__enter__.return_value.read.return_value = b'{}'
+            deploy.request('GET', '/status')
+            deploy.request('POST', '/index', {'name': 'example'})
+            first, second = [call.args[0] for call in open_request.call_args_list]
+            self.assertIsNone(first.data)
+            self.assertEqual(second.data, b'{"name": "example"}')
+
     def test_rejected_chunk_reuses_exact_request_after_backoff(self):
         with patch.object(deploy.OPENER, 'open') as open_request, patch.object(deploy.time, 'sleep') as sleep:
             response = unittest.mock.MagicMock()

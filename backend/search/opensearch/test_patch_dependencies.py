@@ -23,6 +23,20 @@ class DependencyPatchTests(unittest.TestCase):
                 self.assertEqual(old.read_bytes(), b'original')
                 self.assertFalse((root / 'new.jar').exists())
 
+    def test_duplicate_destination_preserves_both_dependencies(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            old, existing = root / 'old.jar', root / 'new.jar'
+            old.write_bytes(b'original')
+            existing.write_bytes(b'existing')
+            lock = [{'pattern': 'old.jar', 'count': 1, 'maven_path': 'group/new.jar',
+                     'sha256': hashlib.sha256(b'fixed').hexdigest()}]
+            with mock_patch('patch_dependencies.urllib.request.urlopen', return_value=io.BytesIO(b'fixed')):
+                with self.assertRaisesRegex(ValueError, 'Duplicate dependency'):
+                    patch(root, lock)
+            self.assertEqual(old.read_bytes(), b'original')
+            self.assertEqual(existing.read_bytes(), b'existing')
+
     def test_replaces_every_copy_and_preserves_shaded_bundle(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -27,6 +27,26 @@ class RetainedRoutingTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'audit evidence'):
                 validate_records([self.projection([]), receipt], 'r1')
 
+    def test_mailbox_and_receipt_evidence_is_specific_to_one_revision(self):
+        mailbox = {'kind': 'mailbox_identity', 'payload': {'revision': 'r1'}}
+        receipt = {'kind': 'receipt', 'source': 'synthetic@r1'}
+        counts = validate_records([mailbox, receipt], 'r1')
+        self.assertEqual(counts['mailboxes'], 1)
+        self.assertEqual(counts['receipts'], 1)
+        for evidence in (mailbox, receipt):
+            with self.subTest(kind=evidence['kind']), self.assertRaisesRegex(ValueError, 'No retained'):
+                validate_records([evidence], 'r10')
+
+    def test_retained_publication_and_archived_audit_are_checked(self):
+        document = self.projection([])['payload']['core']
+        publication = {'kind': 'publication', 'category': 'message', 'payload': {'document': document}}
+        self.assertEqual(validate_records([publication], 'r1')['published_documents'], 1)
+        audit = {'kind': 'source_routing_applied', 'revision': 'r1'}
+        for evidence in [{'kind': 'audit_archive', 'payload': audit},
+                         {'kind': 'publication', 'category': 'audit', 'payload': {'document': audit}}]:
+            with self.subTest(evidence=evidence), self.assertRaisesRegex(ValueError, 'audit evidence'):
+                validate_records([self.projection([]), evidence], 'r1')
+
     def test_unknown_or_inconsistent_revisions_fail(self):
         with self.assertRaisesRegex(ValueError, 'No retained'):
             validate_records([self.projection([])], 'unknown')

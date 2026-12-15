@@ -23,6 +23,15 @@ class CasrepMappingUpgradeTests(unittest.TestCase):
         current['_meta'] = {'icd_version': '1.1.0', 'profile': 'ui_fixture_lexical_no_retention'}
         self.assertEqual(deploy.compatible_mapping_upgrade(current, self.expected)['_meta']['model_sha256'], 'pinned-model-hash')
 
+    def test_missing_movement_mapping_is_additive_but_conflicting_shape_is_rejected(self):
+        current = copy.deepcopy(self.expected)
+        expected = current['properties'].pop('movements')
+        self.assertEqual(deploy.compatible_mapping_upgrade(current, self.expected)
+                         ['properties']['movements'], expected)
+        current['properties']['movements'] = {'type': 'keyword'}
+        with self.assertRaisesRegex(RuntimeError, 'movement_mapping_conflict'):
+            deploy.compatible_mapping_upgrade(current, self.expected)
+
     def test_model_chunker_geometry_and_unknown_profiles_fail_closed(self):
         for key, value in [('model_sha256', 'different-model'), ('chunker', 'different-chunker'), ('profile', 'unknown'), ('icd_version', '2.0.0')]:
             current = copy.deepcopy(self.expected)
