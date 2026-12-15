@@ -51,6 +51,10 @@
         "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:summary#/$defs/Stored"}}},
         "else": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:summary#/$defs/Pending"}}}
       }
+    },
+    {
+      "if": {"properties": {"kind": {"const": "interests"}}},
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:recommendations#/$defs/Stored"}}}
     }
   ]
 }

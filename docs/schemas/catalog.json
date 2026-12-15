@@ -34,6 +34,10 @@
       "input": null,
       "output": "urn:otis:contracts:1.0.0:account#/$defs/Responsibilities"
     },
+    "GET /api/v1/recommendations": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:recommendations#/$defs/Results"
+    },
     "GET /api/v1/responsibilities": {
       "input": null,
       "output": "urn:otis:contracts:1.0.0:account#/$defs/Responsibilities"
@@ -49,6 +53,10 @@
     "GET /auth/session": {
       "input": null,
       "output": "urn:otis:contracts:1.0.0:common#/$defs/Session"
+    },
+    "PATCH /api/v1/account/interests": {
+      "input": "urn:otis:contracts:1.0.0:recommendations#/$defs/Preferences",
+      "output": "urn:otis:contracts:1.0.0:recommendations#/$defs/Preferences"
     },
     "PATCH /api/v1/account/settings": {
       "input": "urn:otis:contracts:1.0.0:account#/$defs/Preferences",
@@ -222,6 +230,7 @@
     "urn:otis:contracts:1.0.0:notifications": "notifications.schema.json",
     "urn:parse-command:icd:1.4.0:passage": "passage.schema.json",
     "urn:otis:contracts:1.0.0:preparation": "preparation.schema.json",
+    "urn:otis:contracts:1.0.0:recommendations": "recommendations.schema.json",
     "urn:otis:contracts:1.0.0:search-deployment": "search-deployment.schema.json",
     "urn:otis:contracts:1.0.0:search-model": "search-model.schema.json",
     "urn:otis:contracts:1.0.0:settings-api": "settings-api.schema.json",

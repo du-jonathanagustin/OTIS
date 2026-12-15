@@ -64,6 +64,7 @@ export interface AccountProfile {
   "login": AccountLoginWindow | null;
   "openBriefing": boolean;
   "stationAssignmentRequired": boolean;
+  "interests"?: RecommendationsPreferences | null;
 }
 
 export interface AccountUsers {
@@ -712,6 +713,26 @@ export interface Preparation {
   "confirmed"?: boolean;
 }
 
+export interface RecommendationsPreferences {
+  "tags": Array<string>;
+  "description": string;
+}
+
+export interface RecommendationsMatch {
+  "messageKey": string;
+  "title": string;
+}
+
+export interface RecommendationsResults {
+  "items": Array<RecommendationsMatch>;
+}
+
+export interface RecommendationsStored {
+  "preferences": RecommendationsPreferences;
+  "model": string;
+  "embedding": Array<number>;
+}
+
 export interface SearchDeployment {
   "model_id": string;
   "model_sha256": string;
@@ -1275,10 +1296,12 @@ export interface HttpOperations {
   "GET /api/v1/auth/session": { input: undefined; output: AccountProfile };
   "GET /api/v1/briefing/commands": { input: undefined; output: BriefingCommandOptions };
   "GET /api/v1/briefing/responsibilities": { input: undefined; output: AccountResponsibilities };
+  "GET /api/v1/recommendations": { input: undefined; output: RecommendationsResults };
   "GET /api/v1/responsibilities": { input: undefined; output: AccountResponsibilities };
   "GET /api/v1/source/status": { input: undefined; output: CommonSourceStatus };
   "GET /api/v1/users": { input: undefined; output: AccountUsers };
   "GET /auth/session": { input: undefined; output: CommonSession };
+  "PATCH /api/v1/account/interests": { input: RecommendationsPreferences; output: RecommendationsPreferences };
   "PATCH /api/v1/account/settings": { input: AccountPreferences; output: AccountPreferences };
   "PATCH /api/v1/briefing/responsibilities/{id}": { input: AccountResponsibilityInput; output: AccountResponsibilityResult };
   "PATCH /api/v1/responsibilities/{id}": { input: AccountResponsibilityInput; output: AccountResponsibilityResult };

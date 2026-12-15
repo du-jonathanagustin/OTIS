@@ -1,3 +1,4 @@
+import type { RecommendationsPreferences } from "../contracts.generated";
 import { createContext, useContext } from "react";
 import moment from "moment-timezone";
 import { sessionFetch } from "./session-access";
@@ -43,6 +44,7 @@ export const defaultMessageScope: MessageScope = {
   includeUnassigned: true,
 };
 export interface AccountSession {
+  interests?: RecommendationsPreferences | null;
   authenticated: boolean;
   authMode: "local_demo" | "oidc";
   loginUrl: string;
@@ -172,6 +174,7 @@ export function isAccountSession(value: unknown): value is AccountSession {
   const user = candidate.user;
   return (
     typeof candidate.authenticated === "boolean" &&
+    (candidate.interests == null || (typeof candidate.interests === "object" && "tags" in candidate.interests && Array.isArray(candidate.interests.tags) && candidate.interests.tags.every((tag: unknown) => typeof tag === "string") && "description" in candidate.interests && typeof candidate.interests.description === "string")) &&
     (candidate.authMode === "local_demo" || candidate.authMode === "oidc") &&
     typeof candidate.loginUrl === "string" &&
     Array.isArray(candidate.permissions) &&

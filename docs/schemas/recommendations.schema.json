@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:recommendations",
+  "title": "Personal interest inputs, server-side embedding and live matches",
+  "x-version": "1.0.0",
+  "$comment": "Select the named definition for the operation in catalog.json.",
+  "$defs": {
+    "Preferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tags", "description"],
+      "properties": {
+        "tags": {
+          "type": "array",
+          "items": {"type": "string", "maxLength": 40, "minLength": 1},
+          "maxItems": 12,
+          "uniqueItems": true
+        },
+        "description": {"type": "string", "maxLength": 400}
+      },
+      "x-rust": true
+    },
+    "Match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messageKey", "title"],
+      "properties": {
+        "messageKey": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+        "title": {"type": "string", "minLength": 1}
+      },
+      "x-rust": true
+    },
+    "Results": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {"items": {"type": "array", "items": {"$ref": "#/$defs/Match"}, "maxItems": 5}},
+      "x-rust": true
+    },
+    "Stored": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["preferences", "model", "embedding"],
+      "properties": {
+        "preferences": {"$ref": "#/$defs/Preferences"},
+        "model": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "embedding": {"type": "array", "items": {"type": "number"}, "minItems": 384, "maxItems": 384}
+      },
+      "x-rust": true
+    }
+  }
+}

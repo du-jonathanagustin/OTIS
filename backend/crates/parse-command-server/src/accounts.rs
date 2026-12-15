@@ -138,9 +138,10 @@ pub async fn profile(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<
     let mut user = account(&app.private.state, &identity.owner).await?;
     user.role = identity.role.clone();
     let settings = preferences(&app.private.state, &identity.owner).await?;
+    let interests = crate::recommendations::preferences(&app, &identity.owner).await?;
     let window = crate::briefing::session_window(&app, &headers).await?;
     Ok(Json(
-        json!({"authenticated":true,"authMode":app.config.auth.mode,"loginUrl":"/auth/login","permissions":user.permissions(),"user":user,"settings":settings,"login":window,"openBriefing":false,"stationAssignmentRequired":crate::station::required()?}),
+        json!({"authenticated":true,"interests":interests,"authMode":app.config.auth.mode,"loginUrl":"/auth/login","permissions":user.permissions(),"user":user,"settings":settings,"login":window,"openBriefing":false,"stationAssignmentRequired":crate::station::required()?}),
     ))
 }
 pub async fn save_settings(

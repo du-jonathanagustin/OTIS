@@ -145,7 +145,8 @@
         "settings": {"$ref": "#/$defs/Preferences"},
         "login": {"anyOf": [{"$ref": "#/$defs/LoginWindow"}, {"type": "null"}]},
         "openBriefing": {"type": "boolean"},
-        "stationAssignmentRequired": {"type": "boolean"}
+        "stationAssignmentRequired": {"type": "boolean"},
+        "interests": {"anyOf": [{"$ref": "urn:otis:contracts:1.0.0:recommendations#/$defs/Preferences"}, {"type": "null"}]}
       }
     },
     "Users": {

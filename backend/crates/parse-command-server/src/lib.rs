@@ -18,6 +18,7 @@ pub mod preparation;
 pub mod presentation;
 pub mod private;
 pub mod publisher;
+pub mod recommendations;
 pub mod recurrence;
 pub mod search;
 pub mod settings;

@@ -1,3 +1,4 @@
+import { Recommendations } from "../components/recommendations";
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { create } from "@bufbuild/protobuf";
@@ -82,6 +83,7 @@ export default function Shift() {
           Change relevant messages
         </Link>
       </div>
+      <Recommendations />
       {session?.login?.briefingAvailable !== true ? (
         <section className="card border border-base-300 p-5 gap-3">
           <h2 className="text-lg font-semibold">Start a fresh shift briefing</h2>

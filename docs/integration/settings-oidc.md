@@ -253,3 +253,16 @@ private ownership, revocation, preferences, notification replay and pagination.
 Do not treat the default test suite's explicitly ignored integration tests as run.
 
 Local verification and remaining release gates: [settings-oidc-verification.md](settings-oidc-verification.md).
+
+## Personal recommendations
+
+Account & settings accepts up to twelve tags and a short description. Saving
+uses the local MiniLM ingest pipeline in simulation mode. The embedding and
+its model hash stay in an owner-specific hidden state record. The account
+profile returns only the signed-in user's text, never the vector. Clearing
+interests deletes that record and works during a model outage.
+
+Shift shows live recommendations separately from its frozen briefing. Up to
+twenty nearest ready passages are filtered by the effective station scope,
+then matched to canonical revisions. A second scope check precedes display.
+The first five distinct readable matches are linked by revision.

@@ -150,7 +150,7 @@ def live(contracts, port):
     if check("GET /auth/session")["mode"] != "local_demo":
         raise ValueError("Live contract checks require a local demo")
     for path in ("api/health", "api/ready", "api/v1/auth/session", "api/v1/responsibilities",
-                 "api/v1/account/commands", "api/v1/source/status"):
+                 "api/v1/account/commands", "api/v1/source/status", "api/v1/recommendations"):
         check("GET /" + path)
     for path in ("settings/get", "settings/preferences", "watch-context/get",
                  "notifications/list", "commands/list", "messages/options"):

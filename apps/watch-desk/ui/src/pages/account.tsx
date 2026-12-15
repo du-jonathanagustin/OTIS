@@ -1,3 +1,4 @@
+import { InterestEditor } from "../components/recommendations";
 import { useState } from "react";
 import moment from "moment-timezone";
 import { useLocation } from "react-router-dom";
@@ -201,6 +202,7 @@ export default function Account() {
         {message && <p role="status">{message}</p>}
         {error && <p role="alert">{error}</p>}
       </form>
+      <div id="interests"><InterestEditor key={user.id} /></div>
       <section
         className="card border border-base-300 bg-base-100 p-6 gap-4"
         aria-labelledby="appearance-heading"
