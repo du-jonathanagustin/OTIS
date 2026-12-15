@@ -102,4 +102,5 @@ retention still needs deployment policy rollout.
 | UDS delivery, pins and acceptance | [Bundle](../../deploy/uds/bundle/uds-bundle.yaml), [version pins](../../deploy/uds/versions.json), [ADR 0002](../decisions/0002-uds-arm64-deployment.md), [validation record](../../deploy/uds/VALIDATION.md) |
 
 The [application ports and adapters](ports-and-adapters.md) describe the
-Rust crate boundaries for mailbox polling and model enrichment.
+bounded contexts, consistency rules and dependency direction for accounts,
+intake, publication, search, notifications, planning and enrichment.

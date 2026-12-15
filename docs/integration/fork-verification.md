@@ -5,6 +5,40 @@ The [additional session assertions](https://github.com/du-jonathanagustin/OTIS/c
 These results cover the Rust service and React client with synthetic data.
 They do not constitute production acceptance or close any upstream tickets.
 
+## Domain refactor follow-up
+
+The [follow-up application](https://github.com/du-jonathanagustin/OTIS/commit/a639680)
+keeps the existing HTTP contracts and storage keys. The [context map](ports-and-adapters.md)
+identifies the owners of account access, ranked search and outbox delivery.
+The application crate's dependency check, workspace formatting and Clippy
+with warnings denied passed. A [focused mutation run](mutation-testing.md)
+detected all 47 selected changes to the three extracted modules.
+
+The local test harness initially omitted the offline cache setting.
+Pointing OpenSearch at the checksum-verified CPU libraries restored
+inference. The task log also showed two deployment requests for one
+embedding model. The publisher now waits for in-progress deployments
+and checks actual inference before advertising readiness.
+
+The follow-up workspace run passed 286 tests with isolated OpenSearch
+3.9.0. Four external-corpus tests were filtered out and 18 generated
+documentation examples were marked ignored. Rootless Podman ran the Rust
+checks, the rebuilt server and the web proxy. These results supplement
+the earlier measurements below.
+
+After an explicit unload, the local node recorded one completed deployment
+task. One search returned HTTP 503 while a newly queued embedding retried.
+The outbox recovered. The [delivery check](https://github.com/du-jonathanagustin/OTIS/commit/97a94c3)
+now retries temporary model failures within its original deadline. Three
+Python tests cover recovery without resending mail, deadline expiry and
+immediate failure on other errors.
+
+All three synthetic deliveries, including the interrupted check, matched
+their IMAP body digests and exact original text in keyword, semantic and
+hybrid search. Chromium opened the final revision, verified the original,
+reloaded the reader and opened the calendar. Browsing and all three search
+modes preserved page order on forward, reverse and repeat forward reads.
+
 ## Behavior checked
 
 | Upstream issue | Fork behavior and verification | Scope or follow-up |

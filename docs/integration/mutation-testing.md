@@ -68,6 +68,22 @@ A release candidate still needs a fresh campaign against its own revision.
 Review survivors against the behavior they can change. Record an equivalence
 argument or a failing regression case for each decision before closing it.
 
+## Domain rules at [8afdc6d](https://github.com/du-jonathanagustin/OTIS/tree/8afdc6d)
+
+The 71 application unit tests passed on the instrumented baseline. Running
+them again with one comparison or condition inverted at a time produced a
+test failure for each of the 47 probes in the three new modules.
+
+| Application module | Probes | Killed |
+| --- | ---: | ---: |
+| Accounts | 13 | 13 |
+| Publication | 7 | 7 |
+| Search | 27 | 27 |
+
+This focused run excludes adapters and decisions outside the instrumenter's
+operator set, including pattern matches. Keep it separate from the earlier
+workspace totals. It provides no new result for the older survivors.
+
 ## Scope and isolation
 
 [The scripts](../../scripts/mutation/) invert one comparison or decision

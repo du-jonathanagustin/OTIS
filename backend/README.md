@@ -13,19 +13,26 @@ loopback certificate tests. The runtime binaries link AWS-LC statically.
 
 | Package | Responsibility |
 | --- | --- |
+| [`parse-command-application`](../docs/integration/ports-and-adapters.md) | Domain rules, use cases and the ports that they consume |
+| `parse-command-server` | HTTP, Connect, authentication, search, inference and publication adapters |
+| `parse-command-state` | Bounded access to hidden OpenSearch state, conditional document writes and pagination |
 | `parse-command-types` | Strict core message, passage and audit DTOs, semantic validation, UTC timestamps and deterministic IDs |
+| `parse-command-sets` | Shared message identifier interpretation |
 | `parse-command-parser-api` | Borrowed scanner views, contributor trait, typed failures, cooperative work budget and bounded output sink |
 | `parse-command-core` | Explicit registry/allowlist, profile selection, host metadata, core/audit separation and validated results |
 | `parse-command-intake` | Demo mailbox monitor, custody journal, bounded MIME decoding and parser staging |
 | `parse-command-optask` | Profile-specific OPTASK interpretation with rule provenance and external sample regression coverage |
 | `parse-command-moverep` | Exact MOVEREP profiles, source-linked movement and cancellation candidates |
+| `parse-command-casrep` | CASREP profile selection and interpretation |
 | `examples/reference-parser` | Independent synthetic contributor crate exercised through the host; no production enablement |
 
 This milestone provides a synchronous library host and OPTASK contribution. The [intake worker](INTAKE.md) adds read-only IMAP polling, MIME framing, hidden OpenSearch custody and durable outbox staging. The Rust application server supplies continuous OpenSearch delivery, passage construction, embeddings and HTTP. A successful parse returns an in-memory result, not a persistence acknowledgement. Unsupported or failed accepted email remains in the custody journal with an explicit state.
 
 ## Build and verify
 
-Use Rust 1.85 or newer, with Cargo available on PATH. From this directory:
+Use the Rust version pinned in the [builder](Dockerfile) for workspace
+checks. The parser SDK declares Rust 1.85 and the server declares 1.88.
+Run these commands from the backend directory with Cargo on PATH.
 
 ```sh
 cargo test --workspace --locked --offline
