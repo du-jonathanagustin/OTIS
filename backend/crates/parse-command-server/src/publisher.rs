@@ -1,4 +1,7 @@
 use crate::{Error, Result, config::Config, private::now, search::*};
+use parse_command_application::publication::{
+    self, Claim, Confirmation, Delivery, Kind, Outcome, Replay, Write,
+};
 use parse_command_state::{BlockingStore, Document, PageOrder, Record, StatePages, epoch};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -26,6 +29,65 @@ pub struct Publisher {
 fn hash(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
+fn category(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Message => "message",
+        Kind::Passage => "passage",
+        Kind::Audit => "audit",
+        Kind::Enrichment => "enrich",
+    }
+}
+
+fn delivery(row: &Record) -> Result<Delivery> {
+    let kind = match row.category.as_str() {
+        "message" => Kind::Message,
+        "passage" => Kind::Passage,
+        "audit" => Kind::Audit,
+        "enrich" => Kind::Enrichment,
+        _ => return Err(Error::unavailable()),
+    };
+    Ok(Delivery {
+        kind,
+        pending: row.state == "pending",
+        available_at: row.available,
+        in_flight: row.payload["in_flight"] == true,
+        attempts: row.payload["attempts"].as_u64().unwrap_or(0),
+    })
+}
+
+fn bulk_action(kind: Kind) -> &'static str {
+    if kind == Kind::Audit {
+        "create"
+    } else {
+        "index"
+    }
+}
+
+fn outcome_code(outcome: Outcome) -> &'static str {
+    match outcome {
+        Outcome::Published => "publication_succeeded",
+        Outcome::Failed => "publication_item_failed",
+        Outcome::Unavailable => "publication_unavailable",
+        Outcome::MissingConfirmation => "publication_confirmation_missing",
+    }
+}
+
+/// The ledger and the bulk conflict path must use the same audit identity.
+fn same_audit(previous: &Value, incoming: &Value) -> parse_command_state::Result<bool> {
+    if incoming["kind"] != "passage_prepared" {
+        return Ok(previous == incoming);
+    }
+    let fields = |value: &Value| {
+        let mut fields = value
+            .as_object()
+            .cloned()
+            .ok_or(parse_command_state::Error("state_record"))?;
+        fields.remove("recorded_at");
+        Ok(fields)
+    };
+    Ok(fields(previous)? == fields(incoming)?)
+}
+
 impl Publisher {
     pub fn open(config: Config, status: Status) -> Result<Self> {
         let mut file = std::fs::File::open(&config.tokenizer)?;
@@ -322,34 +384,25 @@ impl Publisher {
         )?;
         Ok(())
     }
-    fn enqueue(&self, kind: &str, id: &str, target: &str, value: &Value) -> Result<()> {
-        let key = format!("{kind}:{id}");
+    fn enqueue(&self, kind: Kind, id: &str, target: &str, value: &Value) -> Result<()> {
+        let key = format!("{}:{id}", category(kind));
         let digest = hash(value.to_string().as_bytes());
         self.store.update("publication", &key, |old| {
             if let Some(old) = old {
-                if kind == "audit" {
-                    let mut previous = old.payload["document"].clone();
-                    let mut candidate = value.clone();
-                    if candidate["kind"] == "passage_prepared" {
-                        previous
-                            .as_object_mut()
-                            .ok_or(parse_command_state::Error("state_record"))?
-                            .remove("recorded_at");
-                        candidate
-                            .as_object_mut()
-                            .ok_or(parse_command_state::Error("state_record"))?
-                            .remove("recorded_at");
-                    }
-                    if previous != candidate {
+                let same = if kind == Kind::Audit {
+                    same_audit(&old.payload["document"], value)?
+                } else {
+                    old.payload["checksum"] == digest
+                };
+                match kind.replay(same) {
+                    Replay::Keep => return Ok(old.clone()),
+                    Replay::Conflict => {
                         return Err(parse_command_state::Error("immutable_audit_conflict"));
                     }
-                    return Ok(old.clone());
-                }
-                if old.payload["checksum"] == digest {
-                    return Ok(old.clone());
+                    Replay::Replace => {}
                 }
             }
-            let message = if kind == "message" {
+            let message = if kind == Kind::Message {
                 &value["id"]
             } else {
                 &value["message_id"]
@@ -358,7 +411,7 @@ impl Publisher {
                 .cloned()
                 .unwrap_or_else(|| Record::new("publication", &key, json!({"events":[]})));
             row.owner = target.into();
-            row.category = kind.into();
+            row.category = category(kind).into();
             row.state = "pending".into();
             row.available = 0;
             row.source = format!(
@@ -366,12 +419,7 @@ impl Publisher {
                 message.as_str().unwrap_or(""),
                 value["revision"].as_str().unwrap_or("")
             );
-            row.order = match kind {
-                "message" => 0,
-                "passage" => 1,
-                "audit" => 2,
-                _ => 3,
-            };
+            row.order = kind.priority();
             for (key, value) in [
                 ("id", json!(id)),
                 ("document", value.clone()),
@@ -429,7 +477,7 @@ impl Publisher {
                 .ok_or_else(Error::unavailable)?
             {
                 self.enqueue(
-                    "audit",
+                    Kind::Audit,
                     audit["id"].as_str().ok_or_else(Error::unavailable)?,
                     AUDIT,
                     audit,
@@ -622,13 +670,13 @@ impl Publisher {
                 }
             }
 
-            self.enqueue("message", &format!("{id}:{revision}"), MESSAGES, core)?;
+            self.enqueue(Kind::Message, &format!("{id}:{revision}"), MESSAGES, core)?;
             for (passage, audit) in derived {
                 let pid = passage["id"].as_str().ok_or_else(Error::unavailable)?;
-                self.enqueue("passage", pid, PASSAGES, &passage)?;
-                self.enqueue("enrich", pid, PASSAGES, &passage)?;
+                self.enqueue(Kind::Passage, pid, PASSAGES, &passage)?;
+                self.enqueue(Kind::Enrichment, pid, PASSAGES, &passage)?;
                 self.enqueue(
-                    "audit",
+                    Kind::Audit,
                     audit["id"].as_str().ok_or_else(Error::unavailable)?,
                     AUDIT,
                     &audit,
@@ -636,7 +684,7 @@ impl Publisher {
             }
             for audit in audits {
                 self.enqueue(
-                    "audit",
+                    Kind::Audit,
                     audit["id"].as_str().ok_or_else(Error::unavailable)?,
                     AUDIT,
                     audit,
@@ -653,7 +701,9 @@ impl Publisher {
         }
         Ok(())
     }
-    fn record_delivery(&self, doc: &Document, success: bool, code: &str) -> Result<()> {
+    fn record_delivery(&self, doc: &Document, outcome: Outcome) -> Result<Document> {
+        let code = outcome_code(outcome);
+        let kind = delivery(&doc.record)?.kind;
         let mut row = doc.record.clone();
         row.payload["in_flight"] = json!(false);
         let attempt = row.payload["attempts"].clone();
@@ -664,29 +714,28 @@ impl Publisher {
             .last()
             .is_some_and(|e| e["state"] != "publication_succeeded");
         let at = now();
-        if !success || row.category == "message" || last_failed {
-            if events.len() >= 10000 {
-                return Err(Error::config("Publication history bound"));
-            }
-            events.push(json!({"state":if success {"publication_succeeded"} else {code},"code":code,"at":at,"attempt":attempt}));
+        let completion = publication::complete(kind, outcome, events.len(), last_failed)
+            .map_err(|_| Error::config("Publication history bound"))?;
+        if completion.record_event {
+            events.push(json!({"state":code,"code":code,"at":at,"attempt":attempt}));
             if !row.flags.iter().any(|f| f == "events_pending") {
                 row.flags.push("events_pending".into());
             }
         }
-        if success {
+        if completion.published {
             row.state = "published".into();
             row.payload["published_at"] = json!(at);
             row.payload["last_error"] = Value::Null;
         } else {
             row.payload["last_error"] = json!(code);
         }
-        if success && row.category == "message" {
+        if completion.commit_message {
             self.store.update("availability_log", "committed", |old| {
                 crate::briefing::append(old, &row.payload["document"], &at)
             })?;
         }
-        self.store.put(&row, Some(doc))?;
-        if success && row.category == "message" {
+        let saved = self.store.put(&row, Some(doc))?;
+        if completion.commit_message {
             self.store.update("projection", &row.source, |old| {
                 let mut record = old
                     .cloned()
@@ -697,7 +746,7 @@ impl Publisher {
                 Ok(record)
             })?;
         }
-        Ok(())
+        Ok(saved)
     }
     fn deliver(&self) -> Result<usize> {
         let rows = self.store.list(
@@ -716,25 +765,28 @@ impl Publisher {
             let Some(mut doc) = self.store.get("publication", &candidate.record.key)? else {
                 continue;
             };
-            if doc.record.state != "pending" || doc.record.available > epoch() {
-                continue;
-            }
-            let kind = doc.record.category.clone();
-            let target = doc.record.owner.clone();
+            let job = delivery(&doc.record)?;
+            let kind = job.kind;
+            let target = &doc.record.owner;
             let id = doc.record.payload["id"]
                 .as_str()
-                .ok_or_else(Error::unavailable)?
-                .to_owned();
-            if kind == "enrich"
-                && !self
+                .ok_or_else(Error::unavailable)?;
+            let passage_published = kind == Kind::Enrichment
+                && self
                     .store
                     .get("publication", &format!("passage:{id}"))?
-                    .is_some_and(|d| d.record.state == "published")
-            {
+                    .is_some_and(|d| d.record.state == "published");
+            let now = epoch();
+            let mut claim = job.claim(now, passage_published);
+            if claim == Claim::Wait {
                 continue;
             }
-            let action = if kind == "audit" { "create" } else { "index" };
-            let pipeline = if kind == "enrich" { INGEST } else { "_none" };
+            let action = bulk_action(kind);
+            let pipeline = if kind == Kind::Enrichment {
+                INGEST
+            } else {
+                "_none"
+            };
             let line = format!(
                 "{}\n{}\n",
                 json!({action:{"_index":target,"_id":id,"pipeline":pipeline}}),
@@ -746,21 +798,19 @@ impl Publisher {
                 }
                 break;
             }
-            if doc.record.payload["in_flight"] == true {
-                self.record_delivery(&doc, false, "publication_confirmation_missing")?;
-                doc = self
-                    .store
-                    .get("publication", &doc.record.key)?
-                    .ok_or_else(Error::unavailable)?;
+            if claim == Claim::Recover {
+                // Claim exactly the version returned by the conditional recovery
+                // write. A concurrent replacement invalidates the next write.
+                doc = self.record_delivery(&doc, Outcome::MissingConfirmation)?;
+                claim = delivery(&doc.record)?.claim(now, passage_published);
             }
+            let Claim::Send { attempt, retry_at } = claim else {
+                return Err(Error::unavailable());
+            };
             let mut row = doc.record.clone();
-            let attempt = row.payload["attempts"]
-                .as_u64()
-                .unwrap_or(0)
-                .saturating_add(1);
             row.payload["attempts"] = json!(attempt);
             row.payload["in_flight"] = json!(true);
-            row.available = epoch() + (1i64 << (attempt - 1).min(6)).min(60);
+            row.available = retry_at;
             let claimed = self.store.put(&row, Some(&doc))?;
             selected.push(claimed);
             payload.push_str(&line);
@@ -792,7 +842,7 @@ impl Publisher {
             Ok(value) => value,
             Err(error) => {
                 for doc in &selected {
-                    let _ = self.record_delivery(doc, false, "publication_unavailable");
+                    let _ = self.record_delivery(doc, Outcome::Unavailable);
                 }
                 return Err(error);
             }
@@ -803,51 +853,46 @@ impl Publisher {
             .ok_or_else(Error::unavailable)?;
         for (doc, item) in selected.iter().zip(items) {
             let row = &doc.record;
-            let kind = row.category.as_str();
+            let kind = delivery(row)?.kind;
             let target = &row.owner;
             let id = row.payload["id"].as_str().ok_or_else(Error::unavailable)?;
-            let action = if kind == "audit" { "create" } else { "index" };
-            let status = item[action]["status"].as_u64().unwrap_or(0);
-            let mut success = matches!(status, 200 | 201);
-            if kind == "audit" && status == 409 {
-                let old = self.request(
-                    reqwest::Method::GET,
-                    &format!("/{target}/_doc/{id}"),
-                    json!({}),
-                )?;
-                let mut previous = old["_source"].clone();
-                let mut incoming = row.payload["document"].clone();
-                if incoming["kind"] == "passage_prepared" {
-                    previous
-                        .as_object_mut()
-                        .ok_or_else(Error::unavailable)?
-                        .remove("recorded_at");
-                    incoming
-                        .as_object_mut()
-                        .ok_or_else(Error::unavailable)?
-                        .remove("recorded_at");
+            let write = match item[bulk_action(kind)]["status"].as_u64() {
+                Some(200 | 201) => Write::Accepted,
+                Some(409) => Write::Exists,
+                _ => Write::Failed,
+            };
+            let success = match kind.confirmation(write) {
+                Confirmation::Published => true,
+                Confirmation::Failed => false,
+                Confirmation::CompareAudit => {
+                    let old = self.request(
+                        reqwest::Method::GET,
+                        &format!("/{target}/_doc/{id}"),
+                        json!({}),
+                    )?;
+                    same_audit(&old["_source"], &row.payload["document"])?
                 }
-                success = previous == incoming;
-            }
-            if success && kind == "enrich" {
-                let value = self.request(
-                    reqwest::Method::GET,
-                    &format!("/{target}/_doc/{id}?_source_includes=embedding_status"),
-                    json!({}),
-                )?;
-                success = value["_source"]["embedding_status"] == "ready";
-                self.status.model.store(success, Ordering::Relaxed);
-            }
-            if success && kind == "message" && row.payload["document"]["type"] == "CASREP" {
-                success = self.refresh_casualties(&row.payload["document"]).is_ok();
-            }
+                Confirmation::CheckEmbedding => {
+                    let value = self.request(
+                        reqwest::Method::GET,
+                        &format!("/{target}/_doc/{id}?_source_includes=embedding_status"),
+                        json!({}),
+                    )?;
+                    let ready = value["_source"]["embedding_status"] == "ready";
+                    self.status.model.store(ready, Ordering::Relaxed);
+                    ready
+                }
+                Confirmation::UpdateProjection => {
+                    let core = &row.payload["document"];
+                    core["type"] != "CASREP" || self.refresh_casualties(core).is_ok()
+                }
+            };
             self.record_delivery(
                 doc,
-                success,
                 if success {
-                    "publication_succeeded"
+                    Outcome::Published
                 } else {
-                    "publication_item_failed"
+                    Outcome::Failed
                 },
             )?;
         }
@@ -1213,5 +1258,49 @@ mod recurrence_tests {
                 .any(|q| q["nested"]["path"] == "recurrences"
                     && q["nested"]["query"]["match_all"] == json!({}))
         );
+    }
+}
+
+#[cfg(test)]
+mod outbox_tests {
+    use super::*;
+
+    #[test]
+    fn prepared_audits_ignore_only_the_generated_timestamp() {
+        let audit = json!({"kind":"passage_prepared","recorded_at":"first","payload":{"id":"a"}});
+        let mut duplicate = audit.clone();
+        duplicate["recorded_at"] = json!("later");
+        assert!(same_audit(&audit, &duplicate).unwrap());
+        duplicate["payload"]["id"] = json!("b");
+        assert!(!same_audit(&audit, &duplicate).unwrap());
+        assert!(
+            !same_audit(
+                &json!({"recorded_at":"first"}),
+                &json!({"recorded_at":"later"})
+            )
+            .unwrap()
+        );
+        assert!(same_audit(&Value::Null, &audit).is_err());
+    }
+    #[test]
+    fn persisted_job_categories_and_delivery_state_round_trip() {
+        let mut row = Record::new("publication", "id", json!({"attempts":4,"in_flight":true}));
+        row.available = 101;
+        row.state = "pending".into();
+        for kind in [Kind::Message, Kind::Audit, Kind::Passage, Kind::Enrichment] {
+            row.category = category(kind).into();
+            assert_eq!(
+                delivery(&row).unwrap(),
+                Delivery {
+                    kind,
+                    pending: true,
+                    available_at: 101,
+                    attempts: 4,
+                    in_flight: true
+                }
+            );
+        }
+        row.category = "unknown".into();
+        assert!(delivery(&row).is_err());
     }
 }
