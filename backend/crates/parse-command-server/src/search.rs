@@ -42,6 +42,9 @@ impl Search {
         body: Option<Value>,
     ) -> Result<Value> {
         let mut request = self.client.request(method, format!("{}{path}", self.base));
+        if let Some(value) = crate::telemetry::outgoing_traceparent() {
+            request = request.header("traceparent", value);
+        }
         if let Some(body) = body {
             request = request.json(&body);
         }

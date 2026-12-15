@@ -88,7 +88,7 @@ class Contracts:
         router = (ROOT / "backend/crates/parse-command-server/src/http.rs").read_text()
         routes = self.catalog["http"]
         for path in re.findall(r'\.route\(\s*"([^"]+)"', router):
-            if path in {"/api/metrics", "/auth/login", "/auth/callback", "/__ark/mock-login"}:
+            if path in {"/api/metrics", "/internal/metrics", "/auth/login", "/auth/callback", "/__ark/mock-login"}:
                 continue  # Prometheus, redirects, HTML or form encoding.
             pattern = re.escape(path).replace(re.escape("{operation}"), "[^/]+")
             if not any(re.fullmatch(pattern, route.split(" ", 1)[1]) for route in routes):

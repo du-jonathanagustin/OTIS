@@ -43,6 +43,8 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         return Err("usage: parse-command-server serve <intake-config.json> | healthcheck".into());
     }
     let config = Config::load(std::path::Path::new(&args[1]))?;
+    let telemetry = parse_command_server::telemetry::Monitoring::from_env()?;
+    let monitoring = telemetry.clone();
     // Verify migration and acquire the single-writer lease before starting either worker.
     let lease_token = parse_command_server::private::random_token()?;
     {
@@ -204,7 +206,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 tokio::time::sleep(Duration::from_secs(1)).await;
             }
         });
-        let routes = parse_command_server::http::router(app);
+        let routes = parse_command_server::http::router_with_monitoring(app, monitoring);
         let listener = tokio::net::TcpListener::bind(listen)
             .await
             .map_err(|_| Error::config("HTTP listener unavailable"))?;
@@ -216,6 +218,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
             .map_err(|_| Error::unavailable())
     });
     cancelled.store(true, Ordering::Relaxed);
+    telemetry.shutdown();
     let _ = intake_thread.join();
     let _ = publish_thread.join();
     result?;

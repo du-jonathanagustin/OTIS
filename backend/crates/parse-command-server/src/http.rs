@@ -8,7 +8,14 @@ use axum::{
 };
 use std::{sync::Arc, time::Duration};
 pub fn router(app: Arc<App>) -> axum::Router {
-    let metrics = Arc::new(crate::telemetry::Metrics::default());
+    router_with_monitoring(app, Default::default())
+}
+
+pub fn router_with_monitoring(
+    app: Arc<App>,
+    monitoring: crate::telemetry::Monitoring,
+) -> axum::Router {
+    let metrics = Arc::new(crate::telemetry::Metrics::new(monitoring));
     let rpc_router = rpc::router(app.clone());
     let rpc_service = rpc_router
         .into_axum_service()
@@ -23,6 +30,9 @@ pub fn router(app: Arc<App>) -> axum::Router {
                 .with_max(Duration::from_secs(10)),
         );
     let mut routes = axum::Router::new();
+    if metrics.collector_enabled() {
+        routes = routes.route("/internal/metrics", get(crate::telemetry::collector));
+    }
     if crate::work::enabled(&app) {
         routes = routes
             .route("/api/v1/work/{operation}", post(crate::work::handle))

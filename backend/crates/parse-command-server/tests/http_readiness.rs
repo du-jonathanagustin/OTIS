@@ -12,6 +12,101 @@ use std::sync::{
 };
 use tower::ServiceExt;
 mod support;
+use parse_command_server::telemetry::Monitoring;
+
+#[tokio::test]
+async fn collector_token_is_scoped_to_metrics_and_duplicate_headers_are_rejected() {
+    let file = tempfile::NamedTempFile::new().unwrap();
+    for invalid in ["bad".to_owned(), "x".repeat(129), "invalid ".repeat(6)] {
+        std::fs::write(file.path(), invalid).unwrap();
+        assert!(Monitoring::new(Some(file.path()), None).is_err());
+    }
+    let token = "a".repeat(48);
+    std::fs::write(file.path(), format!("{token}\n")).unwrap();
+    let monitoring = Monitoring::new(Some(file.path()), None).unwrap();
+    let router = http::router_with_monitoring(inert_native_app(), monitoring);
+    let bearer = format!("Bearer {token}");
+    for (route, headers, status) in [
+        ("/internal/metrics", vec![], 401),
+        ("/internal/metrics", vec!["Bearer wrong"], 401),
+        ("/internal/metrics", vec![&bearer[..], &bearer], 401),
+        ("/internal/metrics", vec![&bearer], 200),
+        ("/api/metrics", vec![&bearer], 401),
+        ("/api/v1/users", vec![&bearer], 401),
+    ] {
+        let mut req = Request::get(route);
+        for header in headers {
+            req = req.header("authorization", header);
+        }
+        let res = router
+            .clone()
+            .oneshot(req.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(res.status().as_u16(), status, "{route}");
+        let body =
+            String::from_utf8(to_bytes(res.into_body(), 4096).await.unwrap().to_vec()).unwrap();
+        assert!(!body.contains(&token));
+        assert_eq!(body.contains("otis_model_ready"), status == 200);
+    }
+}
+
+#[test]
+fn otlp_exports_correlated_spans_without_request_values() {
+    use opentelemetry_proto::tonic::collector::trace::v1::ExportTraceServiceRequest;
+    use prost::Message;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()
+        .unwrap();
+    let listener = runtime
+        .block_on(tokio::net::TcpListener::bind("127.0.0.1:0"))
+        .unwrap();
+    let url = format!("http://{}/v1/traces", listener.local_addr().unwrap());
+    let (tx, rx) = std::sync::mpsc::channel();
+    let endpoint = axum::Router::new().route(
+        "/v1/traces",
+        axum::routing::post(move |data: axum::body::Bytes| async move {
+            tx.send(data).unwrap();
+            ([("content-type", "application/x-protobuf")], "")
+        }),
+    );
+    let server = runtime.spawn(async move { axum::serve(listener, endpoint).await.unwrap() });
+    let monitoring = Monitoring::new(None, Some(&url)).unwrap();
+    let id = runtime.block_on(async {
+        let app = http::router_with_monitoring(inert_native_app(), monitoring.clone());
+        let res = app
+            .oneshot(
+                Request::get("/api/v1/users?ignored=private-marker")
+                    .header("cookie", "private-marker")
+                    .header("baggage", "user=private-marker")
+                    .header(
+                        "traceparent",
+                        "00-11111111111111111111111111111111-2222222222222222-01",
+                    )
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
+        res.headers()["x-request-id"].to_str().unwrap().to_owned()
+    });
+    monitoring.shutdown();
+    let bytes = rx.recv_timeout(std::time::Duration::from_secs(3)).unwrap();
+    assert!(!String::from_utf8_lossy(&bytes).contains("private-marker"));
+    let data = ExportTraceServiceRequest::decode(bytes).unwrap();
+    let span = &data.resource_spans[0].scope_spans[0].spans[0];
+    assert_eq!(span.trace_id, vec![0x11; 16]);
+    assert_eq!(span.parent_span_id, vec![0x22; 8]);
+    assert_eq!(
+        span.span_id,
+        u64::from_str_radix(&id, 16).unwrap().to_be_bytes()
+    );
+    assert_eq!(span.name, "/api/v1/users");
+    server.abort();
+}
 
 // These stores are deliberately unreachable and never provisioned: liveness,
 // readiness and missing-session rejection must not depend on a live backend.
