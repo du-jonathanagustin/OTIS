@@ -74,7 +74,9 @@ function MapCanvas({ features }: { features: MessageMapFeature[] }) {
   const [zoom, setZoom] = useState(1);
   const [offset, setOffset] = useState<[number, number]>([0, 0]);
   const [active, setActive] = useState<string>();
-  const drag = useRef<{ x: number; y: number; offset: [number, number] } | null>(null);
+  const drag = useRef<{ pointerId: number; x: number; y: number; offset: [number, number] } | null>(
+    null
+  );
   const base = useMemo(() => createMessageMapProjection(features, WIDTH, HEIGHT), [features]);
   const projection = useMemo(() => {
     const next = createMessageMapProjection(features, WIDTH, HEIGHT);
@@ -210,11 +212,15 @@ function MapCanvas({ features }: { features: MessageMapFeature[] }) {
           }
         }}
         onPointerDown={(event) => {
-          if (event.button !== 0) {
+          if (event.button !== 0 || drag.current) {
             return;
           }
           const rect = event.currentTarget.getBoundingClientRect();
+          if (rect.width <= 0) {
+            return;
+          }
           drag.current = {
+            pointerId: event.pointerId,
             x: (event.clientX * WIDTH) / rect.width,
             y: (event.clientY * WIDTH) / rect.width,
             offset,
@@ -222,24 +228,34 @@ function MapCanvas({ features }: { features: MessageMapFeature[] }) {
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onPointerMove={(event) => {
-          if (!drag.current) {
+          if (!drag.current || drag.current.pointerId !== event.pointerId) {
             return;
           }
           const rect = event.currentTarget.getBoundingClientRect();
+          if (rect.width <= 0) {
+            return;
+          }
           setOffset([
             drag.current.offset[0] + (event.clientX * WIDTH) / rect.width - drag.current.x,
             drag.current.offset[1] + (event.clientY * WIDTH) / rect.width - drag.current.y,
           ]);
         }}
         onPointerUp={(event) => {
+          if (drag.current?.pointerId !== event.pointerId) {
+            return;
+          }
           drag.current = null;
           event.currentTarget.releasePointerCapture(event.pointerId);
         }}
-        onPointerCancel={() => {
-          drag.current = null;
+        onPointerCancel={(event) => {
+          if (drag.current?.pointerId === event.pointerId) {
+            drag.current = null;
+          }
         }}
-        onLostPointerCapture={() => {
-          drag.current = null;
+        onLostPointerCapture={(event) => {
+          if (drag.current?.pointerId === event.pointerId) {
+            drag.current = null;
+          }
         }}
       >
         <title>Message locations</title>

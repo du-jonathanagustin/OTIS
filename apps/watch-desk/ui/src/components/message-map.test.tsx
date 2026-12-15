@@ -84,6 +84,13 @@ test("map opens automatically and renders all supported geometry with local cont
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
   expect(panel?.hasAttribute("hidden")).toBe(false);
   const map = view.getByRole("group", { name: "Message coordinates and shapes" });
+  expect(
+    within(map)
+      .getAllByRole("img")
+      .map((item) => item.getAttribute("aria-label"))
+  ).toEqual(["Exercise area", "Exercise circle", "Exercise route", "Exercise position"]);
+  expect(map.textContent).toContain("°W");
+  expect(map.textContent).toContain("°N");
   for (const location of locations) {
     const plotted = within(map).getByRole("img", { name: location.label });
     expect(plotted.getAttribute("d")).toMatch(/^M/);
@@ -157,4 +164,69 @@ test("the disclosure precedes the reader tabs and remains available on each tab"
   expect(view.getByRole("group", { name: "Message coordinates and shapes" })).toBeTruthy();
   fireEvent.click(view.getByRole("tab", { name: "Lifecycle" }));
   expect(view.getByRole("group", { name: "Message coordinates and shapes" })).toBeTruthy();
+});
+
+test("only the captured pointer can drag a visible chart", () => {
+  const view = renderWithProviders(<MessageMap message={message()} />);
+  const map = view.getByRole("group", { name: "Message coordinates and shapes" });
+  const path = () => view.getByRole("img", { name: "Exercise route" }).getAttribute("d");
+  const original = path();
+  let width = 0;
+  const captured: number[] = [];
+  const released: number[] = [];
+  Object.defineProperties(map, {
+    getBoundingClientRect: { value: () => ({ width }) },
+    setPointerCapture: { value: (id: number) => captured.push(id) },
+    releasePointerCapture: { value: (id: number) => released.push(id) },
+  });
+  const start = { pointerId: 1, clientX: 20, clientY: 30, button: 0 };
+  const other = { ...start, pointerId: 2, clientX: 60 };
+  fireEvent.pointerDown(map, start);
+  width = 720;
+  fireEvent.pointerDown(map, { ...start, button: 2 });
+  expect(captured).toEqual([]);
+  fireEvent.pointerDown(map, start);
+  fireEvent.pointerDown(map, other);
+  expect(captured).toEqual([1]);
+  fireEvent.pointerMove(map, other);
+  fireEvent.pointerCancel(map, other);
+  fireEvent.pointerUp(map, other);
+  expect(released).toEqual([]);
+  width = 0;
+  fireEvent.pointerMove(map, { ...start, clientX: 50 });
+  expect(path()).toBe(original);
+  width = 720;
+  fireEvent.pointerMove(map, { ...start, clientX: 60 });
+  expect(path()).not.toBe(original);
+  fireEvent.pointerUp(map, start);
+  expect(released).toEqual([1]);
+  fireEvent.keyDown(map, { key: "ArrowRight" });
+  expect(path()).toBe(original);
+  fireEvent.pointerDown(map, start);
+  fireEvent.pointerCancel(map, start);
+  fireEvent.pointerMove(map, { ...start, clientY: 60 });
+  expect(path()).toBe(original);
+});
+
+test("keyboard and button zoom share limits and Home restores the starting extent", () => {
+  const view = renderWithProviders(<MessageMap message={message()} />);
+  const map = view.getByRole("group", { name: "Message coordinates and shapes" });
+  const path = () => view.getByRole("img", { name: "Exercise route" }).getAttribute("d");
+  const original = path();
+  for (const [key, name] of [
+    ["-", "Zoom out"],
+    ["+", "Zoom in"],
+  ] as const) {
+    const control = view.getByRole("button", { name });
+    for (let count = 0; count < 3; count++) {
+      expect(control.hasAttribute("disabled")).toBe(false);
+      fireEvent.keyDown(map, { key });
+    }
+    expect(control.hasAttribute("disabled")).toBe(true);
+    const limit = path();
+    fireEvent.keyDown(map, { key });
+    expect(path()).toBe(limit);
+    fireEvent.keyDown(map, { key: "Home" });
+    expect(path()).toBe(original);
+  }
 });

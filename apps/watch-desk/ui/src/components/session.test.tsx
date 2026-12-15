@@ -34,6 +34,63 @@ test("profile metadata accepts native roles and IANA zones, rejecting malformed 
   ).toBe(false);
 });
 
+test("session validates optional profile fields and both station assignment sources", () => {
+  for (const interests of [null, undefined, { tags: ["weather"], description: "Daily" }]) {
+    expect(
+      isAccountSession({
+        ...testSession,
+        interests,
+        authMode: "oidc",
+        planningDemo: true,
+        stationAssignmentRequired: false,
+      })
+    ).toBe(true);
+  }
+  for (const interests of [
+    false,
+    {},
+    { tags: "x", description: "" },
+    { tags: [1], description: "" },
+    { tags: [] },
+    { tags: [], description: null },
+  ]) {
+    expect(isAccountSession({ ...testSession, interests })).toBe(false);
+  }
+  for (const key of [
+    "authenticated",
+    "planningDemo",
+    "stationAssignmentRequired",
+    "openBriefing",
+  ]) {
+    expect(isAccountSession({ ...testSession, [key]: "false" })).toBe(false);
+  }
+  const station = {
+    shipName: "Example",
+    department: "Engineering",
+    watchStation: "Engineering watch",
+    commandIds: ["A"],
+    responsibilityIds: ["B"],
+    includeUnassigned: false,
+    revision: 1,
+    source: "admin",
+  };
+  const valid = (changes: Record<string, unknown>) =>
+    isAccountSession({
+      ...testSession,
+      user: { ...testSession.user, stationAssignment: { ...station, ...changes } },
+    });
+  expect(valid({})).toBe(true);
+  expect(valid({ source: "oidc", revision: Number.MAX_SAFE_INTEGER })).toBe(true);
+  for (const revision of [0, -1, 0.1, Number.MAX_SAFE_INTEGER + 1, "1"])
+    expect(valid({ revision })).toBe(false);
+  for (const key of ["shipName", "department", "watchStation", "source", "includeUnassigned"]) {
+    expect(valid({ [key]: " " })).toBe(false);
+  }
+  for (const key of ["commandIds", "responsibilityIds"]) {
+    for (const ids of ["x", [], ["A", " "], [1]]) expect(valid({ [key]: ids })).toBe(false);
+  }
+});
+
 test("profile requests wait behind the native session gate and never renew it", async () => {
   const access = beginSessionAccess();
   access.accept("same-account", Date.now() / 1000 - 1);
