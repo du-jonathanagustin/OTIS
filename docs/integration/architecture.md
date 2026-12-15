@@ -100,3 +100,6 @@ retention still needs deployment policy rollout.
 | UDS exposure, mesh and SSO policy | [`Package` and Istio policies](../../deploy/uds/charts/config/templates/package.yaml) |
 | UDS workloads and retained storage | [Server chart](../../deploy/uds/charts/server/templates/workload.yaml), [OpenSearch chart](../../deploy/uds/charts/opensearch/templates/workload.yaml) |
 | UDS delivery, pins and acceptance | [Bundle](../../deploy/uds/bundle/uds-bundle.yaml), [version pins](../../deploy/uds/versions.json), [ADR 0002](../decisions/0002-uds-arm64-deployment.md), [validation record](../../deploy/uds/VALIDATION.md) |
+
+The [application ports and adapters](ports-and-adapters.md) describe the
+Rust crate boundaries for mailbox polling and model enrichment.

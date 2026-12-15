@@ -1878,6 +1878,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "parse-command-application"
+version = "0.2.0"
+dependencies = [
+ "sha2 0.10.9",
+ "tokio",
+]
+
+[[package]]
 name = "parse-command-casrep"
 version = "0.2.0"
 dependencies = [
@@ -1909,6 +1917,7 @@ dependencies = [
  "imap-proto",
  "mailparse",
  "nom",
+ "parse-command-application",
  "parse-command-casrep",
  "parse-command-core",
  "parse-command-moverep",
@@ -1978,6 +1987,7 @@ dependencies = [
  "connectrpc",
  "connectrpc-build",
  "openidconnect",
+ "parse-command-application",
  "parse-command-intake",
  "parse-command-optask",
  "parse-command-state",

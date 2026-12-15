@@ -112,16 +112,17 @@ mod tests {
         assert!(quoted("pass\0word").is_err());
     }
 }
-#[derive(Clone, Copy)]
-pub struct Selection {
-    pub uidvalidity: u32,
-    pub uidnext: u32,
-}
-#[derive(Clone)]
-pub struct Metadata {
-    pub uid: u32,
-    pub size: u32,
-    pub received_at: String,
+pub use parse_command_application::intake::{Metadata, Selection};
+
+pub(crate) struct ConnectedInbox<'a>(pub Mailbox, pub &'a Config);
+impl parse_command_application::intake::Inbox for ConnectedInbox<'_> {
+    type Error = IntakeError;
+    fn metadata(&mut self, first: u32, last: u32) -> Result<Vec<Metadata>> {
+        self.0.metadata(first, last, self.1)
+    }
+    fn body(&mut self, uid: u32) -> Result<Option<Vec<u8>>> {
+        self.0.body(uid, self.1)
+    }
 }
 fn quoted(value: &str) -> Result<String> {
     if value.len() > 4096 || !value.is_ascii() || value.bytes().any(|b| b < 32 || b == 127) {

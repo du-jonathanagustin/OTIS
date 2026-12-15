@@ -6,6 +6,7 @@ rust-version = "1.88"
 publish.workspace = true
 
 [dependencies]
+parse-command-application.workspace = true
 parse-command-state = { path = "../parse-command-state" }
 parse-command-intake = { path = "../parse-command-intake" }
 parse-command-types.workspace = true

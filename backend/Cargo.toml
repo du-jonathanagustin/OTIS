@@ -9,6 +9,7 @@ rust-version = "1.85"
 publish = false
 
 [workspace.dependencies]
+parse-command-application = { path = "crates/parse-command-application" }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.154"
 chrono = { version = "=0.4.45", default-features = false, features = ["std"] }

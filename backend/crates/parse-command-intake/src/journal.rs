@@ -23,15 +23,29 @@ pub struct Job {
     pub attempts: u32,
     pub sequence: i64,
 }
-pub struct Receipt<'a> {
-    pub validity: u32,
-    pub uid: u32,
-    pub size: u32,
-    pub raw: Option<&'a [u8]>,
-    pub state: &'a str,
-    pub code: Option<&'a str>,
-    pub received_at: &'a str,
-    pub server_received_at: Option<&'a str>,
+pub use parse_command_application::intake::Receipt;
+
+pub(crate) struct AccountJournal<'a>(pub &'a mut Journal, pub &'a Config);
+impl parse_command_application::intake::Custody for AccountJournal<'_> {
+    type Error = IntakeError;
+    fn missing_times(&self, epoch: u32) -> Result<Vec<u32>> {
+        self.0.missing_received_times(self.1, epoch)
+    }
+    fn backfill(&mut self, epoch: u32, uid: u32, at: &str) -> Result<()> {
+        self.0.backfill_received_time(self.1, epoch, uid, at)
+    }
+    fn cursor(&self, epoch: u32) -> Result<u32> {
+        self.0.cursor(self.1, epoch)
+    }
+    fn check_capacity(&self) -> Result<()> {
+        self.0.check_capacity(self.1)
+    }
+    fn accept(&mut self, receipt: Receipt<'_>) -> Result<bool> {
+        self.0.accept(self.1, receipt)
+    }
+    fn advance(&mut self, epoch: u32, end: u32) -> Result<()> {
+        self.0.advance_empty_range(self.1, epoch, end)
+    }
 }
 fn receipt_key(c: &Config, validity: u32, uid: u32) -> String {
     event_id(&[

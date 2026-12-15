@@ -1,8 +1,8 @@
 use crate::{
     IntakeError, Result,
     config::Config,
-    journal::{Journal, Receipt},
-    mailbox::Mailbox,
+    journal::{AccountJournal, Journal},
+    mailbox::{ConnectedInbox, Mailbox},
 };
 use parse_command_core::{ParserHost, Registry};
 use parse_command_parser_api::{
@@ -52,82 +52,18 @@ impl Service {
     pub fn poll(&mut self, password: &str, cancelled: &AtomicBool) -> Result<usize> {
         let c = &self.config;
         self.journal.check_capacity(c)?;
-        let (mut mailbox, selection) = Mailbox::connect(c, password)?;
-        for uid in self
-            .journal
-            .missing_received_times(c, selection.uidvalidity)?
-        {
-            for row in mailbox.metadata(uid, uid, c)? {
-                self.journal.backfill_received_time(
-                    c,
-                    selection.uidvalidity,
-                    uid,
-                    &row.received_at,
-                )?;
-            }
+        let (mailbox, selection) = Mailbox::connect(c, password)?;
+        parse_command_application::intake::Poll {
+            selection,
+            window: std::num::NonZeroU32::new(c.uid_window).ok_or(IntakeError("config_limits"))?,
+            max_raw_bytes: c.max_raw_bytes,
         }
-        let cursor = self.journal.cursor(c, selection.uidvalidity)?;
-        let start = cursor.checked_add(1).ok_or(IntakeError("uid_exhausted"))?;
-        if start >= selection.uidnext {
-            return Ok(0);
-        }
-        let end = start
-            .saturating_add(c.uid_window - 1)
-            .min(selection.uidnext - 1);
-        let metadata = mailbox.metadata(start, end, c)?;
-        let mut accepted = 0;
-        for entry in metadata {
-            if cancelled.load(Ordering::Relaxed) {
-                return Err(IntakeError("cancelled"));
-            }
-            self.journal.check_capacity(c)?;
-            let at = crate::now()?;
-            if entry.size as usize > c.max_raw_bytes {
-                self.journal.accept(
-                    c,
-                    Receipt {
-                        validity: selection.uidvalidity,
-                        uid: entry.uid,
-                        size: entry.size,
-                        raw: None,
-                        state: "oversized_upstream",
-                        code: Some("raw_size_limit"),
-                        received_at: &at,
-                        server_received_at: Some(&entry.received_at),
-                    },
-                )?;
-                continue;
-            }
-            let bytes = mailbox.body(entry.uid, c)?;
-            let (state, code) = if bytes.is_none() {
-                ("vanished_upstream", Some("uid_disappeared"))
-            } else {
-                ("staged", None)
-            };
-            if bytes
-                .as_ref()
-                .is_some_and(|b| b.len() != entry.size as usize)
-            {
-                return Err(IntakeError("imap_size_changed"));
-            }
-            accepted += self.journal.accept(
-                c,
-                Receipt {
-                    validity: selection.uidvalidity,
-                    uid: entry.uid,
-                    size: entry.size,
-                    raw: bytes.as_deref(),
-                    state,
-                    code,
-                    received_at: &at,
-                    server_received_at: Some(&entry.received_at),
-                },
-            )? as usize;
-        }
-        // The complete metadata range was examined; receipt commits above already cover its UIDs.
-        self.journal
-            .advance_empty_range(c, selection.uidvalidity, end)?;
-        Ok(accepted)
+        .run(
+            &mut ConnectedInbox(mailbox, c),
+            &mut AccountJournal(&mut self.journal, c),
+            crate::now,
+            || cancelled.load(Ordering::Relaxed),
+        )
     }
     pub fn process(&mut self, cancelled: &AtomicBool) -> Result<usize> {
         self.journal.begin_cycle()?;
@@ -227,5 +163,16 @@ impl Service {
     }
     pub fn retry_limit(&self) -> u64 {
         self.config.retry_max_seconds
+    }
+}
+
+impl From<parse_command_application::intake::Failure> for IntakeError {
+    fn from(value: parse_command_application::intake::Failure) -> Self {
+        use parse_command_application::intake::Failure;
+        Self(match value {
+            Failure::Cancelled => "cancelled",
+            Failure::UidExhausted => "uid_exhausted",
+            Failure::SizeChanged => "imap_size_changed",
+        })
     }
 }
