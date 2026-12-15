@@ -1,5 +1,21 @@
 # ARM64 scan remediation — 2026-11-06
 
+## Source follow-up for the 0.3 release candidates
+
+The following dispositions apply to source dependencies. Rebuild and rescan
+the actual images and Zarf packages before relying on any runtime result.
+
+| Component | Action or outstanding requirement |
+| --- | --- |
+| Rust URL handling | The lockfile selects `url` 2.5.9 and `form_urlencoded` 1.2.3. See [RUSTSEC-2026-0592](https://rustsec.org/advisories/RUSTSEC-2026-0592.html). |
+| Rust signature verification | The lockfile selects `curve25519-dalek` 5.1.0. See [RUSTSEC-2026-0620](https://rustsec.org/advisories/RUSTSEC-2026-0620.html). |
+| Go reference application | The application selects Chi 5.5.0 for [GO-2026-6823](https://pkg.go.dev/vuln/GO-2026-6823) and [GO-2026-6824](https://pkg.go.dev/vuln/GO-2026-6824). The embedded Ark module still declares 5.3.2. Verify the selected version with `GOWORK=off go list -m github.com/go-chi/chi/v5` from `apps/watch-desk`. |
+| OIDC | `openidconnect` 4.1.0 requires `rsa` 0.9.x. The advisory lists a fix in 0.10.0. Track a compatible OIDC release and repeat login, refresh and revocation checks. The server verifies provider tokens with public keys. Keep the advisory open. |
+| Maintenance | Review replacement plans for `chrono`, `chrono-tz` and `paste` with the maintainer. Preserve existing time zone and tokenizer behavior in compatibility tests. |
+| Ark | Request an updated export with Chi 5.5.0 or later and compatible test tools including Happy DOM 21.0.4 or later and `ws` 8.23.0 or later. Run the full protected checks and rescan both lockfiles. Keep the test runner isolated from untrusted content and deployment credentials. |
+
+## Historical 0.2 image scan
+
 The supplied SARIF digests match release 0.2.0. Bootstrap and search belong to
 `parse-command-opensearch`; server and UI belong to their respective packages.
 The deeper source/container candidate is `0.2.1`.

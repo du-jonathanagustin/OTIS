@@ -6,7 +6,7 @@ require (
 	connectrpc.com/connect v1.21.0
 	entgo.io/ent v0.14.6
 	github.com/defenseunicorns/ark/framework/go v0.0.0
-	github.com/go-chi/chi/v5 v5.3.2
+	github.com/go-chi/chi/v5 v5.5.0
 	google.golang.org/protobuf v1.36.12
 )
 

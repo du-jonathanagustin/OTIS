@@ -166,9 +166,11 @@ to the remaining source with its owners. Do not ship optional licensed fonts
 without permission. Account for dependencies the image scan cannot identify,
 especially static web bundles and model assets.
 
-For an optional source inventory, scan an archive of the agreed commit in a
-fresh directory. Syft 1.57.2 was used for this check. It includes development
-and reference dependencies. Keep it separate from the release image reports.
+Use the [candidate workflow](../../scripts/ci/README.md#build-a-candidate)
+for the signed source inventory and its lockfile checks. To inspect the source
+separately, scan an archive of the agreed commit with Syft 1.57.2. Include
+development and reference dependencies. Keep this inventory separate from
+the release image reports.
 
 ```sh
 set -eu
@@ -177,7 +179,8 @@ tree=$(mktemp -d)
 git archive "$revision" -o "$tree/source.tar"
 mkdir "$tree/checkout"
 tar -xf "$tree/source.tar" -C "$tree/checkout"
-(cd "$tree/checkout" && SYFT_CHECK_FOR_APP_UPDATE=false syft scan dir:. \
+(cd "$tree/checkout" && SYFT_CHECK_FOR_APP_UPDATE=false \
+  SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES=true syft scan dir:. \
   --source-name OTIS --source-version "$revision" \
   -o "cyclonedx-json=$tree/OTIS-source.cdx.json")
 printf '%s\n' "$tree/OTIS-source.cdx.json"
