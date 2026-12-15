@@ -7,6 +7,7 @@ import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { renderWithProviders, testSession } from "../test-utils/render";
 import { ExtractedEventSchema, MessageRecordSchema } from "../gen/app/v1/models_pb";
 import { DayTimeline } from "../components/day-timeline";
+import { SessionVisibility } from "../components/session-visibility";
 import {
   geometry,
   HOUR,
@@ -238,6 +239,54 @@ test("Week choices distinguish matching titles and preserve keyboard focus and r
     fireEvent.click(view.getByRole("button", { name: "Back to events" }));
     expect(document.activeElement).toBe(view.getByRole("button", { name }));
   }
+});
+
+test("Week details follow refreshed facts without moving focus and close on removal", () => {
+  const message = create(MessageRecordSchema, { sourceMessageId: "source" });
+  const original: TimelineItem = {
+    key: "source#one",
+    messageKey: "source",
+    factId: "one",
+    kind: "point",
+    title: "Meeting",
+    at: "2026-11-04T08:00:00Z",
+    reviewRequired: false,
+  };
+  const other = { ...original, key: "source#two", factId: "two", at: "2026-11-04T09:00:00Z" };
+  const revised = { ...original, title: "Rescheduled", at: "2026-11-04T10:00:00Z" };
+  const week = (sourceItems: TimelineItem[], visible = true) => (
+    <SessionVisibility.Provider value={visible}>
+      <DayTimeline
+        messages={[message]}
+        sourceItems={sourceItems}
+        {...weekBounds("2026-11-04")}
+        view="week"
+        interval={30}
+        returnTo="/calendar?view=week"
+      />
+    </SessionVisibility.Provider>
+  );
+  const view = renderWithProviders(week([original, other]));
+  fireEvent.click(view.getAllByRole("button", { name: "Meeting, event details" })[0]);
+  const dialog = view.getByRole("dialog");
+  expect(dialog.textContent).toContain("08:00 UTC");
+  const back = view.getByRole("button", { name: "Back to events" });
+  back.focus();
+  view.rerender(week([other, revised]));
+  expect(dialog.textContent).toContain("Rescheduled");
+  expect(dialog.textContent).toContain("10:00 UTC");
+  expect(dialog.textContent).not.toContain("08:00 UTC");
+  expect(document.activeElement).toBe(back);
+  // Session revalidation temporarily hides the desk, causing browser focus loss.
+  view.rerender(week([other, revised], false));
+  back.blur();
+  view.rerender(week([other, revised]));
+  expect(document.activeElement).toBe(back);
+  view.rerender(week([other]));
+  expect(dialog.hasAttribute("open")).toBe(false);
+  expect(dialog.querySelector(".week-details-source")).toBeNull();
+  view.rerender(week([original, other]));
+  expect(dialog.hasAttribute("open")).toBe(false);
 });
 
 test("weekly daily windows include the last day and exclude unresolved events", () => {

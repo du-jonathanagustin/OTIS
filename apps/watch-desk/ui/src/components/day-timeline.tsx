@@ -29,6 +29,7 @@ import type { MessageRecord, ExtractedEvent } from "../gen/app/v1/models_pb";
 import { instant, geometry, type CalendarView } from "./calendar-time";
 import { calendarLocalizer } from "./calendar-localizer";
 import { messageHref } from "./calendar-links";
+import { SessionVisibility } from "./session-visibility";
 import { useDisplayTime, civilDate, civilHour } from "./display-time";
 import moment from "moment-timezone";
 import { commandColor, commandKeys, commandName, type Command } from "./command-roster";
@@ -184,25 +185,16 @@ export function DayTimeline({
   const navigate = useNavigate();
   const { zone, mode, label, format } = useDisplayTime();
   const dialog = useRef<HTMLDialogElement>(null);
+  const sessionVisible = useContext(SessionVisibility);
+  const lastFocused = useRef<HTMLElement | null>(null);
   const calendarRoot = useRef<HTMLDivElement>(null);
   useCalendarZoom(calendarRoot, view, interval, `${from}:${to}:${shipLayout}:${JSON.stringify(selectedShips ? [...selectedShips] : null)}`);
   const measurements = useCalendarMeasurements(calendarRoot);
-  const [selected, setSelected] = useState<ScheduleEntry | null>(null);
-  const [showIndex, setShowIndex] = useState(false);
-  const lastChoice = useRef<string | null>(null);
-  // Mount the new content before native dialog focus runs. Restore the row on Back.
-  useLayoutEffect(() => {
-    const panel = dialog.current;
-    if (!panel || (!showIndex && !selected)) return;
-    if (!panel.open) panel.showModal();
-    const choices = panel.querySelectorAll<HTMLButtonElement>(".week-details-row");
-    const previous = Array.from(choices).find((choice) => choice.dataset.choice === lastChoice.current);
-    (previous ?? choices[0] ?? panel.querySelector<HTMLElement>(".week-details-source"))?.focus();
-  }, [showIndex, selected]);
+  const [weekPanel, setWeekPanel] = useState<
+    { page: "index"; focusKey?: string } | { page: "details"; key: string } | null
+  >(null);
   function disclose(row: ScheduleEntry) {
-    lastChoice.current = eventKey(row);
-    setSelected(row);
-    setShowIndex(false);
+    setWeekPanel({ page: "details", key: eventKey(row) });
   }
   const localizer = useMemo(() => calendarLocalizer(zone), [zone]);
   // A week has seven independent clock windows, not one long min/max range.
@@ -294,6 +286,36 @@ export function DayTimeline({
           })
           .sort((a, b) => +a.start - +b.start)
   ).filter((row) => selectedShips === undefined || commandKeys(row.placementIds ?? row.commandIds).some((key) => selectedShips.has(key)));
+  // Resolve the selection against this snapshot, even if a refresh reordered the rows.
+  const showIndex = weekPanel?.page === "index";
+  const selected = weekPanel?.page === "details"
+    ? rows.find((row) => eventKey(row) === weekPanel.key)
+    : undefined;
+  const hasWeekRows = view === "week" && rows.length > 0;
+  const canShowPanel = hasWeekRows && (showIndex || selected !== undefined);
+  useLayoutEffect(() => {
+    if (!weekPanel) return;
+    const panel = dialog.current;
+    if (!panel || !canShowPanel) {
+      panel?.close();
+      setWeekPanel(null);
+      return;
+    }
+    // Revalidating the session temporarily hides the desk and clears browser focus.
+    if (!sessionVisible) return;
+    if (panel.open && lastFocused.current && panel.contains(lastFocused.current)) {
+      lastFocused.current.focus();
+      return;
+    }
+    if (!panel.open) panel.showModal();
+    if (weekPanel.page === "index") {
+      const choices = panel.querySelectorAll<HTMLButtonElement>(".week-details-row");
+      const previous = Array.from(choices).find((choice) => choice.dataset.choice === weekPanel.focusKey);
+      (previous ?? choices[0])?.focus();
+    } else {
+      panel.querySelector<HTMLElement>(".week-details-source")?.focus();
+    }
+  }, [weekPanel, canShowPanel, sessionVisible]);
   const side = view === "day" && shipLayout === "side";
   const resources = shipResources(commands, rows, selectedShips);
   const displayed = side ? inShipColumns(rows, resources) : rows;
@@ -473,18 +495,14 @@ export function DayTimeline({
           </CalendarAccessibility>
         </WeekDisclosure.Provider>
       </div>
-      {view === "week" && rows.length > 0 && (
+      {hasWeekRows && (
         <>
           <AppButton
             variant="ghost"
             size="xs"
             className="week-index"
             aria-label={`Browse ${rows.length} ${rows.length === 1 ? "event" : "events"} in window`}
-            onClick={() => {
-              setShowIndex(true);
-              setSelected(null);
-              lastChoice.current = null;
-            }}
+            onClick={() => setWeekPanel({ page: "index" })}
           >
             <TbList aria-hidden="true" />Events in window <span className="week-index-count">{rows.length}</span>
           </AppButton>
@@ -492,21 +510,22 @@ export function DayTimeline({
             ref={dialog}
             className="modal"
             aria-labelledby="week-detail-heading"
+            onFocusCapture={(event) => { lastFocused.current = event.target; }}
             onClose={() => {
-              setSelected(null);
-              setShowIndex(false);
+              lastFocused.current = null;
+              setWeekPanel(null);
             }}
           >
             <div className="modal-box week-details">
               <header className="week-details-header">
                 <div className="week-details-heading">
-                  {!showIndex && (
+                  {weekPanel?.page === "details" && (
                     <AppButton
                       variant="ghost"
                       size="xs"
                       className="week-details-icon"
                       aria-label="Back to events"
-                      onClick={() => setShowIndex(true)}
+                      onClick={() => setWeekPanel({ page: "index", focusKey: weekPanel.key })}
                     >
                       <TbArrowLeft aria-hidden="true" />
                     </AppButton>
