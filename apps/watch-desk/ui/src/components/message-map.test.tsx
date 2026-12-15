@@ -190,6 +190,7 @@ test("only the captured pointer can drag a visible chart", () => {
   expect(captured).toEqual([1]);
   fireEvent.pointerMove(map, other);
   fireEvent.pointerCancel(map, other);
+  fireEvent.lostPointerCapture(map, other);
   fireEvent.pointerUp(map, other);
   expect(released).toEqual([]);
   width = 0;
@@ -201,6 +202,10 @@ test("only the captured pointer can drag a visible chart", () => {
   fireEvent.pointerUp(map, start);
   expect(released).toEqual([1]);
   fireEvent.keyDown(map, { key: "ArrowRight" });
+  expect(path()).toBe(original);
+  fireEvent.pointerDown(map, start);
+  fireEvent.lostPointerCapture(map, start);
+  fireEvent.pointerMove(map, { ...start, clientX: 60 });
   expect(path()).toBe(original);
   fireEvent.pointerDown(map, start);
   fireEvent.pointerCancel(map, start);
@@ -229,4 +234,62 @@ test("keyboard and button zoom share limits and Home restores the starting exten
     fireEvent.keyDown(map, { key: "Home" });
     expect(path()).toBe(original);
   }
+});
+
+test("chart grid labels stay inside the viewport and follow the zoom scale", () => {
+  const point = source("Grid origin", { type: "position", point: { lon: 0, lat: 0 } });
+  const view = renderWithProviders(<MessageMap message={message([point])} />);
+  const map = view.getByRole("group", { name: "Message coordinates and shapes" });
+  const zoom = (key: string) => fireEvent.keyDown(map, { key });
+  const verifyGrid = (step: number) => {
+    const grid = view.getByRole("group", { name: "Message coordinates and shapes" });
+    const labels = Array.from(grid.querySelectorAll("text"));
+    const text = labels.map((label) => label.textContent);
+    expect(text).toContain(`${step}°E`);
+    expect(text).toContain(`${step}°W`);
+    const east = text.filter((label) => label?.endsWith("°E")).map((label) => parseFloat(label!));
+    expect(Math.min(...east)).toBe(step);
+    const lines = grid.querySelectorAll(".message-map-graticule line");
+    expect(lines.length).toBe(labels.length);
+    for (const [index, label] of labels.entries()) {
+      const x = Number(label.getAttribute("x"));
+      const y = Number(label.getAttribute("y"));
+      expect(x).toBeGreaterThan(0);
+      expect(x).toBeLessThan(720);
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(360);
+      const axis = label.getAttribute("text-anchor") === "middle" ? "x" : "y";
+      const line = lines[index]!;
+      expect(line.getAttribute(axis + "1")).toBe(line.getAttribute(axis + "2"));
+      expect(Number(line.getAttribute(axis + "1"))).toBeCloseTo(axis === "x" ? x : y + 5, 5);
+    }
+  };
+  verifyGrid(1);
+  zoom("+");
+  zoom("+");
+  verifyGrid(0.5);
+  zoom("Home");
+  for (const step of [5, 10]) {
+    zoom("-");
+    verifyGrid(step);
+  }
+  zoom("Home");
+  const wide = [-55, 55].map((lon) =>
+    source(String(lon), { type: "position", point: { lon, lat: 0 } })
+  );
+  view.rerender(<MessageMap message={message(wide)} />);
+  verifyGrid(30);
+});
+
+test("the location list reports only items beyond the chart limit", () => {
+  const items = Array.from({ length: 258 }, (_, index) => ({
+    label: `Place ${index}`,
+    status: "unresolved",
+  }));
+  const view = renderWithProviders(<MessageMap message={message(items)} />);
+  expect(view.getByText("2 more locations exceed the chart limit.")).toBeTruthy();
+  expect(view.getByText("Place 255")).toBeTruthy();
+  expect(view.queryByText("Place 256")).toBeNull();
+  view.rerender(<MessageMap message={message(items.slice(0, 256))} />);
+  expect(view.queryByText(/exceed the chart limit/)).toBeNull();
 });
