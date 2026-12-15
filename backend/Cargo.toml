@@ -16,6 +16,7 @@ chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
 sha2 = "=0.10.9"
 parse-command-types = { path = "crates/parse-command-types" }
 parse-command-parser-api = { path = "crates/parse-command-parser-api" }
+parse-command-sets = { path = "crates/parse-command-sets" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

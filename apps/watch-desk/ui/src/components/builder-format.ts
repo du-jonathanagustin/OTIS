@@ -1,6 +1,7 @@
 import { builderFields, type BuilderDraft, type BuilderFields } from "../contracts.generated";
+import { validDTG } from "./preparation-format";
 import type { MessageRecord } from "../gen/app/v1/models_pb";
-import { acknowledgementDefaults, referenceDtg } from "./acknowledgement-format";
+import { acknowledgementDefaults } from "./acknowledgement-format";
 
 type Name = keyof BuilderFields;
 type Errors = Partial<Record<Name, string>>;
@@ -38,16 +39,6 @@ function required(fields: BuilderFields) {
   return names;
 }
 
-function validTime(value: string) {
-  const match = /^(\d\d)(\d\d)(\d\d)Z([A-Z]{3})(\d{4})$/.exec(value);
-  if (!match) return false;
-  const [, day, hour, minute, month, year] = match;
-  const m = "JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC".split(" ").indexOf(month!) + 1;
-  return (
-    referenceDtg(`${year}-${String(m).padStart(2, "0")}-${day}T${hour}:${minute}:00Z`) === value
-  );
-}
-
 function validate(fields: BuilderFields): Errors {
   const errors: Errors = {};
   for (const key of required(fields)) {
@@ -59,7 +50,7 @@ function validate(fields: BuilderFields): Errors {
   if (fields.acknowledgement === "NO" && fields.instructions) {
     errors.instructions = "Clear instructions or choose YES.";
   }
-  if (fields.referenceDtg && !validTime(fields.referenceDtg)) {
+  if (fields.referenceDtg && !validDTG(fields.referenceDtg)) {
     errors.referenceDtg = "Enter a valid UTC time like 151400ZDEC2026.";
   }
   for (const key of Object.keys(builderFields) as Name[]) {

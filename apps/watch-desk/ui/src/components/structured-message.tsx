@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { MessageRecord } from "../gen/app/v1/models_pb";
+import { responses } from "./preparation-format";
 import { CasualtySummary } from "./casualty-summary";
 import { structuredPayload } from "./structured-message-format";
 import {
@@ -38,6 +39,18 @@ export function UsmtfSetCard({
     </section>
   );
 }
+function sourceMeaning(set: string, field: SetField): string | undefined {
+  if (set === "AKNLDG" && field.position === 1) {
+    if (field.value === "YES") return "Acknowledgement required";
+    if (field.value === "NO") return "Acknowledgement not required";
+  }
+  if (field.position === 2 && (set === "ACTAGCY" || set === "ICVALID")) {
+    const options = responses[set];
+    if (options && Object.prototype.hasOwnProperty.call(options, field.value)) return options[field.value];
+  }
+  return undefined;
+}
+
 function Fields({
   fields,
   set,
@@ -53,14 +66,16 @@ function Fields({
     <div className="usmtf-set-fields">
       {fields.map((field, index) => {
         const label = setFieldLabel(set, field.position, examples, field.value, profile);
+        const meaning = examples === undefined ? undefined : sourceMeaning(set, field);
+        const value = meaning ? <><span>{field.value}</span> <small>({meaning})</small></> : field.value;
         return label !== undefined ? (
           <dl key={index}>
             <dt>{label}</dt>
-            <dd>{field.value}</dd>
+            <dd>{value}</dd>
           </dl>
         ) : (
           <p key={index} className="usmtf-source-value">
-            {field.value}
+            {value}
           </p>
         );
       })}

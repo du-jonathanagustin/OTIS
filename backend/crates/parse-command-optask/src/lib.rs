@@ -305,47 +305,20 @@ fn header(
     if issue.is_none() {
         codes.push("issue_time_review");
     }
-    let classification = match field(r, 10)?.as_ref() {
-        "UNCLASSIFIED" => Some(SecurityClassification::Unclassified),
-        "CONFIDENTIAL" => Some(SecurityClassification::Confidential),
-        "SECRET" => Some(SecurityClassification::Secret),
-        "TOP SECRET" => Some(SecurityClassification::TopSecret),
-        _ => {
-            codes.push("security_review");
-            None
-        }
-    };
-    let policy = field(r, 9)?.into_owned();
-    if policy == "-" {
+    let security = parse_command_sets::msgid::security(r);
+    if security.classification.is_none() {
         codes.push("security_review");
     }
-    let release_to = r
-        .fields
-        .get(10)
-        .map(|f| {
-            f.normalized()
-                .split_whitespace()
-                .filter(|s| *s != "-")
-                .map(str::to_owned)
-                .collect()
-        })
-        .unwrap_or_default();
+    if security.policy == "-" {
+        codes.push("security_review");
+    }
     Ok((
         HeaderInterpretation {
             message_type: field(r, 1)?.into_owned(),
             originator: field(r, 4)?.into_owned(),
             serial: present(&field(r, 5)?),
             issued_at: issue,
-            security: Security {
-                policy,
-                classification,
-                release_to,
-                status: if classification.is_none() {
-                    SecurityStatus::Conflict
-                } else {
-                    SecurityStatus::Unvalidated
-                },
-            },
+            security,
         },
         codes,
     ))

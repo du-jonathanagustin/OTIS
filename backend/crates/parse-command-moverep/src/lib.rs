@@ -1,7 +1,9 @@
 //! Source-linked MOVEREP facts. This contributor does not assign command authority.
 use chrono::NaiveDate;
 use parse_command_parser_api::coordinate::point;
+use parse_command_parser_api::linear::field;
 use parse_command_parser_api::*;
+use parse_command_sets::msgid::{self, Layout};
 use parse_command_types::*;
 use serde_json::{Map, Value, json};
 
@@ -20,46 +22,25 @@ static DESCRIPTOR: ParserDescriptor = ParserDescriptor {
 fn bad(code: &'static str, r: &RecordView<'_>) -> ParseFailure {
     ParseFailure::new(ErrorKind::InvalidValue, code).at(r.span.start)
 }
-fn field(r: &RecordView<'_>, n: usize) -> String {
-    r.fields
-        .get(n - 1)
-        .map(|f| f.normalized().into_owned())
-        .unwrap_or_default()
-}
 fn present(raw: String) -> Option<String> {
     (!raw.is_empty() && raw != "-").then_some(raw)
 }
 fn arity(r: &RecordView<'_>, min: usize, max: usize) -> Result<(), ParseFailure> {
-    if !(min..=max).contains(&r.fields.len()) || !r.rows.is_empty() {
-        return Err(bad("moverep_record_layout", r));
-    }
-    Ok(())
+    linear::arity(
+        r,
+        min,
+        max,
+        ParseFailure::new(ErrorKind::InvalidValue, "moverep_record_layout"),
+    )
 }
 fn profile(input: &MessageView<'_>) -> Option<&'static str> {
     if input.message_type != "MOVEREP" {
         return None;
     }
-    let header = input.records.iter().find(|r| r.set_id == "MSGID")?;
-    if field(header, 2) == "MIL-STD-6040(SERIES)" {
-        return (field(header, 3) == "B.1.01.12" && arity(header, 10, 11).is_ok())
-            .then_some(EXAMPLES);
-    }
-    (!field(header, 2).starts_with("MIL-STD") && arity(header, 2, 6).is_ok()).then_some(BASELINE)
-}
-fn issue(raw: &str) -> Option<UtcTimestamp> {
-    if raw.len() != 16 || !raw.is_ascii() || &raw[8..9] != "T" || !raw.ends_with('Z') {
-        return None;
-    }
-    UtcTimestamp::new(format!(
-        "{}-{}-{}T{}:{}:{}Z",
-        &raw[..4],
-        &raw[4..6],
-        &raw[6..8],
-        &raw[9..11],
-        &raw[11..13],
-        &raw[13..15]
-    ))
-    .ok()
+    Some(match msgid::layout(input, "B.1.01.12")? {
+        Layout::Baseline => BASELINE,
+        Layout::Extended => EXAMPLES,
+    })
 }
 fn header(
     r: &RecordView<'_>,
@@ -81,18 +62,12 @@ fn header(
         })?;
         return Ok(None);
     }
-    let at = issue(&field(r, 6));
+    let at = linear::compact_utc(&field(r, 6)).ok();
     if at.is_none() {
         out.review_flag("issue_time_review")?;
     }
-    let classification = match field(r, 10).as_str() {
-        "UNCLASSIFIED" => Some(SecurityClassification::Unclassified),
-        "CONFIDENTIAL" => Some(SecurityClassification::Confidential),
-        "SECRET" => Some(SecurityClassification::Secret),
-        "TOP SECRET" => Some(SecurityClassification::TopSecret),
-        _ => None,
-    };
-    if classification.is_none() || field(r, 9) == "-" {
+    let security = msgid::security(r);
+    if security.classification.is_none() || security.policy == "-" {
         out.review_flag("security_review")?;
     }
     let year = at.as_ref().and_then(|t| t.as_str()[..4].parse().ok());
@@ -101,20 +76,7 @@ fn header(
         originator: field(r, 4),
         serial: present(field(r, 5)),
         issued_at: at,
-        security: Security {
-            policy: field(r, 9),
-            classification,
-            release_to: field(r, 11)
-                .split_whitespace()
-                .filter(|s| *s != "-")
-                .map(str::to_owned)
-                .collect(),
-            status: if classification.is_some() {
-                SecurityStatus::Unvalidated
-            } else {
-                SecurityStatus::Conflict
-            },
-        },
+        security,
     })?;
     Ok(year)
 }

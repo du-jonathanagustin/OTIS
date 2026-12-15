@@ -15,7 +15,16 @@ test("the complete schema example matches the Rust scanner fixture", async () =>
     import.meta.url,
   );
   expect(genadmin.validate(sample)).toEqual({});
-  expect(genadmin.preview(sample)).toBe(await Bun.file(file).text());
+  const expected = `MSGID/GENADMIN/LIBRARY/001//
+SUBJ/Reading room hours//
+REF/A/GENADMIN/LIBRARY/151400ZDEC2026/001//
+POC/Front desk//
+AKNLDG/YES/INST:Reply to the front desk//
+RMKS/The library opens at 0900.//
+`;
+  expect(genadmin.preview(sample)).toBe(expected);
+  // The standalone watch-desk image only copies the UI build context.
+  if (await Bun.file(file).exists()) expect(await Bun.file(file).text()).toBe(expected);
 });
 
 test("references, acknowledgements, blank content and separators are checked before export", () => {

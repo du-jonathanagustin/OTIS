@@ -1,5 +1,6 @@
 //! Transport-independent contribution interface. No filesystem, network, clock, or storage clients.
 pub mod coordinate;
+pub mod linear;
 mod output;
 mod scanner;
 pub use output::*;

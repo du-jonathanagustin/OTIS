@@ -37,20 +37,7 @@ pub(crate) fn issue(raw: &str) -> Result<Option<UtcTimestamp>, ParseFailure> {
     {
         return Ok(None);
     }
-    if !raw.is_ascii() || raw.len() != 16 || &raw[8..9] != "T" || !raw.ends_with('Z') {
-        return Err(bad("issue_format"));
-    }
-    UtcTimestamp::new(format!(
-        "{}-{}-{}T{}:{}:{}Z",
-        &raw[..4],
-        &raw[4..6],
-        &raw[6..8],
-        &raw[9..11],
-        &raw[11..13],
-        &raw[13..15]
-    ))
-    .map(Some)
-    .map_err(|_| bad("issue_calendar"))
+    linear::compact_utc(raw).map(Some)
 }
 pub(crate) fn parse(raw: &str) -> Result<TimeValue, ParseFailure> {
     let unresolved = |status| TimeValue {

@@ -1892,6 +1892,7 @@ dependencies = [
  "chrono",
  "parse-command-core",
  "parse-command-parser-api",
+ "parse-command-sets",
  "parse-command-types",
  "serde_json",
 ]
@@ -1940,6 +1941,7 @@ dependencies = [
  "chrono",
  "parse-command-core",
  "parse-command-parser-api",
+ "parse-command-sets",
  "parse-command-types",
  "serde_json",
 ]
@@ -1951,6 +1953,7 @@ dependencies = [
  "chrono",
  "parse-command-core",
  "parse-command-parser-api",
+ "parse-command-sets",
  "parse-command-types",
  "serde_json",
 ]
@@ -2001,6 +2004,14 @@ dependencies = [
  "tokio",
  "tower",
  "unicode-general-category",
+]
+
+[[package]]
+name = "parse-command-sets"
+version = "0.2.0"
+dependencies = [
+ "parse-command-parser-api",
+ "parse-command-types",
 ]
 
 [[package]]

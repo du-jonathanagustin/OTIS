@@ -1,6 +1,8 @@
 //! Transport-independent CASREP support; GENADMIN is a separate message family.
 use chrono::NaiveDate;
+use parse_command_parser_api::linear::field;
 use parse_command_parser_api::*;
+use parse_command_sets::msgid::{self, Layout};
 use parse_command_types::*;
 use serde_json::{Value, json};
 pub const BASELINE: &str = "usmtf-2003-casrep-v1";
@@ -17,17 +19,13 @@ static DESCRIPTOR: ParserDescriptor = ParserDescriptor {
 fn bad(code: &'static str) -> ParseFailure {
     ParseFailure::new(ErrorKind::InvalidValue, code)
 }
-fn field(r: &RecordView<'_>, n: usize) -> String {
-    r.fields
-        .get(n - 1)
-        .map(|f| f.normalized().into_owned())
-        .unwrap_or_default()
-}
 fn arity(r: &RecordView<'_>, min: usize, max: usize) -> Result<(), ParseFailure> {
-    if !(min..=max).contains(&r.fields.len()) || !r.rows.is_empty() {
-        return Err(bad("casrep_record_layout").at(r.span.start));
-    }
-    Ok(())
+    linear::arity(
+        r,
+        min,
+        max,
+        ParseFailure::new(ErrorKind::InvalidValue, "casrep_record_layout"),
+    )
 }
 fn optional(v: &mut Value, key: &str, s: String) {
     if !s.is_empty() && s != "-" {
@@ -45,12 +43,10 @@ fn profile(input: &MessageView<'_>) -> Option<&'static str> {
     if input.message_type != "CASREP" {
         return None;
     }
-    let h = input.records.iter().find(|r| r.set_id == "MSGID")?;
-    let second = field(h, 2);
-    if second == "MIL-STD-6040(SERIES)" {
-        return (arity(h, 10, 11).is_ok() && field(h, 3) == "B.1.01.12").then_some(EXAMPLES);
-    }
-    (!second.starts_with("MIL-STD") && arity(h, 2, 6).is_ok()).then_some(BASELINE)
+    Some(match msgid::layout(input, "B.1.01.12")? {
+        Layout::Baseline => BASELINE,
+        Layout::Extended => EXAMPLES,
+    })
 }
 fn timestamp(label: &str) -> Option<UtcTimestamp> {
     chrono::NaiveDateTime::parse_from_str(label, "%Y%m%dT%H%M%SZ")
@@ -96,15 +92,8 @@ fn header(
     if issued_at.is_none() {
         out.review_flag("issue_time_review")?;
     }
-    let classification = match field(r, 10).as_str() {
-        "UNCLASSIFIED" => Some(SecurityClassification::Unclassified),
-        "CONFIDENTIAL" => Some(SecurityClassification::Confidential),
-        "SECRET" => Some(SecurityClassification::Secret),
-        "TOP SECRET" => Some(SecurityClassification::TopSecret),
-        _ => None,
-    };
-    let policy = field(r, 9);
-    if classification.is_none() || policy == "-" {
+    let security = msgid::security(r);
+    if security.classification.is_none() || security.policy == "-" {
         out.review_flag("security_review")?;
     }
     out.header(HeaderInterpretation {
@@ -112,20 +101,7 @@ fn header(
         originator: field(r, 4),
         serial: (field(r, 5) != "-").then(|| field(r, 5)),
         issued_at,
-        security: Security {
-            policy,
-            classification,
-            release_to: field(r, 11)
-                .split_whitespace()
-                .filter(|v| *v != "-")
-                .map(str::to_owned)
-                .collect(),
-            status: if classification.is_some() {
-                SecurityStatus::Unvalidated
-            } else {
-                SecurityStatus::Conflict
-            },
-        },
+        security,
     })
 }
 fn push(v: &mut Value, key: &str, item: Value) -> Result<(), ParseFailure> {

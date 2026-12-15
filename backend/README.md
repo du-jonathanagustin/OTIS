@@ -119,3 +119,21 @@ source candidates requiring review; configured ship-name matches affect
 placement only. Full message access continues to use the existing station scope.
 Coordinate-shaped MOVEREP fields produce validated source-linked map points;
 route and area positions remain separate until their geometry is reviewed.
+
+### Parser boundaries
+
+The contributor crates own message-specific rules. The shared layers keep
+source spans, field positions and typed failures intact.
+
+| Repeated behavior | Owner and limits |
+| --- | --- |
+| Scanning, field budgets and free text (including RMKS) | `parse-command-parser-api::scanner` exposes the same views to every contributor. |
+| Linear field normalization and row counts | `parse-command-parser-api::linear` offers required and defaulted lookups. Callers choose their diagnostic and offset. |
+| UTC labels and coordinates | `linear::compact_utc` checks strict timestamps for contributors that require them. `coordinate` handles shared points. Partial dates, context-dependent resolution and the tolerant CASREP timestamp reader stay with their profiles. |
+| MSGID layout and classification | `parse-command-sets::msgid` checks the supplied edition and decodes extended headers. Individual crates still select the accepted editions and decide how to report missing evidence. |
+| Human-readable responses | The reader reuses acknowledgement response labels from the draft editor, retaining the source code. Unrecognized values and profiles keep their original text. |
+
+Add shared rules only where field position, grammar and meaning agree.
+Keep message-specific optionality, source attribution and review flags in the
+corresponding contributor. Parser crates have no dependency on storage, HTTP
+or the presentation layer.

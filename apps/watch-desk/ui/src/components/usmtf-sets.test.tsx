@@ -31,6 +31,7 @@ test("set cards show handbook names and repeated acknowledgement recipients", ()
     view.getByRole("heading", { name: "CONTAMIN - CONTAMINATION ACCEPTABILITY" })
   ).toBeTruthy();
   expect(view.getByRole("heading", { name: "PROOF - PROOF OF SUCCESS REQUIREMENT" })).toBeTruthy();
+  expect(view.getByText("(Acknowledgement required)")).toBeTruthy();
   expect(view.getByText("Contamination indicator")).toBeTruthy();
   expect(view.getByText("Proof of success indicator")).toBeTruthy();
   expect(view.getAllByText("Force or unit required to acknowledge")).toHaveLength(2);
