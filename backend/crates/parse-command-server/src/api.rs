@@ -11,6 +11,8 @@ use axum::{
     extract::{Json, Path, State},
     http::HeaderMap,
 };
+pub use parse_command_application::search::Mode;
+use parse_command_application::search::{self as ranked, MAX_PAGE, Query};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -243,7 +245,7 @@ impl App {
         owner: &str,
         effective: &crate::station::ResolvedScope,
     ) -> Result<Value> {
-        if !request.query.is_empty() || request.mode == Mode::Semantic {
+        if !request.query.is_empty() || !request.mode.supports_similarity() {
             return Err(Error::invalid(
                 "Similar messages use source text with hybrid or keyword matching",
             ));
@@ -364,7 +366,7 @@ impl App {
                         "pit_id": pit,
                         "after": after,
                         "has_after": after.as_array().is_some_and(|v| !v.is_empty()),
-                        "sort": request.sort.browse(),
+                        "sort": pagination::browse(request.sort),
                     }),
                     false,
                 )
@@ -372,17 +374,16 @@ impl App {
             let hits = response["hits"]["hits"]
                 .as_array()
                 .ok_or_else(Error::unavailable)?;
-            let more = hits.len() > PAGE_SIZE;
+            let more = hits.len() > PAGE_SIZE && page < MAX_PAGE;
             if more {
                 let anchor = hits[PAGE_SIZE - 1]["sort"].clone();
                 let anchors = state["anchors"]
                     .as_array_mut()
                     .ok_or_else(Error::unavailable)?;
-                if anchors.len() == page + 1 {
-                    anchors.push(anchor);
-                } else if anchors.get(page + 1) != Some(&anchor) {
+                if anchor.as_array().is_none_or(Vec::is_empty) {
                     return Err(Error::unavailable());
                 }
+                ranked::record_anchor(anchors, page, anchor)?;
             }
             let total = response["hits"]["total"]["value"]
                 .as_u64()
@@ -443,20 +444,14 @@ impl App {
         owner: &str,
         effective: &crate::station::ResolvedScope,
     ) -> Result<Value> {
-        if request.query.trim().is_empty() {
-            return Err(Error::invalid("Use message browsing for an empty query"));
-        }
-        if request.query.len() > 240 {
-            return Err(Error::invalid("Search query exceeds 240 UTF-8 bytes"));
-        }
+        let query = Query::new(&request.query)?;
         let fingerprint = read_fingerprint("search", owner, &request, &filters);
         if let Some(value) = &request.page_token {
             let (id, page) = pagination::split_token(value)?;
             let state = self.store()?.read_window(id, &fingerprint).await?;
             return self.search_page(Some(id), page, &state).await;
         }
-        let mode = request.mode.as_str();
-        let _permit = if mode != "keyword" {
+        let _permit = if request.mode.needs_model() {
             if !self.status.model.load(Ordering::Relaxed) {
                 return Err(Error::new(
                     "unavailable",
@@ -472,70 +467,45 @@ impl App {
         } else {
             None
         };
-        let response = self
-            .search
-            .template(
-                "parse-command-search-passages",
-                &format!("parse-command-passages-{mode}-v2"),
-                json!({"query":request.query,"filters":filters}),
-                mode == "hybrid",
-            )
-            .await?;
-        let hits = response["hits"]["hits"]
-            .as_array()
-            .ok_or_else(Error::unavailable)?;
-        let mut candidates = Vec::new();
-        let mut excerpts = serde_json::Map::new();
-        for hit in hits {
-            let src = &hit["_source"];
-            let id = text(src, "message_id");
-            let revision = text(src, "revision");
-            validate_key(id, revision)?;
-            let key = format!("{id}@{revision}");
-            if !excerpts.contains_key(&key) && candidates.len() < SEARCH_DEPTH {
-                candidates.push((id.to_owned(), revision.to_owned(), hit["_score"].clone()));
-                excerpts.insert(key.clone(), json!([]));
-            }
-            if let Some(array) = excerpts.get_mut(&key).and_then(Value::as_array_mut)
-                && array.len() < 2
-            {
-                let source = text(src, "text");
-                let bounded = source.chars().take(800).collect::<String>();
-                array.push(json!({"passageId":src["id"],"text":bounded,"embeddingStatus":src["embedding_status"]}));
-            }
-        }
-        let ids = candidates
-            .iter()
-            .map(|(id, r, _)| json!({"id":id,"revision":r}))
-            .collect::<Vec<_>>();
-        let hydrated = if ids.is_empty() {
-            json!({"docs":[]})
-        } else {
-            self.search.post(&format!("/{MESSAGES}/_mget?_source_includes=id,revision,type,originator,subject,status,review_flags,issued_at,expires_at,command_ids,security,casualty.serial,casualty.reporting_uic,casualty.category,casualty.report_type,casualty.eic,casualty.identifiers"),json!({"ids":candidates.iter().map(|(id,r,_)|format!("{id}:{r}")).collect::<Vec<_>>()})).await?
+        let catalog = ScopedCatalog {
+            search: &self.search,
+            clauses: &filters,
+            filters: &request.filters,
+            scope: effective,
+            sort: request.sort,
         };
-        let docs = hydrated["docs"].as_array().ok_or_else(Error::unavailable)?;
-        let mut documents = Vec::new();
-        let mut stale = 0;
-        for ((id, revision, _), doc) in candidates.iter().zip(docs) {
-            if doc["found"] != true
-                || doc["_source"]["id"] != *id
-                || doc["_source"]["revision"] != *revision
-                || !request.filters.matches(&doc["_source"])?
-                || !effective.matches(&doc["_source"])?
-                || request.exclude_message_id.as_deref() == Some(id.as_str())
-            {
-                stale += 1;
-                continue;
-            }
-            documents.push(doc["_source"].clone());
+        let window = ranked::rank(
+            &catalog,
+            query,
+            request.mode,
+            request.sort,
+            request.exclude_message_id.as_deref(),
+        )
+        .await?;
+        let mut documents = Vec::with_capacity(window.matches.len());
+        let mut excerpts = serde_json::Map::new();
+        for item in window.matches {
+            let key = item.document.message;
+            let passages = item
+                .excerpts
+                .into_iter()
+                .map(|p| {
+                    json!({
+                        "passageId":p.passage_id,"text":p.text,"embeddingStatus":p.embedding_status
+                    })
+                })
+                .collect();
+            excerpts.insert(
+                format!("{}@{}", key.id, key.revision),
+                Value::Array(passages),
+            );
+            documents.push(item.document.content);
         }
-        excerpts.retain(|key, _| {
-            documents
-                .iter()
-                .any(|core| *key == format!("{}@{}", text(core, "id"), text(core, "revision")))
+        let state = json!({
+            "kind":"search","documents":documents,"excerpts":excerpts,"mode":request.mode.as_str(),
+            "windowLimited":window.limited,"staleHitsDropped":window.stale,"tookMs":window.took_ms,
+            "snapshotAt":now(),"similarTo":request.similar_to
         });
-        pagination::sort_documents(&mut documents, request.sort)?;
-        let state = json!({"kind":"search","documents":documents,"excerpts":excerpts,"mode":mode,"windowLimited":hits.len()>=SEARCH_DEPTH,"staleHitsDropped":stale,"tookMs":response["took"],"snapshotAt":now(),"similarTo":request.similar_to});
         let id = if documents.len() > PAGE_SIZE {
             Some(self.store()?.put_read_window(&fingerprint, &state).await?)
         } else {
@@ -550,18 +520,14 @@ impl App {
         let docs = state["documents"]
             .as_array()
             .ok_or_else(Error::unavailable)?;
-        let start = page
-            .checked_mul(PAGE_SIZE)
-            .ok_or_else(|| Error::invalid("Invalid result page"))?;
-        if page > 0 && start >= docs.len() {
-            return Err(Error::invalid("Result page is not available"));
-        }
+        let range = ranked::page_range(page, docs.len())?;
+        let more = range.end < docs.len();
         let mut messages = Vec::new();
         let mut headers = serde_json::Map::new();
         let mut excerpts = serde_json::Map::new();
         {
             let store = self.store()?;
-            for core in docs.iter().skip(start).take(PAGE_SIZE) {
+            for core in &docs[range] {
                 let key = format!("{}@{}", text(core, "id"), text(core, "revision"));
                 headers.insert(key.clone(), presentation::message_header(core));
                 if let Some(value) = state["excerpts"].get(&key) {
@@ -570,14 +536,8 @@ impl App {
                 messages.push(presentation::message(core, store, false, None, None).await?);
             }
         }
-        let mut meta = pagination::metadata(
-            id,
-            page,
-            docs.len() as u64,
-            "eq",
-            start + PAGE_SIZE < docs.len(),
-            "ranked_matches",
-        );
+        let mut meta =
+            pagination::metadata(id, page, docs.len() as u64, "eq", more, "ranked_matches");
         meta["dataset"] = json!("canonical");
         meta["snapshotAt"] = state["snapshotAt"].clone();
         meta["requestedMode"] = state["mode"].clone();
@@ -800,7 +760,7 @@ impl App {
                 .extend(effective.search_filters()?);
             let search_request = ReadRequest {
                 query: request.query.clone(),
-                mode: request.mode.clone(),
+                mode: request.mode,
                 filters: std::mem::take(&mut search_filters),
                 relevance_fingerprint: request.relevance_fingerprint.clone(),
                 ..ReadRequest::default()
@@ -941,29 +901,7 @@ pub fn similar_query(core: &Value, narrative: &str) -> Result<String> {
         }
     }
     parts.push(text(core, "type").to_owned());
-    let mut query = String::new();
-    let mut seen = std::collections::BTreeSet::new();
-    for part in parts {
-        for word in part.split(|c: char| !c.is_alphanumeric()) {
-            if word.chars().count() < 2 || word.len() > 64 || !seen.insert(word.to_lowercase()) {
-                continue;
-            }
-            let extra = usize::from(!query.is_empty());
-            if query.len() + extra + word.len() > 240 {
-                continue;
-            }
-            if !query.is_empty() {
-                query.push(' ');
-            }
-            query.push_str(word);
-        }
-    }
-    if query.is_empty() {
-        return Err(Error::invalid(
-            "This message has too little searchable text to find related messages",
-        ));
-    }
-    Ok(query)
+    Ok(ranked::similar_query(parts)?)
 }
 fn envelope(messages: Vec<Value>, notice: &str, meta: Value) -> Value {
     json!({"messages":messages,"source":"parse-command-opensearch","notice":notice,"retrievedAt":now(),"meta":meta})
@@ -1280,23 +1218,6 @@ impl Filters {
             }
         }
         Ok(true)
-    }
-}
-#[derive(Clone, Default, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Mode {
-    Keyword,
-    Semantic,
-    #[default]
-    Hybrid,
-}
-impl Mode {
-    pub fn as_str(&self) -> &str {
-        match self {
-            Self::Keyword => "keyword",
-            Self::Semantic => "semantic",
-            Self::Hybrid => "hybrid",
-        }
     }
 }
 #[derive(Clone, Default, Deserialize, PartialEq, Eq)]

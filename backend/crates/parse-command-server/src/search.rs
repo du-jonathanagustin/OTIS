@@ -1,3 +1,12 @@
+use crate::{
+    api::Filters,
+    private::{text, timestamp},
+    station::ResolvedScope,
+};
+use parse_command_application::search::{
+    Catalog, Document, InvalidSearch, Mode, Passage, PassageResults, Query, Revision, Sort,
+};
+
 use crate::{Error, Result};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -138,4 +147,112 @@ pub fn split_key(key: &str) -> Result<(&str, &str)> {
         .ok_or_else(|| Error::invalid("A versioned message key is required"))?;
     validate_key(id, revision)?;
     Ok((id, revision))
+}
+
+impl From<InvalidSearch> for Error {
+    fn from(error: InvalidSearch) -> Self {
+        match error {
+            InvalidSearch::Empty => Self::invalid("Use message browsing for an empty query"),
+            InvalidSearch::TooLong => Self::invalid("Search query exceeds 240 UTF-8 bytes"),
+            InvalidSearch::NoTerms => Self::invalid(
+                "This message has too little searchable text to find related messages",
+            ),
+            InvalidSearch::InvalidPage => Self::invalid("Invalid result page"),
+            InvalidSearch::MissingPage => Self::invalid("Result page is not available"),
+            InvalidSearch::IncompleteResponse => Self::unavailable(),
+        }
+    }
+}
+
+/// Both reads are tied to the same effective scope and selected criteria.
+pub(crate) struct ScopedCatalog<'a> {
+    pub search: &'a Search,
+    pub clauses: &'a Value,
+    pub filters: &'a Filters,
+    pub scope: &'a ResolvedScope,
+    pub sort: Sort,
+}
+
+impl Catalog for ScopedCatalog<'_> {
+    type Content = Value;
+    type Error = Error;
+
+    async fn passages(&self, query: Query<'_>, mode: Mode) -> Result<PassageResults> {
+        let response = self
+            .search
+            .template(
+                "parse-command-search-passages",
+                &format!("parse-command-passages-{}-v2", mode.as_str()),
+                json!({"query":query.as_str(),"filters":self.clauses}),
+                mode == Mode::Hybrid,
+            )
+            .await?;
+        let hits = response["hits"]["hits"]
+            .as_array()
+            .ok_or_else(Error::unavailable)?
+            .iter()
+            .map(|hit| {
+                let source = &hit["_source"];
+                let id = text(source, "message_id");
+                let revision = text(source, "revision");
+                validate_key(id, revision)?;
+                Ok(Passage {
+                    message: Revision {
+                        id: id.into(),
+                        revision: revision.into(),
+                    },
+                    passage_id: source["id"].as_str().map(str::to_owned),
+                    text: text(source, "text").into(),
+                    embedding_status: source["embedding_status"].as_str().map(str::to_owned),
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(PassageResults {
+            hits,
+            took_ms: response["took"].as_u64(),
+        })
+    }
+
+    async fn readable(&self, keys: &[Revision]) -> Result<Vec<Option<Document<Value>>>> {
+        let ids = keys
+            .iter()
+            .map(|key| format!("{}:{}", key.id, key.revision))
+            .collect::<Vec<_>>();
+        let fields = concat!(
+            "id,revision,type,originator,subject,status,review_flags,issued_at,expires_at,command_ids,security,",
+            "casualty.serial,casualty.reporting_uic,casualty.category,casualty.report_type,casualty.eic,casualty.identifiers"
+        );
+        let response = self
+            .search
+            .post(
+                &format!("/{MESSAGES}/_mget?_source_includes={fields}"),
+                json!({"ids":ids}),
+            )
+            .await?;
+        let docs = response["docs"].as_array().ok_or_else(Error::unavailable)?;
+        docs.iter()
+            .map(|doc| {
+                let core = &doc["_source"];
+                if doc["found"] != true
+                    || !self.scope.matches(core)?
+                    || !self.filters.matches(core)?
+                {
+                    return Ok(None);
+                }
+                let issued_at = if self.sort == Sort::Relevance {
+                    None
+                } else {
+                    core["issued_at"].as_str().map(timestamp).transpose()?
+                };
+                Ok(Some(Document {
+                    message: Revision {
+                        id: text(core, "id").into(),
+                        revision: text(core, "revision").into(),
+                    },
+                    issued_at,
+                    content: core.clone(),
+                }))
+            })
+            .collect()
+    }
 }

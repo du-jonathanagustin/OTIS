@@ -1,30 +1,11 @@
 //! Bounded, owner/query-bound result windows. Paging never reruns hybrid ranking.
 use crate::{Error, Result, private::timestamp};
-use serde::Deserialize;
+use parse_command_application::search::{MAX_PAGE, Revision};
+pub use parse_command_application::search::{PAGE_SIZE, SEARCH_DEPTH, Sort};
 use serde_json::{Value, json};
 
-pub const PAGE_SIZE: usize = 20;
-pub const SEARCH_DEPTH: usize = 100;
-
-#[derive(Clone, Copy, Default, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Sort {
-    #[default]
-    Relevance,
-    IssuedDesc,
-    IssuedAsc,
-}
-impl Sort {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Relevance => "relevance",
-            Self::IssuedDesc => "issued_desc",
-            Self::IssuedAsc => "issued_asc",
-        }
-    }
-    pub fn browse(self) -> Value {
-        json!([{"issued_at":{"order":if self == Self::IssuedAsc {"asc"} else {"desc"},"missing":"_last"}}, "id", "revision"])
-    }
+pub fn browse(sort: Sort) -> Value {
+    json!([{"issued_at":{"order":if sort == Sort::IssuedAsc {"asc"} else {"desc"},"missing":"_last"}}, "id", "revision"])
 }
 pub fn split_token(token: &str) -> Result<(&str, usize)> {
     let (id, page) = token
@@ -43,7 +24,7 @@ pub fn split_token(token: &str) -> Result<(&str, usize)> {
     let page = page
         .parse::<usize>()
         .map_err(|_| Error::invalid("Invalid result page"))?;
-    if page > 10_000 {
+    if page > MAX_PAGE {
         return Err(Error::invalid("Result page limit"));
     }
     Ok((id, page))
@@ -61,7 +42,7 @@ pub fn metadata(
 ) -> Value {
     let mut fields = json!({
         "previousPageToken": id.and_then(|id|page.checked_sub(1).map(|v|token(id,v))),
-        "nextPageToken": id.filter(|_|more).map(|id|token(id,page+1)),
+        "nextPageToken": id.filter(|_|more && page < MAX_PAGE).map(|id|token(id,page+1)),
         "page":page+1, "pageSize":PAGE_SIZE, "limit":PAGE_SIZE, "totalRecords":total,
         "totalRelation":relation,
         "totalPages":if relation=="eq" {Some(total.div_ceil(PAGE_SIZE as u64).max(1))}else{None},
@@ -81,30 +62,31 @@ pub fn sort_documents(documents: &mut Vec<Value>, sort: Sort) -> Result<()> {
         .cloned()
         .map(|doc| {
             let at = doc["issued_at"].as_str().map(timestamp).transpose()?;
-            Ok((
-                at,
-                doc["id"].as_str().unwrap_or("").to_owned(),
-                doc["revision"].as_str().unwrap_or("").to_owned(),
-                doc,
-            ))
+            let key = Revision {
+                id: doc["id"].as_str().unwrap_or("").to_owned(),
+                revision: doc["revision"].as_str().unwrap_or("").to_owned(),
+            };
+            Ok((at, key, doc))
         })
         .collect::<Result<Vec<_>>>()?;
-    keyed.sort_by(|a, b| {
-        match (&a.0, &b.0) {
-            (Some(a), Some(b)) => {
-                if sort == Sort::IssuedAsc {
-                    a.cmp(b)
-                } else {
-                    b.cmp(a)
-                }
-            }
-            (None, Some(_)) => std::cmp::Ordering::Greater,
-            (Some(_), None) => std::cmp::Ordering::Less,
-            (None, None) => std::cmp::Ordering::Equal,
-        }
-        .then_with(|| a.1.cmp(&b.1))
-        .then_with(|| a.2.cmp(&b.2))
-    });
-    *documents = keyed.into_iter().map(|v| v.3).collect();
+    keyed.sort_by(|a, b| sort.compare(a.0.as_deref(), b.0.as_deref(), &a.1, &b.1));
+    *documents = keyed.into_iter().map(|v| v.2).collect();
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn last_accepted_page_never_advertises_an_invalid_token() {
+        let id = "b".repeat(64);
+        let before = metadata(Some(&id), MAX_PAGE - 1, 1, "gte", true, "records");
+        assert_eq!(
+            split_token(before["nextPageToken"].as_str().unwrap()).unwrap(),
+            (id.as_str(), MAX_PAGE)
+        );
+        let last = metadata(Some(&id), MAX_PAGE, 1, "gte", true, "records");
+        assert!(last["nextPageToken"].is_null());
+        assert!(last["previousPageToken"].is_string());
+    }
 }
