@@ -6,7 +6,7 @@ import { App } from "./App";
 import { SessionContext } from "./components/session";
 import { testSession } from "./test-utils/render";
 
-test("each authenticated App mount owns a fresh cache and clears private values on unmount", () => {
+test("each authenticated App mount owns a fresh cache and clears private values on unmount", async () => {
   const clients: QueryClient[] = [];
   const originalMount = QueryClient.prototype.mount;
   const mount = spyOn(QueryClient.prototype, "mount").mockImplementation(function (
@@ -46,6 +46,8 @@ test("each authenticated App mount owns a fresh cache and clears private values 
     }
   } finally {
     first.unmount();
+    // Let sessionFetch resume after its access check while the mock is still installed.
+    await Promise.resolve();
     mount.mockRestore();
     fetch.mockRestore();
   }

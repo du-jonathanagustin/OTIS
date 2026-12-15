@@ -1,3 +1,6 @@
+import { create } from "@bufbuild/protobuf";
+import type { Interceptor } from "@connectrpc/connect";
+import { getIdentity } from "../gen/app/v1/app-AppService_connectquery";
 import { QueryClient } from "@tanstack/react-query";
 import { render, type RenderOptions } from "@testing-library/react";
 import { useEffect, useState, type ReactElement, type PropsWithChildren } from "react";
@@ -24,6 +27,21 @@ export const testSession: AccountSession = {
   permissions: ["schedule:read", "draft:write"],
   settings: defaultSettings,
   login: { startedAt: "2026-11-05T10:00:00Z", previousLoginAt: null, briefingAvailable: true },
+};
+
+// Keep the default test identity local. Tests with their own TransportProvider
+// still exercise their own identity and error responses.
+const testIdentity: Interceptor = (next) => async (request) => {
+  if (request.stream || request.method !== getIdentity) return next(request);
+  const { username, email, role } = testSession.user!;
+  return {
+    stream: false,
+    service: request.service,
+    method: getIdentity,
+    header: new Headers(),
+    trailer: new Headers(),
+    message: create(getIdentity.output, { username, email, role }),
+  };
 };
 
 /**
@@ -79,7 +97,7 @@ function makeWrapper(route: string) {
       document.documentElement.setAttribute("data-theme", themeName);
     }
     return (
-      <ConnectQueryProvider baseUrl="/" queryClient={client}>
+      <ConnectQueryProvider baseUrl="/" queryClient={client} interceptors={[testIdentity]}>
         <SessionContext.Provider
           value={{
             session: testSession,

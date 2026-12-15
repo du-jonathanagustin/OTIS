@@ -58,7 +58,7 @@ test("station administration keeps provider roles read-only and routes account l
     expect(view.queryByLabelText("Account active for Target user")).toBeNull();
     expect(view.getByRole("link", { name: "Settings · Users" })).toHaveAttribute(
       "href",
-      "/settings"
+      "/account?settings=users"
     );
   } finally {
     view.unmount();
