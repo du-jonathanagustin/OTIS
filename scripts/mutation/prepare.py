@@ -46,17 +46,6 @@ globalThis.__otis_decision = (id, value) => {
   return id === active ? !value : value;
 };
 """
-PY = """
-import builtins, os, sys
-seen = set()
-active = int(os.environ.get("OTIS_MUTANT", 0))
-def decide(id, value):
-    if not active and id not in seen:
-        seen.add(id)
-        print("OTIS_COVER:" + str(id), file=sys.stderr)
-    return not value if id == active else value
-builtins.__otis_decision__ = decide
-"""
 
 
 def treesitter_spans(source, language):
@@ -186,7 +175,7 @@ def prepare(work, mode):
         modules = Path("apps/watch-desk/node_modules")
         (work / modules).symlink_to(ROOT / modules, target_is_directory=True)
     if mode == "python":
-        (work / "sitecustomize.py").write_text(PY)
+        shutil.copyfile(Path(__file__).with_name("python_probe.py"), work / "sitecustomize.py")
     (work / "mutants.json").write_text(json.dumps(manifest, indent=2))
     print(f"{mode}: prepared {len(manifest)} mutations in {work}")
 
