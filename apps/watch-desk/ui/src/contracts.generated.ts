@@ -194,6 +194,93 @@ export interface BriefingChanges {
   "scope": string;
 }
 
+export interface BuilderFields {
+  "originator": string;
+  "serial": string;
+  "subject": string;
+  "referenceType": string;
+  "referenceOriginator": string;
+  "referenceDtg": string;
+  "referenceSerial": string;
+  "contact": string;
+  "acknowledgement": string;
+  "instructions": string;
+  "remarks": string;
+}
+export const builderFields = {
+  "originator": {
+    "label": "Originating office",
+    "maxLength": 50,
+    "example": "LIBRARY"
+  },
+  "serial": {
+    "label": "Serial number",
+    "maxLength": 12,
+    "example": "001"
+  },
+  "subject": {
+    "label": "Subject",
+    "maxLength": 150,
+    "example": "Reading room hours"
+  },
+  "referenceType": {
+    "label": "Reference type",
+    "maxLength": 32,
+    "example": "GENADMIN"
+  },
+  "referenceOriginator": {
+    "label": "Reference originator",
+    "maxLength": 50,
+    "example": "LIBRARY"
+  },
+  "referenceDtg": {
+    "label": "Reference time in UTC",
+    "maxLength": 14,
+    "example": "151400ZDEC2026"
+  },
+  "referenceSerial": {
+    "label": "Reference serial",
+    "maxLength": 12,
+    "example": "001"
+  },
+  "contact": {
+    "label": "Point of contact",
+    "maxLength": 100,
+    "example": "Front desk"
+  },
+  "acknowledgement": {
+    "label": "Acknowledgement required",
+    "maxLength": 3,
+    "example": "YES"
+  },
+  "instructions": {
+    "label": "Acknowledgement instructions",
+    "maxLength": 150,
+    "example": "Reply to the front desk"
+  },
+  "remarks": {
+    "label": "Remarks",
+    "maxLength": 2000,
+    "example": "The library opens at 0900."
+  }
+} as const;
+
+export interface BuilderDraft {
+  "id": string;
+  "revision": number;
+  "profile": "genadmin-1";
+  "fields": BuilderFields;
+}
+
+export interface BuilderShelf {
+  "items": Array<BuilderDraft>;
+}
+
+export interface BuilderSave {
+  "draft": BuilderDraft;
+  "remove"?: boolean;
+}
+
 export interface Catalog {
   "version": "1.0.0";
   "dialect": "https://json-schema.org/draft/2020-12/schema";
@@ -1296,6 +1383,7 @@ export interface HttpOperations {
   "GET /api/v1/auth/session": { input: undefined; output: AccountProfile };
   "GET /api/v1/briefing/commands": { input: undefined; output: BriefingCommandOptions };
   "GET /api/v1/briefing/responsibilities": { input: undefined; output: AccountResponsibilities };
+  "GET /api/v1/message-drafts": { input: undefined; output: BuilderShelf };
   "GET /api/v1/recommendations": { input: undefined; output: RecommendationsResults };
   "GET /api/v1/responsibilities": { input: undefined; output: AccountResponsibilities };
   "GET /api/v1/source/status": { input: undefined; output: CommonSourceStatus };
@@ -1310,6 +1398,7 @@ export interface HttpOperations {
   "POST /api/v1/briefing/responsibilities": { input: AccountResponsibilityInput; output: AccountResponsibilityResult };
   "POST /api/v1/changes/list": { input: BriefingChangesRequest; output: BriefingChanges };
   "POST /api/v1/commands/list": { input: CommonEmpty; output: BriefingCommands };
+  "POST /api/v1/message-drafts": { input: BuilderSave; output: BuilderShelf };
   "POST /api/v1/messages/detail": { input: MessagesDetailRequest; output: MessagesResults };
   "POST /api/v1/messages/evidence": { input: MessagesEvidenceRequest; output: MessagesEvidence };
   "POST /api/v1/messages/list": { input: MessagesListRequest; output: MessagesResults };

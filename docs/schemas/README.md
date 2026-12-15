@@ -16,7 +16,7 @@ transport-level errors are outside the JSON interface.
 | Custody, publication and intake CLI | [State record](state-record.schema.json), [payloads and exports](custody.schema.json) |
 | Search and deployment | [Model](search-model.schema.json), [deployment](search-deployment.schema.json), [UDS profile](uds-profile.schema.json), [versions](uds-versions.schema.json) |
 | Application and identity | [Common](common.schema.json), [account](account.schema.json), [settings API](settings-api.schema.json), [settings document](settings.schema.json) |
-| Watch Desk | [Messages](messages.schema.json), [briefing](briefing.schema.json), [context](watch-context.schema.json), [notifications](notifications.schema.json), [recommendations](recommendations.schema.json) |
+| Watch Desk | [Messages](messages.schema.json), [briefing](briefing.schema.json), [context](watch-context.schema.json), [notifications](notifications.schema.json), [recommendations](recommendations.schema.json), [private message drafts](builder.schema.json) |
 | Local generation | [Summary and model requests](summary.schema.json) |
 | Connect RPC | [Generated canonical JSON and method index](connect.schema.json), [decoded preparation](preparation.schema.json) |
 
@@ -106,3 +106,27 @@ optional-field defaults. Rust parser types still come from
 `backend/tools/generate_types.py`. Define behavioral ports and business rules
 in the application crate. The type generators model structure. Runtime
 checks still own bounds, conditional requirements, format and authorization.
+
+For a form made of bounded text fields, `x-form` also generates a TypeScript
+object containing labels, examples and limits. With `x-rust`, this emits a
+`within_limits` method counting Unicode scalar values. See
+[the draft schema](builder.schema.json) and [profile](../../apps/watch-desk/ui/src/components/builder-format.ts).
+The private save operation accepts incomplete fields. Start with an empty ID
+and revision zero. Each save returns the updated draft first, with its server
+ID and new revision. A stale revision returns HTTP 409. The application
+determines ownership from the authenticated account.
+
+## Administrative drafts
+
+In Messages, choose **New message**. Review the prefilled office, contact and
+any reference taken from the selected record. Private drafts can be reopened
+from the same dialog. The OTIS GENADMIN v1 profile supports one optional
+reference and one optional contact. It requires acknowledgement instructions
+when YES is selected. The preview orders the sets and preserves entered text.
+Slashes, control characters and invalid reference dates block export.
+Final review allows copying or downloading UTF-8 text. There is no mail sender.
+
+The [synthetic reading-room example](../../backend/crates/parse-command-parser-api/tests/fixtures/genadmin.txt)
+is shared by the UI and the Rust scanner. This test covers set boundaries and
+order. The profile still needs review against an approved edition before
+claiming standards conformance or using it for official messages.

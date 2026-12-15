@@ -95,6 +95,12 @@ def typescript():
             lines.append(f"export interface {name} {{")
             lines.extend("  " + field for field in ts_fields(schema, resource))
             lines.append("}")
+            if schema.get("x-form"):
+                fields = {key: {"label": field["title"], "maxLength": field["maxLength"],
+                                "example": field["examples"][0]}
+                          for key, field in schema["properties"].items()}
+                lines.append(f"export const {name[0].lower() + name[1:]} = " +
+                             json.dumps(fields, indent=2) + " as const;")
         else:
             lines.append(f"export type {name} = {ts(schema, resource)};")
     lines.extend(["", "export interface HttpOperations {"])
@@ -136,6 +142,16 @@ def rust():
                 lines.append("    #[serde(default)]")
             lines.append(f"    pub {snake}: {rust_type(field, resource)},")
         lines.append("}")
+        if schema.get("x-form"):
+            lines.extend(["", f"impl {name} {{", "    pub fn within_limits(&self) -> bool {"])
+            checks = []
+            for key, field in schema["properties"].items():
+                if field["type"] != "string":
+                    raise ValueError(f"Expected a text field in {resource}")
+                snake = re.sub(r"([A-Z])", r"_\1", key).lower()
+                checks.append(f"self.{snake}.chars().count() <= {field['maxLength']}")
+            lines.append("        " + "\n            && ".join(checks))
+            lines.extend(["    }", "}"])
     return "\n".join(lines) + "\n"
 
 

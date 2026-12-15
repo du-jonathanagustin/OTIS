@@ -74,6 +74,10 @@ pub fn router(app: Arc<App>) -> axum::Router {
         )
         .route("/api/v1/recommendations", get(crate::recommendations::list))
         .route(
+            "/api/v1/message-drafts",
+            get(crate::builder::list).post(crate::builder::save),
+        )
+        .route(
             "/api/v1/notifications/{operation}",
             post(crate::notifications::handle),
         )

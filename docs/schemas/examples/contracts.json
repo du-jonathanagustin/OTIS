@@ -410,5 +410,81 @@
       "code": 404
     },
     "valid": false
+  },
+  {
+    "route": "POST /api/v1/message-drafts",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "draft": {
+        "id": "",
+        "revision": 0,
+        "profile": "genadmin-1",
+        "fields": {
+          "originator": "LIBRARY",
+          "serial": "001",
+          "subject": "Reading room hours",
+          "referenceType": "GENADMIN",
+          "referenceOriginator": "LIBRARY",
+          "referenceDtg": "151400ZDEC2026",
+          "referenceSerial": "001",
+          "contact": "Front desk",
+          "acknowledgement": "YES",
+          "instructions": "Reply to the front desk",
+          "remarks": "The library opens at 0900."
+        }
+      }
+    }
+  },
+  {
+    "route": "POST /api/v1/message-drafts",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "owner": "other",
+      "draft": {
+        "id": "",
+        "revision": 0,
+        "profile": "genadmin-1",
+        "fields": {
+          "originator": "LIBRARY",
+          "serial": "001",
+          "subject": "Reading room hours",
+          "referenceType": "GENADMIN",
+          "referenceOriginator": "LIBRARY",
+          "referenceDtg": "151400ZDEC2026",
+          "referenceSerial": "001",
+          "contact": "Front desk",
+          "acknowledgement": "YES",
+          "instructions": "Reply to the front desk",
+          "remarks": "The library opens at 0900."
+        }
+      }
+    }
+  },
+  {
+    "route": "POST /api/v1/message-drafts",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "draft": {
+        "id": "",
+        "revision": 0,
+        "profile": "genadmin-1",
+        "fields": {
+          "originator": "LIBRARY",
+          "serial": "001",
+          "subject": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "referenceType": "GENADMIN",
+          "referenceOriginator": "LIBRARY",
+          "referenceDtg": "151400ZDEC2026",
+          "referenceSerial": "001",
+          "contact": "Front desk",
+          "acknowledgement": "YES",
+          "instructions": "Reply to the front desk",
+          "remarks": "The library opens at 0900."
+        }
+      }
+    }
   }
 ]

@@ -761,3 +761,12 @@ main:has(.calendar-page) { flex: 1; width: 100%; min-height: 0; padding: 16px 32
   .calendar-page .rbc-date-cell .btn, .week-index.btn, .week-details .btn { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .btn, .input, .select, .tab { transition: none; animation: none; } }
+
+.app-modal.message-builder { width: min(920px, calc(100vw - 32px)); }
+.builder-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.builder-preview { min-width: 0; align-self: start; }
+.message-search-actions { flex-wrap: wrap; }
+@media (min-width: 800px) {
+  .builder-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .builder-preview { position: sticky; top: 0; }
+}

@@ -34,6 +34,10 @@
       "input": null,
       "output": "urn:otis:contracts:1.0.0:account#/$defs/Responsibilities"
     },
+    "GET /api/v1/message-drafts": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:builder#/$defs/Shelf"
+    },
     "GET /api/v1/recommendations": {
       "input": null,
       "output": "urn:otis:contracts:1.0.0:recommendations#/$defs/Results"
@@ -89,6 +93,10 @@
     "POST /api/v1/commands/list": {
       "input": "urn:otis:contracts:1.0.0:common#/$defs/Empty",
       "output": "urn:otis:contracts:1.0.0:briefing#/$defs/Commands"
+    },
+    "POST /api/v1/message-drafts": {
+      "input": "urn:otis:contracts:1.0.0:builder#/$defs/Save",
+      "output": "urn:otis:contracts:1.0.0:builder#/$defs/Shelf"
     },
     "POST /api/v1/messages/detail": {
       "input": "urn:otis:contracts:1.0.0:messages#/$defs/DetailRequest",
@@ -219,6 +227,7 @@
     "urn:otis:contracts:1.0.0:account": "account.schema.json",
     "urn:parse-command:icd:1.4.0:audit-event": "audit-event.schema.json",
     "urn:otis:contracts:1.0.0:briefing": "briefing.schema.json",
+    "urn:otis:contracts:1.0.0:builder": "builder.schema.json",
     "urn:otis:contracts:1.0.0:catalog": "catalog.schema.json",
     "urn:otis:contracts:1.0.0:common": "common.schema.json",
     "urn:otis:contracts:1.0.0:connect": "connect.schema.json",

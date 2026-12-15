@@ -55,6 +55,10 @@
     {
       "if": {"properties": {"kind": {"const": "interests"}}},
       "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:recommendations#/$defs/Stored"}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "message_drafts"}}},
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:builder#/$defs/Shelf"}}}
     }
   ]
 }

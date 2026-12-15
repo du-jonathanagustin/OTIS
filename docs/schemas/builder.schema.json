@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:builder",
+  "title": "Private administrative message drafts",
+  "x-version": "1.0.0",
+  "$comment": "Select the named definition for the operation in catalog.json.",
+  "$defs": {
+    "Fields": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "originator",
+        "serial",
+        "subject",
+        "referenceType",
+        "referenceOriginator",
+        "referenceDtg",
+        "referenceSerial",
+        "contact",
+        "acknowledgement",
+        "instructions",
+        "remarks"
+      ],
+      "properties": {
+        "originator": {"type": "string", "maxLength": 50, "title": "Originating office", "examples": ["LIBRARY"]},
+        "serial": {"type": "string", "maxLength": 12, "title": "Serial number", "examples": ["001"]},
+        "subject": {"type": "string", "maxLength": 150, "title": "Subject", "examples": ["Reading room hours"]},
+        "referenceType": {"type": "string", "maxLength": 32, "title": "Reference type", "examples": ["GENADMIN"]},
+        "referenceOriginator": {"type": "string", "maxLength": 50, "title": "Reference originator", "examples": ["LIBRARY"]},
+        "referenceDtg": {"type": "string", "maxLength": 14, "title": "Reference time in UTC", "examples": ["151400ZDEC2026"]},
+        "referenceSerial": {"type": "string", "maxLength": 12, "title": "Reference serial", "examples": ["001"]},
+        "contact": {"type": "string", "maxLength": 100, "title": "Point of contact", "examples": ["Front desk"]},
+        "acknowledgement": {"type": "string", "maxLength": 3, "title": "Acknowledgement required", "examples": ["YES"]},
+        "instructions": {
+          "type": "string",
+          "maxLength": 150,
+          "title": "Acknowledgement instructions",
+          "examples": ["Reply to the front desk"]
+        },
+        "remarks": {"type": "string", "maxLength": 2000, "title": "Remarks", "examples": ["The library opens at 0900."]}
+      },
+      "x-rust": true,
+      "x-form": true
+    },
+    "Draft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "revision", "profile", "fields"],
+      "properties": {
+        "id": {"type": "string", "maxLength": 64},
+        "revision": {"type": "integer", "minimum": 0},
+        "profile": {"const": "genadmin-1"},
+        "fields": {"$ref": "#/$defs/Fields"}
+      },
+      "x-rust": true
+    },
+    "Shelf": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {"items": {"type": "array", "items": {"$ref": "#/$defs/Draft"}, "maxItems": 24}},
+      "x-rust": true
+    },
+    "Save": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["draft"],
+      "properties": {"draft": {"$ref": "#/$defs/Draft"}, "remove": {"type": "boolean", "default": false}},
+      "x-rust": true
+    }
+  }
+}

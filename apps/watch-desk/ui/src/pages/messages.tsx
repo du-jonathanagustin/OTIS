@@ -1,3 +1,4 @@
+import { MessageBuilder } from "../components/message-builder";
 import { AppButton, Notice, TextInput } from "../components/ui";
 import { useDisplayTime } from "../components/display-time";
 import { Link, useSearchParams } from "react-router-dom";
@@ -152,6 +153,7 @@ function MessageSearch() {
           onChange={(e) => update("q", e.target.value)}
         />
         <div className="message-search-actions">
+          <MessageBuilder message={selected} />
           <AppButton variant="ghost" size="sm" onClick={() => update("q", "")}>
             Clear search
           </AppButton>

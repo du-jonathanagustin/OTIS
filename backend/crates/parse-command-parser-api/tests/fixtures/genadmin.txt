@@ -1,0 +1,6 @@
+MSGID/GENADMIN/LIBRARY/001//
+SUBJ/Reading room hours//
+REF/A/GENADMIN/LIBRARY/151400ZDEC2026/001//
+POC/Front desk//
+AKNLDG/YES/INST:Reply to the front desk//
+RMKS/The library opens at 0900.//

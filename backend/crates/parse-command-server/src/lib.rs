@@ -3,6 +3,7 @@ pub mod proto {
     connectrpc::include_generated!();
 }
 pub mod auth;
+pub mod builder;
 pub mod casualties;
 pub mod changes;
 pub mod commands;

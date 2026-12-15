@@ -3,6 +3,61 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct BuilderFields {
+    pub originator: String,
+    pub serial: String,
+    pub subject: String,
+    pub reference_type: String,
+    pub reference_originator: String,
+    pub reference_dtg: String,
+    pub reference_serial: String,
+    pub contact: String,
+    pub acknowledgement: String,
+    pub instructions: String,
+    pub remarks: String,
+}
+
+impl BuilderFields {
+    pub fn within_limits(&self) -> bool {
+        self.originator.chars().count() <= 50
+            && self.serial.chars().count() <= 12
+            && self.subject.chars().count() <= 150
+            && self.reference_type.chars().count() <= 32
+            && self.reference_originator.chars().count() <= 50
+            && self.reference_dtg.chars().count() <= 14
+            && self.reference_serial.chars().count() <= 12
+            && self.contact.chars().count() <= 100
+            && self.acknowledgement.chars().count() <= 3
+            && self.instructions.chars().count() <= 150
+            && self.remarks.chars().count() <= 2000
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct BuilderDraft {
+    pub id: String,
+    pub revision: i64,
+    pub profile: String,
+    pub fields: BuilderFields,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct BuilderShelf {
+    pub items: Vec<BuilderDraft>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct BuilderSave {
+    pub draft: BuilderDraft,
+    #[serde(default)]
+    pub remove: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct CommonReady {
     pub publication_ready: bool,
     pub model_ready: bool,

@@ -1,0 +1,71 @@
+import { expect, spyOn, test } from "bun:test";
+import { fireEvent, waitFor } from "@testing-library/react";
+import type { BuilderDraft, BuilderFields, BuilderSave } from "../contracts.generated";
+import { renderWithProviders } from "../test-utils/render";
+import { MessageBuilder } from "./message-builder";
+import { genadmin } from "./builder-format";
+
+const sample = Object.fromEntries(
+  Object.entries(genadmin.fields).map(([key, field]) => [key, field.example]),
+) as BuilderFields;
+
+test("the complete schema example matches the Rust scanner fixture", async () => {
+  const file = new URL(
+    "../../../../../backend/crates/parse-command-parser-api/tests/fixtures/genadmin.txt",
+    import.meta.url,
+  );
+  expect(genadmin.validate(sample)).toEqual({});
+  expect(genadmin.preview(sample)).toBe(await Bun.file(file).text());
+});
+
+test("references, acknowledgements, blank content and separators are checked before export", () => {
+  const check = (fields: Partial<BuilderFields>) => genadmin.validate({ ...sample, ...fields });
+  expect(check({ referenceDtg: "291400ZFEB2024" })).toEqual({});
+  for (const referenceDtg of ["291400ZFEB2026", "312400ZJAN2026", "012360ZJAN2024", ""]) {
+    expect(check({ referenceDtg }).referenceDtg).toBeTruthy();
+  }
+  expect(check({ instructions: "" }).instructions).toBeTruthy();
+  expect(check({ acknowledgement: "NO" }).instructions).toBeTruthy();
+  expect(check({ acknowledgement: "NO", instructions: "" })).toEqual({});
+  expect(check({ subject: " " }).subject).toBeTruthy();
+  expect(check({ serial: "1234567890123" }).serial).toBeTruthy();
+  expect(check({ contact: "Front/desk" }).contact).toBeTruthy();
+  expect(check({ remarks: "Text\nRMKS/another set//" }).remarks).toBeTruthy();
+});
+
+test("save and reopen an incomplete draft, complete it and review the export", async () => {
+  let items: BuilderDraft[] = [];
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async (path, init) => {
+    expect(String(path)).toBe("/api/v1/message-drafts");
+    if (init?.body) {
+      const input: BuilderSave = JSON.parse(String(init.body));
+      items = [{ ...input.draft, id: "draft-1", revision: 1 }];
+    }
+    return Response.json({ items });
+  });
+  try {
+    const view = renderWithProviders(<MessageBuilder />);
+    const click = (name: string) => fireEvent.click(view.getByRole("button", { name }));
+    const change = (label: string, value: string) =>
+      fireEvent.change(view.getByLabelText(label), { target: { value } });
+    click("New message");
+    await waitFor(() =>
+      expect(view.getByLabelText("Private drafts").hasAttribute("disabled")).toBe(false),
+    );
+    change("Subject", sample.subject);
+    expect(view.getByRole("button", { name: "Final review" }).hasAttribute("disabled")).toBe(true);
+    click("Save private draft");
+    await view.findByText("Private draft saved.");
+    click("Close message builder");
+    click("New message");
+    await view.findByRole("option", { name: /Reading room hours/ });
+    change("Private drafts", "draft-1");
+    expect((view.getByLabelText("Subject") as HTMLInputElement).value).toBe(sample.subject);
+    for (const field of Object.values(genadmin.fields)) change(field.label, field.example);
+    click("Final review");
+    expect(view.getByRole("button", { name: "Download text" })).toBeTruthy();
+    expect(document.querySelector("dialog pre")?.textContent).toBe(genadmin.preview(sample));
+  } finally {
+    fetch.mockRestore();
+  }
+});
