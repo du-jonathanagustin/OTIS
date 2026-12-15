@@ -113,6 +113,61 @@ The application bundle includes its images, charts, model and native libraries;
 it does not need the build registry or the source tree to install. Recheck
 `SHA256SUMS` after transfer. Keep secrets outside the release directory.
 
+## Release inventory and handoff
+
+Zarf 0.86.0 creates Syft JSON SBOMs during package creation by default. Keep
+generation enabled. The application builder checks the reports embedded in
+each package against the locked image references. Search and bootstrap travel
+together, with one more report each for server and UI. A missing, duplicate,
+empty or mismatched image inventory fails verification.
+
+To retrieve the evidence from an existing build, use Python 3.14 or later
+and the pinned UDS CLI. From the checkout root, set `RELEASE` to the directory
+containing the artifact lock and checksums. Leave extracted files outside it.
+
+```sh
+set -eu
+: "${RELEASE:?set RELEASE to a built release directory}"
+(cd "$RELEASE" && sha256sum --check SHA256SUMS)
+python3 deploy/uds/tools/verify_artifacts.py --release "$RELEASE"
+evidence=$(mktemp -d)
+for package in "$RELEASE"/packages/zarf-package-*.tar.zst
+do
+  uds zarf package inspect sbom "$package" --output "$evidence"
+done
+find "$evidence" -type f -name '*.json'
+```
+
+Hand over the exact release checksums, image digests, package inventories,
+build instructions, scan results, findings and their disposition together.
+Verify provenance and signatures using the receiving team's trusted keys.
+A package inventory cannot establish redistribution rights. Check the
+[watch-desk license](../../apps/watch-desk/LICENSE), bundled notices for
+[fonts](../../apps/watch-desk/docs/licenses/ibm-plex-mono.md),
+[map data](../../apps/watch-desk/ui/src/assets/maps/LICENSE.txt) and
+[geometry](../../apps/watch-desk/docs/licenses/milsymbol.md), plus the
+[model and native library pins](../../backend/search/README.md). Confirm rights
+to the remaining source with its owners. Do not ship optional licensed fonts
+without permission. Account for dependencies the image scan cannot identify,
+especially static web bundles and model assets.
+
+For an optional source inventory, scan an archive of the agreed commit in a
+fresh directory. Syft 1.57.2 was used for this check. It includes development
+and reference dependencies. Keep it separate from the release image reports.
+
+```sh
+set -eu
+revision=$(git rev-parse HEAD)
+tree=$(mktemp -d)
+git archive "$revision" -o "$tree/source.tar"
+mkdir "$tree/checkout"
+tar -xf "$tree/source.tar" -C "$tree/checkout"
+(cd "$tree/checkout" && SYFT_CHECK_FOR_APP_UPDATE=false syft scan dir:. \
+  --source-name OTIS --source-version "$revision" \
+  -o "cyclonedx-json=$tree/OTIS-source.cdx.json")
+printf '%s\n' "$tree/OTIS-source.cdx.json"
+```
+
 ## Native deployment inputs and identity
 
 Copy `uds-config.example.yaml` to ignored `uds-config.yaml` and replace example
