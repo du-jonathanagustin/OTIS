@@ -818,7 +818,8 @@ mod tests {
         let index = format!(".parse-command-test-oidc-{}", random_token().unwrap());
         let store = Store::new(&endpoint, &index).unwrap();
         store.provision().await.unwrap();
-        let c = config();
+        let mut c = config();
+        c.issuer = "https://127.0.0.1:9".into();
         let auth = Auth::new(c.clone(), store.clone()).unwrap();
         // Deterministic, test-only Ed25519 seeds. Exercise asymmetric JWKS
         // verification, including at_hash, without an external identity provider.
@@ -899,6 +900,71 @@ mod tests {
         assert_eq!(access_until, first.payload["valid_until"].as_i64().unwrap());
         assert_eq!(session_until, Some(first.expires));
         assert!(session_until.unwrap() > access_until);
+        assert_eq!(
+            auth.identity(Some(&cookie)).await.unwrap().owner,
+            first.owner
+        );
+        // Refresh is a no-op while access remains valid, even with the IdP offline.
+        auth.renew(Some(&cookie)).await.unwrap();
+        let mut expired = first.clone();
+        expired.expires = epoch();
+        assert_eq!(
+            auth.active(&expired).await.unwrap_err().code,
+            "unauthenticated"
+        );
+        expired.expires = 0;
+        auth.active(&expired).await.unwrap();
+        let mut old_access = saved.clone();
+        let expired_cookie = random_token().unwrap();
+        old_access.key = token_hash(&expired_cookie);
+        old_access.payload["valid_until"] = json!(epoch() - 1);
+        store.put(&old_access, None).await.unwrap();
+        assert!(
+            auth.identity(Some(&format!("parse_command_session={expired_cookie}")))
+                .await
+                .is_err()
+        );
+
+        let last_login = store
+            .get("user", &first.owner)
+            .await
+            .unwrap()
+            .unwrap()
+            .record
+            .payload["last_login"]
+            .clone();
+        assert!(last_login.is_string());
+        // An initial exchange requires a nonce. A refresh can omit it but cannot change it.
+        let mut without_nonce = claims.clone();
+        without_nonce.as_object_mut().unwrap().remove("nonce");
+        let nonce_free = signed(without_nonce, &good_key);
+        assert!(
+            auth.session_record(&client, &nonce_free, "session-key", "nonce", None, false)
+                .await
+                .is_err()
+        );
+        auth.session_record(
+            &client,
+            &nonce_free,
+            "session-key",
+            "nonce",
+            Some(&first),
+            true,
+        )
+        .await
+        .unwrap();
+        assert!(
+            auth.session_record(
+                &client,
+                &signed(claims.clone(), &good_key),
+                "session-key",
+                "different",
+                Some(&first),
+                true
+            )
+            .await
+            .is_err()
+        );
         for (field, value) in [
             ("iss", json!("https://other.invalid")),
             ("aud", json!(["other-client"])),
@@ -957,6 +1023,24 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(renamed.owner, first.owner);
+        let user = store.get("user", &first.owner).await.unwrap().unwrap();
+        assert_eq!(user.record.payload["last_login"], last_login);
+        let mut revoked = user.record.clone();
+        revoked.payload["epoch"] = json!(1);
+        store.put(&revoked, Some(&user)).await.unwrap();
+        assert!(auth.identity(Some(&cookie)).await.is_err());
+        let rejected = auth
+            .session_record(
+                &client,
+                &nonce_free,
+                "session-key",
+                "nonce",
+                Some(&first),
+                true,
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(rejected.code, "unauthenticated");
         let mut different = claims.clone();
         different["sub"] = json!("another-subject");
         assert!(
@@ -979,6 +1063,7 @@ mod tests {
         transaction.state = "pending".into();
         transaction.expires = epoch() + 120;
         store.put(&transaction, None).await.unwrap();
+        assert!(auth.callback(state, "", &binding).await.is_err());
         assert!(
             auth.callback(state, "code", &random_token().unwrap())
                 .await
@@ -1002,7 +1087,12 @@ mod tests {
             })
             .await
             .unwrap();
+        let consumed = store.get("oidc_transaction", &key).await.unwrap().unwrap();
         assert!(auth.callback(state, "code", &binding).await.is_err());
+        // A replay must fail before writing or attempting any provider request.
+        let after = store.get("oidc_transaction", &key).await.unwrap().unwrap();
+        assert_eq!(after.seq, consumed.seq);
+        assert_eq!(after.record.state, "consumed");
         store
             .request(reqwest::Method::DELETE, &format!("/{index}"), None)
             .await
