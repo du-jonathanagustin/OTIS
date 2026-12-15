@@ -42,6 +42,8 @@ case "${1:-}" in
     done
     ;;
   deploy)
+    promtool check rules deploy/monitoring/otis.rules.yml
+    promtool test rules deploy/monitoring/otis.test.yml
     helm dependency build deploy/helm/otis --skip-refresh
     helm lint --strict deploy/helm/otis --namespace otis --values deploy/helm/example.yaml
     python3 deploy/uds/tools/validate.py

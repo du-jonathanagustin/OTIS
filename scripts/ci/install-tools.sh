@@ -23,4 +23,9 @@ if [[ ${2:-} == release ]]; then
     ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
   tar -xzf syft.tar.gz syft
   install -m 0755 syft "$out/syft"
+else
+  fetch https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-amd64.tar.gz prom.tar.gz \
+    9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427
+  tar -xzf prom.tar.gz --strip-components=1 prometheus-3.17.0.linux-amd64/promtool
+  install -m 0755 promtool "$out/promtool"
 fi

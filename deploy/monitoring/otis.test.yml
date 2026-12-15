@@ -1,0 +1,72 @@
+rule_files:
+  - otis.rules.yml
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'up{job="otis"}'
+        values: '0x20'
+      - series: 'otis_publication_ready'
+        values: '0x20'
+      - series: 'otis_model_ready{inference="required"}'
+        values: '0x20'
+      - series: 'otis_model_ready{inference="optional"}'
+        values: '0x20'
+      - series: 'otis_embedding_confirmation_failures_total'
+        values: '0+1x20'
+      - series: 'otis_http_requests_total{class="5xx"}'
+        values: '0+2x20'
+      - series: 'otis_http_requests_total{class="2xx"}'
+        values: '0+200x20'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: OtisScrapeFailed
+        exp_alerts:
+          - exp_labels: {job: otis, severity: warning}
+            exp_annotations:
+              summary: Check OTIS scraper authentication and connectivity.
+      - eval_time: 9m
+        alertname: OtisPublicationUnavailable
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: OtisPublicationUnavailable
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations:
+              summary: Check the publisher lease, search health and publication failures.
+      - eval_time: 15m
+        alertname: OtisInferenceUnavailable
+        exp_alerts:
+          - exp_labels: {inference: required, severity: warning}
+            exp_annotations:
+              summary: Check model deployment and the inference probe.
+      - eval_time: 10m
+        alertname: OtisEmbeddingFailures
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations:
+              summary: Check passage publication and embedding confirmation.
+      - eval_time: 10m
+        alertname: OtisServerErrors
+        exp_alerts:
+          - exp_labels: {class: 5xx, severity: warning}
+            exp_annotations:
+              summary: Review OTIS server errors using request IDs.
+  - interval: 1m
+    input_series:
+      - series: 'otis_model_ready'
+        values: '0x20'
+      - series: 'otis_publication_ready'
+        values: '0x2 1x18'
+      - series: 'otis_http_requests_total{class="5xx"}'
+        values: '0 1x19'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: OtisInferenceUnavailable
+        exp_alerts: []
+      - eval_time: 10m
+        alertname: OtisPublicationUnavailable
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: OtisServerErrors
+        exp_alerts: []

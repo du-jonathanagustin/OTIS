@@ -1,0 +1,37 @@
+groups:
+  - name: otis
+    rules:
+      - alert: OtisScrapeFailed
+        expr: up{job="otis"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: Check OTIS scraper authentication and connectivity.
+      - alert: OtisPublicationUnavailable
+        expr: otis_publication_ready == 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: Check the publisher lease, search health and publication failures.
+      - alert: OtisInferenceUnavailable
+        expr: otis_model_ready{inference="required"} == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Check model deployment and the inference probe.
+      - alert: OtisEmbeddingFailures
+        expr: increase(otis_embedding_confirmation_failures_total[10m]) >= 3
+        labels:
+          severity: warning
+        annotations:
+          summary: Check passage publication and embedding confirmation.
+      - alert: OtisServerErrors
+        expr: increase(otis_http_requests_total{class="5xx"}[5m]) >= 5
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Review OTIS server errors using request IDs.
