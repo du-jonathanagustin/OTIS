@@ -114,6 +114,7 @@ async fn roster_own_ship_comes_from_shared_settings() {
             status: Status {
                 ready: Arc::new(AtomicBool::new(false)),
                 model: Arc::new(AtomicBool::new(false)),
+                ..Status::default()
             },
             inference: Arc::new(tokio::sync::Semaphore::new(1)),
         });

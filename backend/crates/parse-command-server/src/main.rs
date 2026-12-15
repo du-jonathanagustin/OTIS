@@ -87,6 +87,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let status = Status {
         ready: Arc::new(AtomicBool::new(false)),
         model: Arc::new(AtomicBool::new(false)),
+        ..Status::default()
     };
     let publisher = Publisher::open(config.clone(), status.clone())?;
     let cancelled = Arc::new(AtomicBool::new(false));

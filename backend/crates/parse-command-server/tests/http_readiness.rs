@@ -52,6 +52,7 @@ fn inert_native_app() -> Arc<App> {
         status: Status {
             ready: Arc::new(AtomicBool::new(false)),
             model: Arc::new(AtomicBool::new(false)),
+            ..Status::default()
         },
         inference: Arc::new(tokio::sync::Semaphore::new(1)),
     })

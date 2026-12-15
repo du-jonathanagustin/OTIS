@@ -81,6 +81,7 @@ pub async fn app_with_demo(demo: bool) -> Arc<App> {
         status: Status {
             ready: Arc::new(AtomicBool::new(false)),
             model: Arc::new(AtomicBool::new(false)),
+            ..Status::default()
         },
         inference: Arc::new(tokio::sync::Semaphore::new(1)),
     })
@@ -119,6 +120,7 @@ pub fn offline_app(demo: bool) -> Arc<App> {
         status: Status {
             ready: Arc::new(AtomicBool::new(false)),
             model: Arc::new(AtomicBool::new(false)),
+            ..Status::default()
         },
         inference: Arc::new(tokio::sync::Semaphore::new(1)),
     })

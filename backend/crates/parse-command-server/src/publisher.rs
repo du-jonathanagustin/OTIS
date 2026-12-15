@@ -9,15 +9,28 @@ use std::{
     io::Read,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     time::Duration,
 };
 const CHUNKER: &str = "narrative-wordpiece-240-overlap24-v1";
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct Status {
     pub ready: Arc<AtomicBool>,
     pub model: Arc<AtomicBool>,
+    pub embedding_failures: Arc<AtomicU64>,
+    pub publication_failures: Arc<AtomicU64>,
+}
+impl Status {
+    /// One document can fail independently of the model. Only the inference
+    /// probe may change global readiness, even when this document succeeds.
+    fn confirm_embedding(&self, document: &Value) -> bool {
+        let ready = document["_source"]["embedding_status"] == "ready";
+        if !ready {
+            self.embedding_failures.fetch_add(1, Ordering::Relaxed);
+        }
+        ready
+    }
 }
 pub struct Publisher {
     store: BlockingStore,
@@ -900,9 +913,7 @@ impl Publisher {
                         &format!("/{target}/_doc/{id}?_source_includes=embedding_status"),
                         json!({}),
                     )?;
-                    let ready = value["_source"]["embedding_status"] == "ready";
-                    self.status.model.store(ready, Ordering::Relaxed);
-                    ready
+                    self.status.confirm_embedding(&value)
                 }
                 Confirmation::UpdateProjection => {
                     let core = &row.payload["document"];
@@ -996,7 +1007,13 @@ impl Publisher {
                 Ok(_) => self.status.ready.store(true, Ordering::Relaxed),
                 Err(_) => {
                     self.status.ready.store(false, Ordering::Relaxed);
-                    eprintln!("publication_error: retry_pending");
+                    self.status
+                        .publication_failures
+                        .fetch_add(1, Ordering::Relaxed);
+                    eprintln!(
+                        "{}",
+                        json!({"event":"publication_error","outcome":"retry_pending"})
+                    );
                     cycles = u64::MAX;
                 }
             }
@@ -1286,6 +1303,23 @@ mod recurrence_tests {
 #[cfg(test)]
 mod model_tests {
     use super::reconcile_model;
+
+    #[test]
+    fn individual_passages_cannot_override_inference_readiness() {
+        use super::{Ordering, Status, json};
+        let status = Status::default();
+        for available in [false, true] {
+            status.model.store(available, Ordering::Relaxed);
+            for (result, accepted) in [("failed", false), ("pending", false), ("ready", true)] {
+                assert_eq!(
+                    status.confirm_embedding(&json!({"_source":{"embedding_status":result}})),
+                    accepted
+                );
+                assert_eq!(status.model.load(Ordering::Relaxed), available);
+            }
+        }
+        assert_eq!(status.embedding_failures.load(Ordering::Relaxed), 4);
+    }
 
     #[test]
     fn pending_models_never_start_another_deployment() {
