@@ -378,7 +378,7 @@ export interface CalendarSyncReply {
 }
 
 export interface Catalog {
-  "version": "1.0.0";
+  "version": "2.0.0";
   "dialect": "https://json-schema.org/draft/2020-12/schema";
   "http": Record<string, { "input": string | null; "output": string; }>;
   "httpError": string;
