@@ -1,0 +1,73 @@
+# Verification and Helm candidates
+
+Run from the repository root. [Verify OTIS](../../.github/workflows/verify.yml)
+pins the Linux x86-64 toolchain and lists the Python and Buf dependencies.
+Use a fresh checkout for `scripts/ci/prepare-ui.sh`. It installs both
+frozen Bun dependency sets and links the exported Ark tools.
+
+```sh
+tools=$(mktemp -d)
+scripts/ci/install-tools.sh "$tools"
+export PATH="$tools:$PATH"
+scripts/ci/checks.sh rust
+scripts/ci/prepare-ui.sh
+scripts/ci/checks.sh ui
+(cd apps/watch-desk && GOWORK=off go test -mod=readonly ./...)
+scripts/ci/checks.sh contracts
+scripts/ci/checks.sh deploy
+```
+
+The Rust job uses Podman. Live OpenSearch tests, external corpus tests and
+[mutation campaigns](../../docs/integration/mutation-testing.md) run separately.
+
+## Build a candidate
+
+Run the workflow manually on `main` with a version such as `0.3.0-rc.1`.
+The candidate job runs after all checks pass. It builds twice, compares
+the packaged charts, attests the checksum manifest and uploads an artifact.
+It creates no tag and deploys nothing. For a local unsigned build with
+Python 3.12 or later, use a new output directory.
+
+```sh
+tools=$(mktemp -d)
+scripts/ci/install-tools.sh "$tools" release
+export PATH="$tools:$PATH"
+out=$(mktemp -d)
+python3 scripts/ci/release.py --version 0.3.0-rc.1 --output "$out/first"
+python3 scripts/ci/release.py --version 0.3.0-rc.1 --output "$out/second"
+cmp "$out/first/otis-0.3.0-rc.1.tgz" "$out/second/otis-0.3.0-rc.1.tgz"
+(cd "$out/first" && sha256sum --check SHA256SUMS)
+```
+
+The input is the Git archive of HEAD. Uncommitted changes are excluded.
+Only chart bytes are compared because CycloneDX includes scan metadata.
+From the extracted GitHub artifact, verify the manifest and its files,
+then match `sourceCommit` in `candidate.json` to the approved build.
+
+```sh
+gh attestation verify SHA256SUMS --repo du-jonathanagustin/OTIS
+sha256sum --check SHA256SUMS
+```
+
+Review missing license declarations in `candidate.json` with the owners.
+The source inventory includes development dependencies. Obtain separate
+[image and package evidence](../../deploy/uds/README.md#release-inventory-and-handoff)
+and supply the approved image digests in the [Helm values](../../deploy/helm/README.md).
+
+## Monitor the server
+
+The existing admin session protects `GET /api/metrics`. Test the endpoint
+with an authenticated administrator and check that a viewer receives 403.
+Use a site-approved authenticated collector. Keep browser cookies out of
+scrape configuration. The chart provisions no monitoring identity.
+
+Load [the rules](../../deploy/monitoring/otis.rules.yml) into Prometheus
+after configuring a target with job name `otis`. Add the target label
+`inference="required"` only where model availability is required. Adjust
+thresholds to the site's traffic and recovery objectives. Validate changes
+with `scripts/ci/checks.sh deploy`.
+
+Use the response's `x-request-id` to find the matching `span_id` in the
+server's JSON request log. Valid W3C version 00 `traceparent` headers link
+requests to an existing trace. Successful health, readiness and metrics
+requests are counted without emitting request logs.

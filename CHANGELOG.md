@@ -1,0 +1,26 @@
+# OTIS changelog
+
+## Unreleased
+
+### Upgrade
+
+Deploy the API and Watch Desk together. [Interface catalog 2.0.0](docs/schemas/README.md)
+requires clients to send the user's current `stationRevision` as the string
+`expectedStationRevision` when setting or clearing a station. Reload the
+user after HTTP 409 and review the change before saving again. The parsed
+message ICD and stored counter format are unchanged.
+
+### Fixes
+
+- Concurrent station edits can no longer overwrite a more recent assignment.
+- Account and station changes preserve their shared access history. A full
+  history blocks further changes until the operator archives it.
+- An individual failed embedding no longer marks the inference service down.
+
+### Operations
+
+- Administrators can inspect Prometheus metrics and correlate request IDs
+  with structured server logs. [Alert rules](deploy/monitoring/otis.rules.yml)
+  are available for operators to install separately.
+- [Verification and release checks](scripts/ci/README.md) cover the server,
+  client, contracts, deployment templates and versioned Helm candidates.
