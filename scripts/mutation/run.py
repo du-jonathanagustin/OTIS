@@ -57,6 +57,22 @@ def execute(suite, ident, timeout, env):
     return status, log.decode(errors="replace"), time.monotonic() - start
 
 
+def rust_cases(tests, env, *, integration):
+    """Split Rust tests into individual cases, excluding any external corpora."""
+    for name, cwd, args in tests:
+        if integration and not name.startswith(("crates/parse-command-server/", "crates/parse-command-intake/")):
+            continue
+        flags = ["--ignored"] if integration else []
+        names = subprocess.check_output([args[0], *flags, "--list"], text=True, cwd=cwd, env=env)
+        skipped = set() if integration else set(subprocess.check_output(
+            [args[0], "--ignored", "--list"], text=True, cwd=cwd, env=env
+        ).splitlines())
+        for line in names.splitlines():
+            if line.endswith(": test") and line not in skipped:
+                case = line.removesuffix(": test")
+                yield name + "::" + case, cwd, [*args, *flags, "--exact", case]
+
+
 def campaign(opts):
     root = opts.scratch.resolve()
     target = (opts.target or root / "backend/target").resolve()
@@ -74,7 +90,21 @@ def campaign(opts):
     env = {k: v for k, v in os.environ.items() if k in
            ("HOME", "PATH", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE")}
     env["PYTHONPATH"] = os.pathsep.join(map(str, [root, root / "deploy/uds/tools"]))
-    tests = list(suites(root, opts.mode, target))
+    base = list(suites(root, opts.mode, target))
+    tests = list(rust_cases(base, env, integration=False)) if opts.isolate_failures else base.copy()
+    prefix = ""
+    if opts.opensearch_port is not None:
+        prefix = "integration-"
+        env["PARSE_COMMAND_TEST_OPENSEARCH_URL"] = f"http://127.0.0.1:{opts.opensearch_port}"
+        tests.extend(rust_cases(base, env, integration=True))
+    if opts.isolate_failures:
+        prior = root / (prefix + "results.jsonl")
+        rows = [json.loads(line) for line in prior.read_text().splitlines()]
+        if len(rows) != len(mutations) or {r["id"] for r in rows} != {m["id"] for m in mutations}:
+            raise SystemExit("Run a complete campaign before isolating inconclusive results")
+        pending = {r["id"] for r in rows if r["status"] in ("timeout", "error")}
+        mutations = [m for m in mutations if m["id"] in pending]
+        prefix += "isolated-"
     if not tests:
         raise SystemExit("No tests discovered")
     by_id = defaultdict(list)
@@ -102,14 +132,16 @@ def campaign(opts):
     print(f"{len(tests)} suites, {covered} of {len(mutations)} mutants covered", flush=True)
     for items in by_id.values():
         items.sort(key=lambda s: timings[s[0]])
-    (root / "coverage.json").write_text(json.dumps({k: [t[0] for t in v] for k, v in by_id.items()}))
+    (root / (prefix + "coverage.json")).write_text(json.dumps({k: [t[0] for t in v] for k, v in by_id.items()}))
 
     def run(mutant):
         ident = mutant["id"]
         attempts = 0
+        unresolved = None
         for suite in by_id.get(ident, []):
             attempts += 1
-            status, log, _ = execute(suite, ident, max(8, timings[suite[0]] * 5), env)
+            limit = max(20 if opts.mode == "ui" else 8, timings[suite[0]] * 5)
+            status, log, _ = execute(suite, ident, limit, env)
             if status != "passed":
                 if status == "failed" and opts.mode == "ui" and "waitForWrapper" in log:
                     status, log, _ = execute(suite, ident, 30, env)
@@ -121,10 +153,15 @@ def campaign(opts):
                     ) else "error"
                 if status == "error":
                     (root / f"mutant-{ident}.failure").write_text(log)
+                if status in ("error", "timeout"):
+                    unresolved = status, suite[0]
+                    continue
                 return dict(mutant, status=status, suite=suite[0], attempts=attempts)
+        if unresolved:
+            return dict(mutant, status=unresolved[0], suite=unresolved[1], attempts=attempts)
         return dict(mutant, status="survived" if attempts else "uncovered", attempts=attempts)
 
-    output = root / ("rechecks.jsonl" if opts.recheck else "results.jsonl")
+    output = root / ("rechecks.jsonl" if opts.recheck else prefix + "results.jsonl")
     done = {}
     if opts.resume and output.exists():
         done = {r["id"]: r for r in map(json.loads, output.read_text().splitlines())}
@@ -146,9 +183,18 @@ if __name__ == "__main__":
     parser.add_argument("scratch", type=Path)
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--target", type=Path, help="Rust build output directory")
+    parser.add_argument("--opensearch-port", type=int,
+                        help="Also run ignored Rust tests on a disposable loopback OpenSearch instance")
+    parser.add_argument("--isolate-failures", action="store_true",
+                        help="Retry Rust errors and timeouts using one process per test case")
     parser.add_argument("--resume", action="store_true", help="Only for an unchanged scratch tree")
     parser.add_argument("--recheck", type=Path, help="Batched UI directory with unresolved probes")
     options = parser.parse_args()
     if options.recheck and options.mode != "ui":
         parser.error("--recheck is for UI runs only")
+    if options.isolate_failures and options.mode != "rust":
+        parser.error("--isolate-failures requires a prior Rust run")
+    if options.opensearch_port is not None and (
+            options.mode != "rust" or not 1 <= options.opensearch_port <= 65535):
+        parser.error("--opensearch-port requires Rust and a valid port")
     campaign(options)

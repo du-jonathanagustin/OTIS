@@ -141,9 +141,13 @@ def campaign(root, jobs):
                         status = "recheck"
                     finish(ident, status)
                     continue
-                _, name, key = candidates[ident].pop()
-                groups[name].append((key, ident))
-                attempts[ident] += 1
+                # Try the cheapest covering case first. For surviving probes, group
+                # the remaining cases by file so each Bun startup does more work.
+                limit = 1 if not attempts[ident] else 12
+                for _ in range(min(limit, len(candidates[ident]))):
+                    _, name, key = candidates[ident].pop()
+                    groups[name].append((key, ident))
+                    attempts[ident] += 1
             pending = {}
             for name in sorted(groups, key=lambda n: -len(groups[n])):
                 group = groups[name]
@@ -154,6 +158,8 @@ def campaign(root, jobs):
                 name, pairs = pending[job]
                 results = job.result()
                 for key, ident in pairs:
+                    if ident not in manifest:
+                        continue  # Another covering test already killed this mutant.
                     result = results[key, ident]
                     if result == "fail":
                         finish(ident, "killed", suite=name, test=key)

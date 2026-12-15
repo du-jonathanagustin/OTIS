@@ -100,3 +100,25 @@ The report records each source revision, probe ID, file, line, byte column,
 operator, status and attempt count. Failing suites and batched test numbers
 are included when available. The report rejects missing, duplicate and
 mismatched probe results. Probe IDs are local to each source snapshot.
+
+## Optional OpenSearch and retry runs
+
+Use an **isolated, disposable** loopback node. Load the synthetic
+[Meridian workflow](meridian-planning.md) through the application publisher
+first. The current message, audit, custody and search indices and the stored
+application templates must be present. The test processes can leave state
+behind when a mutant exits early. Keep production and shared data out of this
+environment. The example assumes that this temporary node listens on 19211.
+
+```sh
+python scripts/mutation/run.py rust "$work/rust" --jobs 2 --opensearch-port 19211
+python scripts/mutation/run.py rust "$work/rust" --jobs 2 --opensearch-port 19211 --isolate-failures
+```
+
+The first command adds intake and server integration cases to the normal
+Rust suites. The second runs individual test cases in separate processes
+for timeouts and harness errors. Add `--rust-integration --rust-isolated`
+to the report command to include both results. A retry changes the outcome
+only if it shows an actual test failure. The report preserves the original
+status in that case. The commands keep separate result files so the initial
+evidence remains available.

@@ -44,3 +44,17 @@ class ReportTests(unittest.TestCase):
         self.retry.write_text(json.dumps(dict(self.probe, line=9, status="killed")))
         with self.assertRaises(ValueError):
             collect(self.root, "commit", self.fallback)
+
+    def test_isolated_confirmation_uses_only_a_definite_test_failure(self):
+        (self.root / "integration-results.jsonl").write_text(self.retry.read_text())
+        isolated = self.root / "integration-isolated-results.jsonl"
+        for status in ("error", "survived", "uncovered", "killed"):
+            with self.subTest(status=status):
+                isolated.write_text(json.dumps(dict(self.probe, status=status, attempts=1)))
+                run = collect(self.root, "commit", integration=True, isolated=True)
+                result = run["results"][0]
+                if status == "killed":
+                    self.assertEqual(result["status"], "killed")
+                    self.assertEqual(result["initialStatus"], "timeout")
+                else:
+                    self.assertEqual(result["status"], "timeout")
