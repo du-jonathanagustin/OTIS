@@ -109,7 +109,9 @@ GENERAL, IM, LINK, LINK ID SUPP, MCM, MINING, NUC, and RAS**. See the
 
 **CASREP** is also supported as a separate message family. See the
 [CASREP guide](docs/integration/casrep.md) for report actions, indexing and search.
-GENADMIN remains a separate unsupported type.
+The [GENADMIN builder](docs/schemas/README.md#administrative-drafts) saves
+private drafts and exports plain text. Incoming GENADMIN messages have no
+semantic parser. The scanner checks set boundaries only.
 
 Support applies to the tested layouts, rather than every USMTF edition or message
 type. Extracted tasking requires human review, and missing or uncertain values

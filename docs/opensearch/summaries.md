@@ -46,5 +46,40 @@ automatic backfill leaves existing work queued.
 The local CPU smoke test used llama.cpp build b13335 and Qwen2.5 0.5B
 Instruct Q4_K_M over loopback. Provision approved model weights and a runtime
 separately inside the deployment boundary. The server never downloads them.
-The check establishes stored output and retrieval. Model quality, production
-sizing and ingest-pipeline performance comparisons remain separate evaluations.
+
+## CPU comparison and failure behavior
+
+A local OpenSearch 3.9.0 trial used four concurrent synthetic reading-room
+messages, a warm single-slot llama.cpp server with two CPU threads and an
+8,192-token context. All samples used the same source text, prompt, model
+and generation limits. Each row gives elapsed seconds from launching a burst
+to each completion, in completion order.
+
+| Observation | Four completions (s) | Completed per second |
+| --- | --- | --- |
+| SMTP through IMAP, all three search modes and hash-verified original | 7.56, 10.91, 12.11, 16.26 | 0.25 |
+| Same burst through durable summary retrieval | 8.66, 13.36, 18.22, 23.27 | 0.17 |
+| OpenSearch `ml_inference` in four concurrent ingest simulations | 3.76, 4.88, 7.31, 8.55 | 0.47 |
+
+The last row isolates the additional processor on already available documents.
+It excludes SMTP, IMAP, search embedding, indexing and reader checks. It
+measures the delay an inline processor puts on the write path. The first
+two rows include polling and contention. Sampled peak RSS was 589 MiB for
+the model process and 1,743 MiB for OpenSearch in both trials. These are
+whole-process samples at 50 ms intervals from a shared development host.
+Use a representative workload and deployment hardware for capacity planning.
+
+With the model stopped, the inline simulation returned a processor error.
+The background path still delivered the next message to keyword, semantic
+and hybrid search and verified its original text in 5.75 s. The job reached
+`failed` after the retry budget. Once the model restarted, explicit retry
+stored a result for the same revision. This independence and the durable retry
+record are the reasons for keeping generation on the background path.
+
+For a local repeat, run four [delivery checks](../integration/combined-stack.md#local-delivery-check)
+concurrently and poll each returned key until its summary is ready. On an
+isolated test cluster, replay the four identical bodies using the
+[ingest processor](https://docs.opensearch.org/latest/ingest-pipelines/processors/ml-inference/)
+and the same approved local model, using `_ingest/pipeline/_simulate`.
+Stop only the test model for the failure case. Never test outages on live
+mail or change shared connector policy for a benchmark.
