@@ -65,6 +65,7 @@ and rebuild the three local dependencies after changing any child chart.
 python3 deploy/helm/tools/generate_schema.py --check
 python3 deploy/helm/tools/test_release.py
 helm dependency build deploy/helm/otis --skip-refresh
+helm lint deploy/helm/otis --strict -n otis -f deploy/helm/example.yaml
 helm package deploy/helm/otis --destination deploy/helm
 helm template otis deploy/helm/otis-0.1.0.tgz -n otis -f deploy/helm/example.yaml
 ```

@@ -2,6 +2,7 @@ apiVersion: v2
 name: otis
 description: OTIS web client, API, mailbox intake and local search for an Istio namespace
 type: application
+icon: https://raw.githubusercontent.com/du-jonathanagustin/OTIS/e0d6d5f8068e6b7cbf07f1bf02738e1ab7d745dc/site/assets/otis-logo.png
 version: 0.1.0
 appVersion: "0.2.0"
 kubeVersion: ">=1.33.0-0"
