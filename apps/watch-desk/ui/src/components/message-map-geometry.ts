@@ -64,11 +64,23 @@ function coordinateCount(geometry: Point | LineString | Polygon) {
 
 /** Only use the indexed, datum-resolved location contract; never geocode names or raw text. */
 export function messageMapFeatures(message: MessageRecord): MessageMapFeature[] {
+  return messageLocations(message).features;
+}
+
+export function messageLocations(message: MessageRecord) {
   const locations = structuredPayload(message)?.locations;
-  if (!Array.isArray(locations)) return [];
+  const details: { label: string; description: string; plotted: boolean }[] = [];
   const features: MessageMapFeature[] = [];
+  if (!Array.isArray(locations)) return { features, details, omitted: 0 };
   let coordinateBudget = MAX_COORDINATES;
   for (const value of locations.slice(0, MAX_LOCATIONS)) {
+    const label = isObject(value) && typeof value.label === "string" && value.label.trim()
+      ? value.label.trim() : `Location ${details.length + 1}`;
+    const description = isObject(value)
+      ? [value.status, value.datum, value.datum_source].filter((item) => typeof item === "string").join(" · ")
+      : "";
+    const detail = { label, description, plotted: false };
+    details.push(detail);
     if (!isObject(value) || value.status !== "inferred" || value.datum !== "WGS84") continue;
     // The contract permits exactly one geometry representation per location.
     if ((value.point !== undefined) === (value.shape !== undefined)) continue;
@@ -95,11 +107,11 @@ export function messageMapFeatures(message: MessageRecord): MessageMapFeature[] 
     const count = coordinateCount(geometry);
     if (count > coordinateBudget) continue;
     coordinateBudget -= count;
-    const label = typeof value.label === "string" && value.label.trim() ? value.label.trim() :
-      kind === "point" ? "Position" : kind === "line" ? "Line" : kind === "circle" ? "Circle" : "Area";
+    detail.plotted = true;
+    detail.description += ` · ${kind}${radiusMeters !== undefined ? ` · radius ${radiusMeters} m` : ""}`;
     features.push({ type: "Feature", geometry, properties: { label, kind, ...(radiusMeters !== undefined ? { radiusMeters } : {}) } });
   }
-  return features;
+  return { features, details, omitted: locations.length - details.length };
 }
 
 export function featureCollection(features: MessageMapFeature[]): FeatureCollection<MessageMapFeature["geometry"], MessageMapFeature["properties"]> {

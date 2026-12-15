@@ -7,7 +7,7 @@ import countriesTopology from "../assets/maps/countries-110m.json";
 import type { MessageRecord } from "../gen/app/v1/models_pb";
 import {
   createMessageMapProjection,
-  messageMapFeatures,
+  messageLocations,
   type MessageMapFeature,
 } from "./message-map-geometry";
 import { AppButton } from "./ui";
@@ -19,14 +19,25 @@ const topology = countriesTopology as unknown as Topology<{ countries: GeometryC
 const countries = feature(topology, topology.objects.countries);
 
 export function MessageMap({ message }: { message: MessageRecord }) {
-  const features = useMemo(() => messageMapFeatures(message), [message.structuredPayloadJson]);
-  if (!features.length) return null;
-  return <MapDisclosure key={message.sourceMessageId} features={features} />;
+  const locations = useMemo(() => messageLocations(message), [message.structuredPayloadJson]);
+  if (!locations.details.length) return null;
+  return <MapDisclosure key={message.sourceMessageId} {...locations} />;
 }
 
-function MapDisclosure({ features }: { features: MessageMapFeature[] }) {
-  const [open, setOpen] = useState(false);
+function MapDisclosure({ features, details, omitted }: ReturnType<typeof messageLocations>) {
+  const [open, setOpen] = useState(true);
   const id = useId();
+  const list = (
+    <ul aria-label="Source locations" className="message-map-sources">
+      {details.map(({ label, description, plotted }, index) => (
+        <li key={index}>
+          <strong>{label}</strong> {description}{!plotted && " · Not plotted"}
+        </li>
+      ))}
+      {omitted > 0 && <li>{omitted} more locations exceed the chart limit.</li>}
+    </ul>
+  );
+  if (!features.length) return list;
   return (
     <section className="message-map-disclosure" aria-label="Message chart">
       <button
@@ -41,7 +52,7 @@ function MapDisclosure({ features }: { features: MessageMapFeature[] }) {
         <TbChevronDown className="message-map-chevron" aria-hidden="true" />
       </button>
       <div id={id} hidden={!open}>
-        {open && <MapCanvas features={features} />}
+        {open && <><MapCanvas features={features} />{list}</>}
       </div>
     </section>
   );

@@ -32,19 +32,15 @@ test("map disclosure is absent for missing, named-only and invalid coordinates",
     source("Invalid latitude", { point: { lon: -45, lat: 95 } }),
   ])} />);
   expect(view.queryByRole("button", { name: "Chart" })).toBeNull();
+  expect(view.getByRole("list", { name: "Source locations" }).textContent).toContain("Exercise harbour unresolved · WGS84 · Not plotted");
   view.rerender(<MessageMap message={create(MessageRecordSchema, { structuredPayloadJson: "broken json" })} />);
   expect(view.queryByRole("region", { name: "Message chart" })).toBeNull();
 });
 
-test("map opens from a collapsed disclosure and renders all supported geometry with local context", () => {
+test("map opens automatically and renders all supported geometry with local context", () => {
   const view = renderWithProviders(<MessageMap message={message()} />);
   const toggle = view.getByRole("button", { name: "Chart" });
-  expect(toggle.getAttribute("aria-expanded")).toBe("false");
-  expect(view.queryByRole("group", { name: "Message coordinates and shapes" })).toBeNull();
   const panel = view.container.querySelector(`[id="${toggle.getAttribute("aria-controls")}"]`);
-  expect(panel?.hasAttribute("hidden")).toBe(true);
-
-  fireEvent.click(toggle);
   expect(toggle.getAttribute("aria-expanded")).toBe("true");
   expect(panel?.hasAttribute("hidden")).toBe(false);
   const map = view.getByRole("group", { name: "Message coordinates and shapes" });
@@ -63,7 +59,6 @@ test("map opens from a collapsed disclosure and renders all supported geometry w
 
 test("zoom, keyboard pan and fit change the plotted view and restore the message extent", () => {
   const view = renderWithProviders(<MessageMap message={message()} />);
-  fireEvent.click(view.getByRole("button", { name: "Chart" }));
   const route = view.getByRole("img", { name: "Exercise route" });
   const original = route.getAttribute("d");
   fireEvent.click(view.getByRole("button", { name: "Zoom in" }));
@@ -80,13 +75,18 @@ test("zoom, keyboard pan and fit change the plotted view and restore the message
   expect(route.getAttribute("d")).not.toBe(original);
 });
 
-test("changing the selected message starts its map collapsed", () => {
+test("a new message resets the chart and identifies unplotted sources", () => {
   const view = renderWithProviders(<MessageMap message={message()} />);
   fireEvent.click(view.getByRole("button", { name: "Chart" }));
-  expect(view.getByRole("button", { name: "Chart" }).getAttribute("aria-expanded")).toBe("true");
-  view.rerender(<MessageMap message={message(locations, "different-internal-source")} />);
   expect(view.getByRole("button", { name: "Chart" }).getAttribute("aria-expanded")).toBe("false");
-  expect(view.queryByRole("group", { name: "Message coordinates and shapes" })).toBeNull();
+  view.rerender(<MessageMap message={message([
+    locations[3], { label: "Library", status: "unresolved" },
+  ], "different-internal-source")} />);
+  expect(view.getByRole("button", { name: "Chart" }).getAttribute("aria-expanded")).toBe("true");
+  expect(view.queryByRole("img", { name: "Exercise route" })).toBeNull();
+  const sources = view.getByRole("list", { name: "Source locations" }).textContent;
+  expect(sources).toContain("Library unresolved · Not plotted");
+  expect(sources).toContain("radius 18520 m");
 });
 
 test("source labels remain escaped and available to keyboard users", () => {
@@ -94,7 +94,6 @@ test("source labels remain escaped and available to keyboard users", () => {
   const view = renderWithProviders(<MessageMap message={message([
     source(label, { type: "position", point: { lon: -45, lat: 30 } }),
   ])} />);
-  fireEvent.click(view.getByRole("button", { name: "Chart" }));
   const point = view.getByRole("img", { name: label });
   expect(point.getAttribute("tabindex")).toBe("0");
   fireEvent.focus(point);
@@ -107,7 +106,6 @@ test("the disclosure precedes the reader tabs and remains available on each tab"
   const disclosure = view.getByRole("region", { name: "Message chart" });
   const tabs = view.getByRole("tablist", { name: "Message views" });
   expect(disclosure.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  fireEvent.click(view.getByRole("button", { name: "Chart" }));
   fireEvent.click(view.getByRole("tab", { name: "Raw message" }));
   expect(view.getByRole("group", { name: "Message coordinates and shapes" })).toBeTruthy();
   fireEvent.click(view.getByRole("tab", { name: "Lifecycle" }));

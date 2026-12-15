@@ -222,6 +222,7 @@ h2 { font-size: 17px; font-weight: 650; }
 .reader-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; }
 .reader-content { min-width: 0; }
 .message-map-disclosure { margin-bottom: 12px; border: 1px solid var(--color-base-300); border-radius: 10px; overflow: hidden; background: var(--color-base-100); }
+.message-map-sources { padding: 6px 12px; font-size: 12px; max-height: 8rem; overflow: auto; overflow-wrap: anywhere; }
 .message-map-toggle { display: flex; align-items: center; width: 100%; gap: 8px; padding: 8px 12px; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
 .message-map-toggle:hover { background: var(--color-base-200); }
 .message-map-toggle > svg { width: 17px; height: 17px; flex: none; }
