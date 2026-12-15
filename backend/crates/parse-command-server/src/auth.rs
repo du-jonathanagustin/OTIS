@@ -193,9 +193,9 @@ impl Auth {
             .timeout(Duration::from_secs(8))
             .pool_max_idle_per_host(2);
         if let Some(ca) = &config.ca {
-            client = client.add_root_certificate(
-                reqwest::Certificate::from_pem(ca).map_err(|_| Error::config("Invalid IdP CA"))?,
-            );
+            client = client
+                .tls_certs_merge([reqwest::Certificate::from_pem(ca)
+                    .map_err(|_| Error::config("Invalid IdP CA"))?]);
         }
         Ok(Self {
             config,

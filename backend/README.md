@@ -7,6 +7,10 @@ with Watch Desk, OpenSearch and the demo mail server in one Compose project.
 See the [combined-stack guide](../docs/integration/combined-stack.md). The existing
 standalone intake deployment in `compose.intake.yaml` remains supported.
 
+The pinned Rust builder includes the C compiler needed to build AWS-LC for
+TLS. Local development also needs a C toolchain and the OpenSSL CLI for the
+loopback certificate tests. The runtime binaries link AWS-LC statically.
+
 | Package | Responsibility |
 | --- | --- |
 | `parse-command-types` | Strict core message, passage and audit DTOs, semantic validation, UTC timestamps and deterministic IDs |

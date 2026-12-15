@@ -129,9 +129,20 @@ The local OpenSearch 3.9.0 test indices accepted fourteen message documents and 
 
 ## Verified IMAP TLS for UDS
 
-The UDS work adds `transport: "tls"` for implicit TLS with hostname and CA
-verification before LOGIN. Optional `tls_ca` selects an additional PEM trust
-bundle. Plaintext-demo host restrictions remain unchanged. This adapter supports
-password LOGIN, not STARTTLS or OAuth/XOAUTH2; validate the target mail service
-before adopting it. See the [UDS runbook](../deploy/uds/README.md) for Secret,
-network, capacity and acceptance inputs.
+Use `transport: "tls"` for implicit TLS. The worker verifies the hostname and
+certificate chain before LOGIN. It trusts the bundled WebPKI roots plus any
+PEM roots mounted through `tls_ca`. The adapter requires password LOGIN.
+Validate the target mail service before adopting it. Plaintext demo host
+restrictions remain unchanged.
+
+IMAP and outbound HTTPS use rustls with AWS-LC. They prefer TLS 1.3 with
+hybrid X25519MLKEM768 key exchange when the peer supports it. Conventional
+key exchange and TLS 1.2 remain available for compatibility. The loopback
+test checks the negotiated version and group for both clients. Confirm
+the site's policy and actual negotiation separately for each service.
+
+HTTPS uses the runtime's platform trust store. The OIDC client also trusts
+the configured issuer CA. Verify the runtime image's CA bundle and mounted
+roots with the actual endpoints before deployment. See the
+[UDS runbook](../deploy/uds/README.md) for Secret, network, capacity and
+acceptance inputs.

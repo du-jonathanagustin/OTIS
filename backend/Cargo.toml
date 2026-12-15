@@ -10,9 +10,9 @@ publish = false
 
 [workspace.dependencies]
 parse-command-application = { path = "crates/parse-command-application" }
-serde = { version = "=1.0.229", features = ["derive"] }
-serde_json = "=1.0.154"
-chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = "=1.0.157"
+chrono = { version = "=0.4.46", default-features = false, features = ["std"] }
 sha2 = "=0.10.9"
 parse-command-types = { path = "crates/parse-command-types" }
 parse-command-parser-api = { path = "crates/parse-command-parser-api" }

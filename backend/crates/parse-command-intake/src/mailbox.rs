@@ -285,7 +285,7 @@ impl TransportStream {
             }
         }
         let config = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(
-            rustls::crypto::ring::default_provider(),
+            rustls::crypto::aws_lc_rs::default_provider(),
         ))
         .with_safe_default_protocol_versions()
         .map_err(|_| IntakeError("imap_tls_config"))?
@@ -539,6 +539,63 @@ mod tls_tests {
         net::TcpListener,
         sync::Arc,
     };
+    fn assert_hybrid_tls(connection: &rustls::ServerConnection) {
+        assert_eq!(
+            connection.protocol_version(),
+            Some(rustls::ProtocolVersion::TLSv1_3)
+        );
+        assert_eq!(
+            connection.negotiated_key_exchange_group().unwrap().name(),
+            rustls::NamedGroup::X25519MLKEM768
+        );
+    }
+
+    fn verify_https_client(server: rustls::ServerConfig, certificate: &std::path::Path) {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let worker = std::thread::spawn(move || {
+            let (socket, _) = listener.accept().unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            socket
+                .set_write_timeout(Some(Duration::from_secs(5)))
+                .unwrap();
+            let mut tls = rustls::StreamOwned::new(
+                rustls::ServerConnection::new(Arc::new(server)).unwrap(),
+                socket,
+            );
+            let mut reader = BufReader::new(&mut tls);
+            let mut line = String::new();
+            reader.read_line(&mut line).unwrap();
+            assert_eq!(line, "GET /ready HTTP/1.1\r\n");
+            loop {
+                line.clear();
+                assert_ne!(reader.read_line(&mut line).unwrap(), 0);
+                if line == "\r\n" {
+                    break;
+                }
+            }
+            assert_hybrid_tls(&tls.conn);
+            tls.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
+                .unwrap();
+        });
+        let ca = reqwest::Certificate::from_pem(&std::fs::read(certificate).unwrap()).unwrap();
+        let client = reqwest::blocking::Client::builder()
+            .no_proxy()
+            .tls_certs_merge([ca])
+            .timeout(Duration::from_secs(5))
+            .build()
+            .unwrap();
+        let response = client
+            .get(format!("https://localhost:{port}/ready"))
+            .send()
+            .unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::OK);
+        assert_eq!(response.text().unwrap(), "ok");
+        worker.join().unwrap();
+    }
+
     #[test]
     fn tls_verifies_ca_and_hostname_before_sending_credentials() {
         let dir =
@@ -577,7 +634,7 @@ mod tls_tests {
             ("localhost", false, false),
         ] {
             let server = rustls::ServerConfig::builder_with_provider(Arc::new(
-                rustls::crypto::ring::default_provider(),
+                rustls::crypto::aws_lc_rs::default_provider(),
             ))
             .with_safe_default_protocol_versions()
             .unwrap()
@@ -587,6 +644,9 @@ mod tls_tests {
                 PrivateKeyDer::from_pem_file(&key).unwrap(),
             )
             .unwrap();
+            if success {
+                verify_https_client(server.clone(), &cert);
+            }
             let listener = TcpListener::bind("127.0.0.1:0").unwrap();
             let port = listener.local_addr().unwrap().port();
             let worker = std::thread::spawn(move || {
@@ -605,6 +665,7 @@ mod tls_tests {
                 if reader.read_line(&mut line).is_err() || !line.starts_with("P1 LOGIN ") {
                     return false;
                 }
+                assert_hybrid_tls(&reader.get_ref().conn);
                 reader.get_mut().write_all(b"P1 OK login\r\n").unwrap();
                 line.clear();
                 reader.read_line(&mut line).unwrap();
