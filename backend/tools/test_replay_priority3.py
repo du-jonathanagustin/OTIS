@@ -81,3 +81,9 @@ class ReplayTests(unittest.TestCase):
             with self.subTest(field=field), self.assertRaises(demo.DemoError):
                 self.replay.check_conflict(invalid)
             self.assertFalse(self.replay.checks[-1]["passed"])
+
+    def test_only_explicit_observations_are_recorded(self):
+        self.replay.check("status", True)
+        self.replay.check("zero", True, 0)
+        self.assertNotIn("observed", self.replay.checks[0])
+        self.assertEqual(self.replay.checks[1]["observed"], 0)

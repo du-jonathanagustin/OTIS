@@ -26,3 +26,7 @@ class ContractValidationTests(unittest.TestCase):
             contracts.check(name, {**intake, "password": "never-print-this-value"})
         self.assertNotIn("never-print-this-value", str(failed.exception))
         self.assertIn(name, str(failed.exception))
+
+    def test_references_include_nested_arrays_and_siblings(self):
+        schema = {"$ref": "#/$defs/base", "oneOf": [{"$ref": "urn:other"}, {"type": "null"}]}
+        self.assertEqual(list(validation.references(schema)), ["#/$defs/base", "urn:other"])
