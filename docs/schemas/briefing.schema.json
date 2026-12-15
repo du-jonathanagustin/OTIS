@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:briefing",
+  "title": "Shift briefing, commands and change pages",
+  "x-version": "1.0.0",
+  "$comment": "Select the named definition for the operation in catalog.json.",
+  "$defs": {
+    "Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"pageToken": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]}}
+    },
+    "Item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messageKey", "subject", "type", "originator", "issuedAt", "availableAt", "commandIds"],
+      "properties": {
+        "messageKey": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+        "subject": {"type": "string"},
+        "type": {"type": "string"},
+        "originator": {"type": "string"},
+        "issuedAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "availableAt": {"type": "string", "format": "date-time"},
+        "commandIds": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "Response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "since",
+        "through",
+        "firstLogin",
+        "page",
+        "pageSize",
+        "totalRecords",
+        "nextPageToken",
+        "previousPageToken",
+        "stationContext",
+        "messageScope"
+      ],
+      "properties": {
+        "items": {"type": "array", "items": {"$ref": "#/$defs/Item"}, "maxItems": 20},
+        "since": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "through": {"type": "string", "format": "date-time"},
+        "firstLogin": {"type": "boolean"},
+        "page": {"type": "integer", "minimum": 1},
+        "pageSize": {"type": "integer", "minimum": 1},
+        "totalRecords": {"type": "integer", "minimum": 0},
+        "nextPageToken": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "previousPageToken": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "stationContext": {"$ref": "urn:otis:contracts:1.0.0:messages#/$defs/StationContext"},
+        "messageScope": {"$ref": "urn:otis:contracts:1.0.0:account#/$defs/MessageScope"}
+      }
+    },
+    "CommandOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commandIds", "limited"],
+      "properties": {"commandIds": {"type": "array", "items": {"type": "string"}}, "limited": {"type": "boolean"}}
+    },
+    "Command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "shortLabel", "group", "colorIndex", "isOwnShip"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "minLength": 1},
+        "shortLabel": {"type": "string", "minLength": 1},
+        "group": {"type": "string", "minLength": 1},
+        "colorIndex": {"type": "integer", "minimum": 0},
+        "isOwnShip": {"type": "boolean"}
+      }
+    },
+    "Commands": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commands",
+        "defaultShips",
+        "turnoverUtc",
+        "contextUpdatedBy",
+        "source",
+        "version",
+        "provenance",
+        "assignmentEnabled"
+      ],
+      "properties": {
+        "commands": {"type": "array", "items": {"$ref": "#/$defs/Command"}},
+        "defaultShips": {"type": "array", "items": {"type": "string"}},
+        "turnoverUtc": {"type": "array", "items": {"type": "string"}},
+        "contextUpdatedBy": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "source": {"type": "string"},
+        "version": {"type": "string"},
+        "provenance": {"type": "string"},
+        "assignmentEnabled": {"type": "boolean"}
+      }
+    },
+    "ChangesRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["since", "until"],
+      "properties": {
+        "since": {"type": "string", "format": "date-time"},
+        "until": {"type": "string", "format": "date-time"},
+        "before": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "watermark": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "filters": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "commandIds": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+            "unassignedOnly": {"type": "boolean"},
+            "noCommands": {"type": "boolean"}
+          }
+        }
+      }
+    },
+    "Change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "messageKey", "receiptId", "sequence", "title", "commandIds", "issuedAt", "recordedAt", "basis"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "messageKey": {
+          "anyOf": [
+            {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+            {"type": "null"}
+          ]
+        },
+        "receiptId": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "sequence": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "title": {"type": "string"},
+        "commandIds": {"type": "array", "items": {"type": "string"}},
+        "issuedAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "recordedAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "basis": {"type": "string", "minLength": 1}
+      }
+    },
+    "Changes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items",
+        "unknownTime",
+        "unknownHiddenCount",
+        "unknownLimited",
+        "returnedNewCount",
+        "hiddenCount",
+        "hiddenShipIds",
+        "nextBefore",
+        "watermark",
+        "since",
+        "until",
+        "availability",
+        "scope"
+      ],
+      "properties": {
+        "items": {"type": "array", "items": {"$ref": "#/$defs/Change"}},
+        "unknownTime": {"type": "array", "items": {"$ref": "#/$defs/Change"}},
+        "unknownHiddenCount": {"type": "integer", "minimum": 0},
+        "unknownLimited": {"type": "boolean"},
+        "returnedNewCount": {"type": "integer", "minimum": 0},
+        "hiddenCount": {"type": "integer", "minimum": 0},
+        "hiddenShipIds": {"type": "array", "items": {"type": "string"}},
+        "nextBefore": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "watermark": {"type": "integer", "minimum": 0},
+        "since": {"type": "string", "format": "date-time"},
+        "until": {"type": "string", "format": "date-time"},
+        "availability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["newRecords", "amended", "cancelled", "reviewTransitions"],
+          "properties": {
+            "newRecords": {"type": "string"},
+            "amended": {"type": "string"},
+            "cancelled": {"type": "string"},
+            "reviewTransitions": {"type": "string"}
+          }
+        },
+        "scope": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

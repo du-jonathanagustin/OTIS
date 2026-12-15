@@ -1,0 +1,414 @@
+[
+  {
+    "route": "POST /api/v1/messages/search",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "mode": "semantic",
+      "query": "Reading room",
+      "filters": {
+        "issuedFrom": "2026-01-02T10:20:30Z"
+      }
+    }
+  },
+  {
+    "route": "POST /api/v1/messages/search",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "query": "library",
+      "owner": "another-account"
+    }
+  },
+  {
+    "route": "POST /api/v1/messages/detail",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "key": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@r1"
+    }
+  },
+  {
+    "route": "POST /api/v1/messages/detail",
+    "side": "input",
+    "valid": false,
+    "value": {}
+  },
+  {
+    "route": "POST /api/v1/messages/similar",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "key": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@r1"
+    }
+  },
+  {
+    "route": "POST /api/v1/messages/similar",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "key": "legacy:1"
+    }
+  },
+  {
+    "route": "POST /api/v1/messages/timeline",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "from": "2026-01-01T00:00:00Z",
+      "to": "2026-01-02T00:00:00Z"
+    }
+  },
+  {
+    "route": "POST /api/v1/messages/timeline",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "from": "today",
+      "to": "tomorrow"
+    }
+  },
+  {
+    "route": "POST /api/v1/messages/list",
+    "side": "output",
+    "valid": true,
+    "value": {
+      "messages": [],
+      "source": "parse-command-opensearch",
+      "notice": "No messages",
+      "retrievedAt": "2026-01-01T00:00:00Z",
+      "meta": {
+        "dataset": "canonical"
+      }
+    }
+  },
+  {
+    "route": "POST /api/v1/messages/list",
+    "side": "output",
+    "valid": false,
+    "value": {
+      "messages": []
+    }
+  },
+  {
+    "route": "POST /api/v1/notifications/read",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "id": 1,
+      "version": 2
+    }
+  },
+  {
+    "route": "POST /api/v1/notifications/read",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "through": 2,
+      "id": 1,
+      "version": 2
+    }
+  },
+  {
+    "route": "POST /api/v1/notifications/read",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "through": 0
+    }
+  },
+  {
+    "route": "POST /api/v1/notifications/read",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "id": 1
+    }
+  },
+  {
+    "route": "POST /api/v1/notifications/list",
+    "side": "output",
+    "valid": true,
+    "value": {
+      "items": [],
+      "unread": 0,
+      "watermark": 0,
+      "catchingUp": false,
+      "nextBefore": null
+    }
+  },
+  {
+    "route": "POST /api/v1/notifications/list",
+    "side": "output",
+    "valid": false,
+    "value": {
+      "items": [],
+      "unread": -1,
+      "watermark": 0,
+      "catchingUp": false,
+      "nextBefore": null
+    }
+  },
+  {
+    "route": "PATCH /api/v1/account/settings",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "timezone": "UTC",
+      "defaultCalendarView": "week",
+      "calendarRefreshSeconds": 30
+    }
+  },
+  {
+    "route": "PATCH /api/v1/account/settings",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "timezone": "UTC",
+      "defaultCalendarView": "week",
+      "calendarRefreshSeconds": 1
+    }
+  },
+  {
+    "route": "PATCH /api/v1/users/{id}",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "stationAssignment": null
+    }
+  },
+  {
+    "route": "PATCH /api/v1/users/{id}",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "role": "admin"
+    }
+  },
+  {
+    "route": "POST /api/v1/responsibilities",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "name": "Library",
+      "kind": "department",
+      "messageTypes": []
+    }
+  },
+  {
+    "route": "POST /api/v1/responsibilities",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "name": "",
+      "kind": "department",
+      "messageTypes": []
+    }
+  },
+  {
+    "route": "POST /api/v1/briefing",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "pageToken": null
+    }
+  },
+  {
+    "route": "POST /api/v1/briefing",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "owner": "test"
+    }
+  },
+  {
+    "route": "POST /api/v1/summary",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "key": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@r1",
+      "generate": true
+    }
+  },
+  {
+    "route": "POST /api/v1/summary",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "key": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@r1",
+      "endpoint": "https://example.invalid"
+    }
+  },
+  {
+    "route": "POST /api/v1/summary",
+    "side": "output",
+    "valid": true,
+    "value": {
+      "status": "ready",
+      "summary": {
+        "attempts": 1,
+        "model": "example-v1",
+        "prompt": "overview-v1",
+        "text": "The reading room is open.",
+        "generatedAt": "2026-01-01T12:00:00Z",
+        "truncated": false
+      }
+    }
+  },
+  {
+    "route": "POST /api/v1/summary",
+    "side": "output",
+    "valid": false,
+    "value": {
+      "status": "stale",
+      "summary": {
+        "text": "obsolete"
+      }
+    }
+  },
+  {
+    "route": "GET /api/ready",
+    "side": "output",
+    "valid": true,
+    "value": {
+      "modelReady": false,
+      "publicationReady": true
+    }
+  },
+  {
+    "route": "GET /api/ready",
+    "side": "output",
+    "valid": false,
+    "value": {
+      "modelReady": "false",
+      "publicationReady": true
+    }
+  },
+  {
+    "route": "POST /api/v1/settings/update-user",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "user": "test",
+      "action": "revoke",
+      "revision": "1:2"
+    }
+  },
+  {
+    "route": "POST /api/v1/settings/update-user",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "user": "test",
+      "action": "revoke"
+    }
+  },
+  {
+    "route": "POST /api/v1/watch-context/update",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "field": "operationName",
+      "values": [
+        "Library"
+      ]
+    }
+  },
+  {
+    "route": "POST /api/v1/watch-context/update",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "field": "operationName",
+      "values": [
+        "Library"
+      ],
+      "actor": "other"
+    }
+  },
+  {
+    "contract": "connect#/$defs/MessageRecord",
+    "value": {
+      "id": "42",
+      "events": []
+    },
+    "valid": true
+  },
+  {
+    "contract": "connect#/$defs/MessageRecord",
+    "value": {
+      "id": 42
+    },
+    "valid": false
+  },
+  {
+    "contract": "preparation",
+    "value": {
+      "confirmed": false,
+      "notes": "Reading room."
+    },
+    "valid": true
+  },
+  {
+    "contract": "preparation",
+    "value": {
+      "notes": "invalid//delimiter"
+    },
+    "valid": false
+  },
+  {
+    "contract": "state-record",
+    "value": {
+      "kind": "future",
+      "key": "example",
+      "payload": {}
+    },
+    "valid": true
+  },
+  {
+    "contract": "state-record",
+    "value": {
+      "kind": "message_summary",
+      "key": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@r1",
+      "payload": {
+        "text": "test"
+      }
+    },
+    "valid": false
+  },
+  {
+    "contract": "custody#/$defs/Status",
+    "value": {
+      "delivery": "opensearch",
+      "receipts": {
+        "parsed": 2
+      },
+      "cursors": [],
+      "projections": 2
+    },
+    "valid": true
+  },
+  {
+    "contract": "custody#/$defs/Status",
+    "value": {
+      "delivery": "opensearch",
+      "receipts": []
+    },
+    "valid": false
+  },
+  {
+    "contract": "common#/$defs/Error",
+    "value": {
+      "code": "not_found",
+      "message": "Missing message"
+    },
+    "valid": true
+  },
+  {
+    "contract": "common#/$defs/Error",
+    "value": {
+      "code": 404
+    },
+    "valid": false
+  }
+]

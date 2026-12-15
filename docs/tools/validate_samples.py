@@ -51,6 +51,8 @@ def main():
     except ImportError as error:
         raise ValueError("Install the build/test dependency jsonschema>=4.18,<5; this is not a runtime dependency") from error
 
+    if "date-time" not in FormatChecker().checkers:
+        raise ValueError("Install docs/tools/requirements-validation.txt for date-time validation")
     registry = Registry()
     resources = {}
     for path in sorted(args.schemas.glob("*.schema.json")):

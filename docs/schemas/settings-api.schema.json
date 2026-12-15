@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:settings-api",
+  "title": "Administrator settings and account actions",
+  "x-version": "1.0.0",
+  "$comment": "Select the named definition for the operation in catalog.json.",
+  "$defs": {
+    "Snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["settings", "revision"],
+      "properties": {
+        "settings": {"$ref": "https://parse-command.local/schemas/settings.schema.json"},
+        "revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"}
+      }
+    },
+    "Options": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commands", "aiEndpoints", "secretRefs"],
+      "properties": {
+        "commands": {"type": "array", "items": {"type": "string"}},
+        "aiEndpoints": {"type": "array", "items": {"type": "string"}},
+        "secretRefs": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "Suggestions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["suggestions", "revision", "limited", "state"],
+      "properties": {
+        "suggestions": {"type": "array", "items": {"$ref": "urn:otis:contracts:1.0.0:watch-context#/$defs/Suggestion"}},
+        "revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+        "limited": {"type": "boolean"},
+        "state": {"type": "string"}
+      }
+    },
+    "SelectSuggestion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["suggestion", "revision"],
+      "properties": {
+        "suggestion": {"type": "string", "minLength": 1},
+        "revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"}
+      }
+    },
+    "Timezone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timezone"],
+      "properties": {"timezone": {"type": "string", "minLength": 1}}
+    },
+    "UsersRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"after": {"anyOf": [{"type": "string", "maxLength": 256}, {"type": "null"}]}}
+    },
+    "Users": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["users", "nextAfter"],
+      "properties": {
+        "users": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "username", "email", "role", "enabled", "lastLogin", "revision"],
+            "properties": {
+              "id": {"type": "string", "minLength": 1},
+              "username": {"type": "string"},
+              "email": {"type": "string"},
+              "role": {"type": "string", "minLength": 1},
+              "enabled": {"type": "boolean"},
+              "lastLogin": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+              "revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"}
+            }
+          }
+        },
+        "nextAfter": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+      }
+    },
+    "UserAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user", "revision", "action"],
+      "properties": {
+        "user": {"type": "string", "minLength": 1},
+        "revision": {"type": "string", "pattern": "^[0-9]+:[0-9]+$"},
+        "action": {"enum": ["enable", "disable", "revoke"]}
+      }
+    },
+    "Connected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["connected"],
+      "properties": {"connected": {"const": true}}
+    }
+  }
+}

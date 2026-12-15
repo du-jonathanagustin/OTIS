@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:search-deployment",
+  "title": "Local OpenSearch model and pipeline bindings",
+  "x-version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["model_id", "model_sha256", "dimension", "index", "alias", "ingest_pipeline", "search_pipeline", "templates"],
+  "properties": {
+    "model_id": {"type": "string", "minLength": 1},
+    "model_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "dimension": {"const": 384},
+    "index": {"type": "string", "minLength": 1},
+    "alias": {"type": "string", "minLength": 1},
+    "ingest_pipeline": {"type": "string", "minLength": 1},
+    "search_pipeline": {"type": "string", "minLength": 1},
+    "templates": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1, "uniqueItems": true}
+  }
+}

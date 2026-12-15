@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:intake-config",
+  "title": "IMAP intake configuration",
+  "x-version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "account_id",
+    "host",
+    "port",
+    "username",
+    "mailbox",
+    "password_env",
+    "transport",
+    "revision",
+    "poll_seconds",
+    "retry_max_seconds",
+    "io_timeout_seconds",
+    "uid_window",
+    "jobs_per_cycle",
+    "max_raw_bytes",
+    "max_response_bytes",
+    "max_wire_bytes_per_poll",
+    "max_responses_per_command",
+    "max_receipts",
+    "max_retained_bytes",
+    "max_parse_attempts",
+    "parser_work_units",
+    "subject_policy",
+    "mime",
+    "parser",
+    "enabled_types"
+  ],
+  "properties": {
+    "account_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+    "host": {"type": "string", "maxLength": 253, "minLength": 1, "pattern": "^[^/\\\\\\r\\n\\u0000]+$"},
+    "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+    "username": {"type": "string", "minLength": 1},
+    "mailbox": {"type": "string", "minLength": 1},
+    "password_env": {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+    "transport": {"enum": ["plaintext_demo", "tls"]},
+    "revision": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+    "poll_seconds": {"type": "integer", "minimum": 1, "maximum": 3600},
+    "retry_max_seconds": {"type": "integer", "minimum": 1, "maximum": 3600},
+    "io_timeout_seconds": {"type": "integer", "minimum": 1, "maximum": 300},
+    "uid_window": {"type": "integer", "minimum": 1, "maximum": 4096},
+    "jobs_per_cycle": {"type": "integer", "minimum": 1, "maximum": 10000},
+    "max_raw_bytes": {"type": "integer", "minimum": 1, "maximum": 4294967295},
+    "max_response_bytes": {"type": "integer", "minimum": 1},
+    "max_wire_bytes_per_poll": {"type": "integer", "minimum": 1},
+    "max_responses_per_command": {"type": "integer", "minimum": 1},
+    "max_receipts": {"type": "integer", "minimum": 1},
+    "max_retained_bytes": {"type": "integer", "minimum": 1},
+    "max_parse_attempts": {"type": "integer", "minimum": 1},
+    "parser_work_units": {"type": "integer", "minimum": 1},
+    "subject_policy": {"const": "latest_received"},
+    "mime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_depth", "max_parts", "max_header_bytes", "max_headers", "max_decoded_bytes"],
+      "properties": {
+        "max_depth": {"type": "integer", "minimum": 1, "maximum": 32},
+        "max_parts": {"type": "integer", "minimum": 1},
+        "max_header_bytes": {"type": "integer", "minimum": 1},
+        "max_headers": {"type": "integer", "minimum": 1},
+        "max_decoded_bytes": {"type": "integer", "minimum": 1}
+      }
+    },
+    "parser": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scan", "output", "max_subject_bytes"],
+      "properties": {
+        "scan": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["max_source_bytes", "max_records", "max_set_bytes", "max_fields_per_record", "max_total_fields"],
+          "properties": {
+            "max_source_bytes": {"type": "integer", "minimum": 1},
+            "max_records": {"type": "integer", "minimum": 1},
+            "max_set_bytes": {"type": "integer", "minimum": 1},
+            "max_fields_per_record": {"type": "integer", "minimum": 1},
+            "max_total_fields": {"type": "integer", "minimum": 1}
+          }
+        },
+        "output": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "max_core_items",
+            "max_core_bytes",
+            "max_audit_entries",
+            "max_audit_bytes",
+            "max_audit_depth",
+            "max_audit_nodes"
+          ],
+          "properties": {
+            "max_core_items": {"type": "integer", "minimum": 1},
+            "max_core_bytes": {"type": "integer", "minimum": 1},
+            "max_audit_entries": {"type": "integer", "minimum": 1},
+            "max_audit_bytes": {"type": "integer", "minimum": 1},
+            "max_audit_depth": {"type": "integer", "minimum": 1},
+            "max_audit_nodes": {"type": "integer", "minimum": 1}
+          }
+        },
+        "max_subject_bytes": {"type": "integer", "minimum": 1}
+      }
+    },
+    "enabled_types": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "opensearch_url": {"type": "string", "format": "uri"},
+    "custody_index": {"type": "string", "minLength": 1},
+    "tls_ca": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+    "demo_fixture_assignments": {"type": "boolean"},
+    "sourceRouting": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["policyId", "commandIds"],
+          "properties": {
+            "policyId": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+            "commandIds": {
+              "type": "array",
+              "items": {"type": "string", "maxLength": 256, "minLength": 1},
+              "maxItems": 32,
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          }
+        },
+        {"type": "null"}
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"transport": {"const": "plaintext_demo"}}},
+      "then": {"properties": {"host": {"enum": ["127.0.0.1", "::1", "mailserver"]}}}
+    },
+    {
+      "if": {"required": ["demo_fixture_assignments"], "properties": {"demo_fixture_assignments": {"const": true}}},
+      "then": {"properties": {"sourceRouting": {"type": "null"}}}
+    }
+  ]
+}

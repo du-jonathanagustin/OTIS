@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:uds-profile",
+  "title": "Isolated UDS validation profile",
+  "x-version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "purpose",
+    "platformBundle",
+    "architecture",
+    "clusterName",
+    "kubernetesImage",
+    "udsCore",
+    "udsK3d",
+    "udsCli",
+    "embeddedZarf",
+    "domain",
+    "warning",
+    "requiredCorePackages",
+    "validationDockerBudget",
+    "capacityValidated"
+  ],
+  "properties": {
+    "purpose": {"type": "string", "minLength": 1},
+    "platformBundle": {"type": "string", "minLength": 1},
+    "architecture": {"type": "string", "minLength": 1},
+    "clusterName": {"type": "string", "minLength": 1},
+    "kubernetesImage": {"type": "string", "minLength": 1},
+    "udsCore": {"type": "string", "minLength": 1},
+    "udsK3d": {"type": "string", "minLength": 1},
+    "udsCli": {"type": "string", "minLength": 1},
+    "embeddedZarf": {"type": "string", "minLength": 1},
+    "domain": {"type": "string", "minLength": 1},
+    "warning": {"type": "string", "minLength": 1},
+    "requiredCorePackages": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1},
+    "validationDockerBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cpu", "memoryGiB", "freeDiskGiB"],
+      "properties": {
+        "cpu": {"type": "integer", "minimum": 1},
+        "memoryGiB": {"type": "integer", "minimum": 1},
+        "freeDiskGiB": {"type": "integer", "minimum": 1}
+      }
+    },
+    "capacityValidated": {"type": "boolean"}
+  }
+}

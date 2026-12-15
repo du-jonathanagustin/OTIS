@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:uds-versions",
+  "title": "Pinned UDS build inputs",
+  "x-version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "architecture",
+    "uds_cli",
+    "embedded_zarf",
+    "uds_core",
+    "uds_k3d",
+    "kubernetes_image",
+    "opensearch",
+    "python_image",
+    "server_runtime_image",
+    "ui_runtime_image",
+    "server_build_image",
+    "model_sha256",
+    "opensearch_security_source_commit"
+  ],
+  "properties": {
+    "architecture": {"type": "string", "minLength": 1},
+    "uds_cli": {"type": "string", "minLength": 1},
+    "embedded_zarf": {"type": "string", "minLength": 1},
+    "uds_core": {"type": "string", "minLength": 1},
+    "uds_k3d": {"type": "string", "minLength": 1},
+    "kubernetes_image": {"type": "string", "minLength": 1},
+    "opensearch": {"type": "string", "minLength": 1},
+    "python_image": {"type": "string", "minLength": 1},
+    "server_runtime_image": {"type": "string", "minLength": 1},
+    "ui_runtime_image": {"type": "string", "minLength": 1},
+    "server_build_image": {"type": "string", "minLength": 1},
+    "model_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "opensearch_security_source_commit": {"type": "string", "pattern": "^[a-f0-9]{40}$"}
+  }
+}

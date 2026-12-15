@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:summary",
+  "title": "Message summary state and local chat completion boundary",
+  "x-version": "1.0.0",
+  "$comment": "Select the named definition for the operation in catalog.json.",
+  "$defs": {
+    "Request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key"],
+      "properties": {
+        "key": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+        "generate": {"type": "boolean"}
+      }
+    },
+    "Pending": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "prompt", "attempts"],
+      "properties": {
+        "model": {"type": "string", "minLength": 1},
+        "prompt": {"type": "string", "minLength": 1},
+        "attempts": {"type": "integer", "minimum": 0, "maximum": 3}
+      }
+    },
+    "Stored": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "prompt", "attempts", "text", "generatedAt", "truncated"],
+      "properties": {
+        "model": {"type": "string", "minLength": 1},
+        "prompt": {"type": "string", "minLength": 1},
+        "attempts": {"type": "integer", "minimum": 0, "maximum": 3},
+        "text": {"type": "string", "maxLength": 4096, "minLength": 1},
+        "generatedAt": {"type": "string", "format": "date-time"},
+        "truncated": {"type": "boolean"}
+      }
+    },
+    "Response": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status"],
+          "properties": {"status": {"enum": ["absent", "unconfigured", "stale", "failed", "pending"]}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "summary"],
+          "properties": {"status": {"const": "ready"}, "summary": {"$ref": "#/$defs/Stored"}}
+        }
+      ]
+    },
+    "InferenceInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model", "stream", "temperature", "max_tokens", "messages"],
+      "properties": {
+        "model": {"type": "string", "minLength": 1},
+        "stream": {"const": false},
+        "temperature": {"const": 0},
+        "max_tokens": {"const": 180},
+        "messages": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "prefixItems": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["role", "content"],
+              "properties": {"role": {"const": "system"}, "content": {"type": "string", "minLength": 1}}
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["role", "content"],
+              "properties": {"role": {"const": "user"}, "content": {"type": "string", "minLength": 1}}
+            }
+          ]
+        }
+      }
+    },
+    "InferenceOutput": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["choices"],
+      "properties": {
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "required": ["message"],
+            "properties": {
+              "message": {
+                "type": "object",
+                "additionalProperties": true,
+                "required": ["content"],
+                "properties": {"content": {"type": "string", "maxLength": 4096, "minLength": 1}}
+              },
+              "finish_reason": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+            }
+          },
+          "minItems": 1
+        }
+      }
+    }
+  }
+}

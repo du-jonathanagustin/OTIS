@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:messages",
+  "title": "Message reads, search, timelines and source evidence",
+  "x-version": "1.0.0",
+  "$comment": "Select the named definition for the operation in catalog.json.",
+  "$defs": {
+    "Filters": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "commandIds": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "messageTypes": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "originators": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "classifications": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "casualtySerials": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "casualtyUics": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "casualtyCategories": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "casualtyReportTypes": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "casualtyEics": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "casualtyIdentifiers": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "movementActions": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "movementActivities": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "movementUnits": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "movementLocations": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "issuedFrom": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "issuedTo": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "movementFrom": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "movementTo": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "unassignedOnly": {"type": "boolean"},
+        "noCommands": {"type": "boolean"}
+      }
+    },
+    "Read": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "query": {"type": "string", "maxLength": 240},
+        "mode": {"enum": ["keyword", "hybrid", "semantic"]},
+        "sort": {"enum": ["relevance", "issued_desc", "issued_asc"]},
+        "filters": {"$ref": "#/$defs/Filters"},
+        "pageToken": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "key": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "dataset": {"enum": ["canonical", "legacy"]},
+        "from": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "to": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "factId": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+        "passageId": {"anyOf": [{"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}, {"type": "null"}]}
+      }
+    },
+    "Scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allCommands", "commandIds", "includeUnassigned", "messageTypes", "matchNone"],
+      "properties": {
+        "allCommands": {"type": "boolean"},
+        "commandIds": {"type": "array", "items": {"type": "string"}},
+        "includeUnassigned": {"type": "boolean"},
+        "messageTypes": {"anyOf": [{"type": "array", "items": {"type": "string"}}, {"type": "null"}]},
+        "matchNone": {"type": "boolean"}
+      }
+    },
+    "StationContext": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["effectiveScope"],
+      "properties": {
+        "stationAssignment": {"anyOf": [{"$ref": "urn:otis:contracts:1.0.0:account#/$defs/Assignment"}, {"type": "null"}]},
+        "effectiveScope": {"$ref": "#/$defs/Scope"}
+      }
+    },
+    "Excerpt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passageId", "text", "embeddingStatus"],
+      "properties": {
+        "passageId": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+        "text": {"type": "string"},
+        "embeddingStatus": {"type": "string", "minLength": 1}
+      }
+    },
+    "Metadata": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "dataset": {"enum": ["canonical", "legacy"]},
+        "stationContext": {"$ref": "#/$defs/StationContext"},
+        "effectiveScope": {"$ref": "#/$defs/Scope"},
+        "filterOptions": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["messageTypes", "originators"],
+          "properties": {
+            "messageTypes": {"type": "array", "items": {"type": "string"}},
+            "originators": {"type": "array", "items": {"type": "string"}}
+          }
+        },
+        "page": {"type": "integer", "minimum": 1},
+        "pageSize": {"type": "integer", "minimum": 1},
+        "totalRecords": {"type": "integer", "minimum": 0},
+        "nextPageToken": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "previousPageToken": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "currentPageToken": {"type": "string"},
+        "totalRelation": {"type": "string"},
+        "countScope": {"type": "string"},
+        "executedMode": {"type": "string"},
+        "evidenceState": {"type": "string"},
+        "messageKey": {"type": "string"},
+        "requestedMode": {"enum": ["keyword", "hybrid", "semantic"]},
+        "similarTo": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["messageKey", "subject"],
+              "properties": {
+                "messageKey": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+                "subject": {"type": "string"}
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "matchedExcerpts": {"type": "object", "additionalProperties": {"type": "array", "items": {"$ref": "#/$defs/Excerpt"}}},
+        "messageHeaders": {"type": "object", "additionalProperties": {"type": "object"}},
+        "windowLimited": {"type": "boolean"},
+        "timelineItems": {"type": "array", "items": {"type": "object"}},
+        "reviewItems": {"type": "array", "items": {"type": "object"}},
+        "from": {"type": "string", "format": "date-time"},
+        "to": {"type": "string", "format": "date-time"},
+        "snapshotAt": {"type": "string", "format": "date-time"},
+        "messageLimit": {"type": "integer", "minimum": 0},
+        "limit": {"type": "integer", "minimum": 0},
+        "candidateLimit": {"type": "integer", "minimum": 0},
+        "staleHitsDropped": {"type": "integer", "minimum": 0},
+        "tookMs": {"type": "integer", "minimum": 0}
+      }
+    },
+    "Results": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messages", "meta", "source", "notice", "retrievedAt"],
+      "properties": {
+        "messages": {"type": "array", "items": {"$ref": "urn:otis:contracts:1.0.0:connect#/$defs/MessageRecord"}},
+        "meta": {"$ref": "#/$defs/Metadata"},
+        "source": {"type": "string", "minLength": 1},
+        "notice": {"type": "string"},
+        "retrievedAt": {"type": "string", "format": "date-time"}
+      }
+    },
+    "Evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messageKey", "records", "retrievedAt", "state"],
+      "properties": {
+        "messageKey": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+        "records": {"type": "array", "items": {"$ref": "urn:parse-command:icd:1.4.0:audit-event"}},
+        "retrievedAt": {"type": "string", "format": "date-time"},
+        "state": {"const": "available"}
+      }
+    },
+    "ListRequest": {"$ref": "#/$defs/Read"},
+    "SearchRequest": {
+      "allOf": [
+        {"$ref": "#/$defs/Read"},
+        {
+          "type": "object",
+          "required": ["query"],
+          "properties": {"query": {"type": "string", "maxLength": 240, "pattern": "\\S"}}
+        }
+      ]
+    },
+    "OptionsRequest": {"$ref": "#/$defs/Read"},
+    "SimilarRequest": {
+      "allOf": [
+        {"$ref": "#/$defs/Read"},
+        {
+          "type": "object",
+          "required": ["key"],
+          "properties": {"key": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"}}
+        }
+      ]
+    },
+    "EvidenceRequest": {
+      "allOf": [
+        {"$ref": "#/$defs/Read"},
+        {
+          "type": "object",
+          "required": ["key"],
+          "properties": {"key": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"}}
+        }
+      ]
+    },
+    "DetailRequest": {
+      "allOf": [
+        {"$ref": "#/$defs/Read"},
+        {"type": "object", "required": ["key"], "properties": {"key": {"type": "string", "minLength": 1}}}
+      ]
+    },
+    "TimelineRequest": {
+      "allOf": [
+        {"$ref": "#/$defs/Read"},
+        {
+          "type": "object",
+          "required": ["from", "to"],
+          "properties": {"from": {"type": "string", "format": "date-time"}, "to": {"type": "string", "format": "date-time"}}
+        }
+      ]
+    }
+  }
+}

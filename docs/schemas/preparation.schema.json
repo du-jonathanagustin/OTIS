@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:preparation",
+  "title": "Decoded acknowledgement draft fields",
+  "x-version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "outgoing": {"type": "string", "maxLength": 30, "pattern": "^[^/\\\\\\u0000-\\u001f\\u2028\\u2029]*$"},
+    "letter": {"type": "string", "maxLength": 1, "pattern": "^[^/\\\\\\u0000-\\u001f\\u2028\\u2029]*$"},
+    "type": {"type": "string", "maxLength": 20, "pattern": "^[^/\\\\\\u0000-\\u001f\\u2028\\u2029]*$"},
+    "originator": {"type": "string", "maxLength": 30, "pattern": "^[^/\\\\\\u0000-\\u001f\\u2028\\u2029]*$"},
+    "dtg": {"type": "string", "maxLength": 14, "pattern": "^[^/\\\\\\u0000-\\u001f\\u2028\\u2029]*$"},
+    "serial": {"type": "string", "maxLength": 10, "pattern": "^[^/\\\\\\u0000-\\u001f\\u2028\\u2029]*$"},
+    "authority": {"type": "string", "maxLength": 50, "pattern": "^[^/\\\\\\u0000-\\u001f\\u2028\\u2029]*$"},
+    "family": {"type": "string", "maxLength": 7, "pattern": "^[^/\\\\\\u0000-\\u001f\\u2028\\u2029]*$"},
+    "response": {"type": "string", "maxLength": 6, "pattern": "^[^/\\\\\\u0000-\\u001f\\u2028\\u2029]*$"},
+    "contextKind": {"type": "string", "maxLength": 4, "pattern": "^[^/\\\\\\u0000-\\u001f\\u2028\\u2029]*$"},
+    "context": {"type": "string", "maxLength": 100, "pattern": "^[^/\\\\\\u0000-\\u001f\\u2028\\u2029]*$"},
+    "notes": {"type": "string", "maxLength": 2000, "pattern": "^[^/\\\\\\u0000-\\u001f\\u2028\\u2029]*$"},
+    "confirmed": {"type": "boolean"}
+  }
+}

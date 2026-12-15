@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:demo-catalog",
+  "title": "Fictional roster and fixture allowlist",
+  "x-version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["provenance", "version", "commands", "fixtures"],
+  "properties": {
+    "provenance": {"type": "string", "minLength": 1},
+    "version": {"type": "string", "minLength": 1},
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "shortLabel", "group", "colorIndex", "isOwnShip"],
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "shortLabel": {"type": "string", "minLength": 1},
+          "group": {"type": "string", "minLength": 1},
+          "colorIndex": {"type": "integer", "minimum": 0},
+          "isOwnShip": {"type": "boolean"}
+        }
+      },
+      "maxItems": 32
+    },
+    "fixtures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "bodyHashes", "commandIds"],
+        "properties": {
+          "file": {"type": "string", "minLength": 1},
+          "bodyHashes": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "commandIds": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+          "recurrence": {"anyOf": [{"type": "string", "minLength": 1}, {"type": "null"}]},
+          "baselineSecurity": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}

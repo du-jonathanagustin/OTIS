@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:watch-context",
+  "title": "Shared context, confirmations and citations",
+  "x-version": "1.0.0",
+  "$comment": "Select the named definition for the operation in catalog.json.",
+  "$defs": {
+    "Citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messageKey", "auditId", "setId", "recordedAt", "startByte", "endByte", "lineStart", "lineEnd"],
+      "properties": {
+        "messageKey": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+        "auditId": {"type": "string", "minLength": 1},
+        "setId": {"type": "string", "minLength": 1},
+        "recordedAt": {"type": "string", "format": "date-time"},
+        "startByte": {"type": "integer", "minimum": 0},
+        "endByte": {"type": "integer", "minimum": 0},
+        "lineStart": {"type": "integer", "minimum": 0},
+        "lineEnd": {"type": "integer", "minimum": 0}
+      }
+    },
+    "Suggestion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "field", "values", "sources"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "field": {"type": "string", "minLength": 1},
+        "values": {"type": "array", "items": {"type": "string"}},
+        "sources": {"type": "array", "items": {"$ref": "#/$defs/Citation"}}
+      }
+    },
+    "Get": {"type": "object", "additionalProperties": false, "properties": {"includeSuggestions": {"type": "boolean"}}},
+    "Update": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field": {"enum": ["ownShipId", "shipName", "operationName", "groupCommand", "defaultShips", "turnoverUtc"]},
+        "values": {"type": "array", "items": {"type": "string"}},
+        "confirmHideUnassigned": {"type": "boolean"},
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field", "values"],
+            "properties": {
+              "field": {
+                "enum": ["ownShipId", "shipName", "operationName", "groupCommand", "defaultShips", "turnoverUtc"]
+              },
+              "values": {"type": "array", "items": {"type": "string"}},
+              "confirmHideUnassigned": {"type": "boolean"}
+            }
+          },
+          "minItems": 1
+        },
+        "includeSuggestions": {"type": "boolean"},
+        "suggestionId": {"type": "string", "minLength": 1},
+        "dismiss": {"type": "boolean"}
+      },
+      "anyOf": [{"required": ["changes"]}, {"required": ["suggestionId"]}, {"required": ["field", "values"]}]
+    },
+    "Context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ownShipId", "shipName", "operationName", "groupCommand", "defaultShips", "turnoverUtc"],
+      "properties": {
+        "ownShipId": {"type": "string"},
+        "shipName": {"type": "string"},
+        "operationName": {"type": "string"},
+        "groupCommand": {"type": "string"},
+        "defaultShips": {"type": "array", "items": {"type": "string"}},
+        "turnoverUtc": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "Confirmation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "recordedAt", "sources", "confirmedHideUnassigned"],
+      "properties": {
+        "actor": {"type": "string"},
+        "recordedAt": {"type": "string", "format": "date-time"},
+        "sources": {"type": "array", "items": {"$ref": "#/$defs/Citation"}},
+        "confirmedHideUnassigned": {"type": "boolean"}
+      }
+    },
+    "Response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "context",
+        "confirmations",
+        "updatedBy",
+        "updatedAt",
+        "canEdit",
+        "suggestions",
+        "suggestionState",
+        "suggestionsLimited",
+        "suggestionScope",
+        "demoRoster",
+        "defaultsSource"
+      ],
+      "properties": {
+        "context": {"$ref": "#/$defs/Context"},
+        "confirmations": {
+          "type": "object",
+          "propertyNames": {"enum": ["ownShipId", "shipName", "operationName", "groupCommand", "defaultShips", "turnoverUtc"]},
+          "additionalProperties": {"$ref": "#/$defs/Confirmation"}
+        },
+        "updatedBy": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "updatedAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "canEdit": {"type": "boolean"},
+        "suggestions": {"type": "array", "items": {"$ref": "#/$defs/Suggestion"}},
+        "suggestionState": {"enum": ["not_requested", "available", "unavailable"]},
+        "suggestionsLimited": {"type": "boolean"},
+        "suggestionScope": {"type": "string"},
+        "demoRoster": {"type": "boolean"},
+        "defaultsSource": {"type": "string"}
+      }
+    }
+  }
+}

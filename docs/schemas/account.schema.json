@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:account",
+  "title": "Account, station and responsibility contracts",
+  "x-version": "1.0.0",
+  "$comment": "Select the named definition for the operation in catalog.json.",
+  "$defs": {
+    "MessageScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["allCommands", "commandIds", "includeUnassigned"],
+      "properties": {
+        "allCommands": {"type": "boolean"},
+        "commandIds": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+        "includeUnassigned": {"type": "boolean"},
+        "responsibilityIds": {"type": "array", "items": {"type": "string", "maxLength": 128, "minLength": 1}, "maxItems": 32}
+      }
+    },
+    "AssignmentInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shipName", "department", "watchStation", "commandIds", "responsibilityIds", "includeUnassigned"],
+      "properties": {
+        "shipName": {"type": "string", "maxLength": 100, "minLength": 1},
+        "department": {"type": "string", "maxLength": 100, "minLength": 1},
+        "watchStation": {"type": "string", "maxLength": 100, "minLength": 1},
+        "commandIds": {
+          "type": "array",
+          "items": {"type": "string", "maxLength": 256, "minLength": 1},
+          "maxItems": 32,
+          "minItems": 1
+        },
+        "responsibilityIds": {
+          "type": "array",
+          "items": {"type": "string", "maxLength": 128, "minLength": 1},
+          "maxItems": 32,
+          "minItems": 1
+        },
+        "includeUnassigned": {"type": "boolean"}
+      }
+    },
+    "Assignment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shipName",
+        "department",
+        "watchStation",
+        "commandIds",
+        "responsibilityIds",
+        "includeUnassigned",
+        "revision",
+        "source"
+      ],
+      "properties": {
+        "shipName": {"type": "string", "maxLength": 100, "minLength": 1},
+        "department": {"type": "string", "maxLength": 100, "minLength": 1},
+        "watchStation": {"type": "string", "maxLength": 100, "minLength": 1},
+        "commandIds": {
+          "type": "array",
+          "items": {"type": "string", "maxLength": 256, "minLength": 1},
+          "maxItems": 32,
+          "minItems": 1
+        },
+        "responsibilityIds": {
+          "type": "array",
+          "items": {"type": "string", "maxLength": 128, "minLength": 1},
+          "maxItems": 32,
+          "minItems": 1
+        },
+        "includeUnassigned": {"type": "boolean"},
+        "revision": {"type": "integer", "minimum": 0},
+        "source": {"enum": ["admin", "oidc"]}
+      }
+    },
+    "Preferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timezone", "calendarRefreshSeconds", "defaultCalendarView"],
+      "properties": {
+        "timezone": {"type": "string", "minLength": 1},
+        "calendarRefreshSeconds": {"enum": [0, 30, 60, 300]},
+        "defaultCalendarView": {"enum": ["day", "week", "month"]},
+        "messageScope": {"$ref": "#/$defs/MessageScope"}
+      }
+    },
+    "User": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "username",
+        "displayName",
+        "email",
+        "role",
+        "active",
+        "createdAt",
+        "lastLoginAt",
+        "previousLoginAt",
+        "stationAssignment"
+      ],
+      "properties": {
+        "id": {"type": "string"},
+        "username": {"type": "string"},
+        "displayName": {"type": "string"},
+        "email": {"type": "string"},
+        "role": {"enum": ["admin", "viewer"]},
+        "active": {"type": "boolean"},
+        "createdAt": {"type": "string", "format": "date-time"},
+        "lastLoginAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "previousLoginAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "stationAssignment": {"anyOf": [{"$ref": "#/$defs/Assignment"}, {"type": "null"}]}
+      }
+    },
+    "LoginWindow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startedAt", "previousLoginAt", "briefingAvailable"],
+      "properties": {
+        "startedAt": {"type": "string", "format": "date-time"},
+        "previousLoginAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "briefingAvailable": {"type": "boolean"}
+      }
+    },
+    "Profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "authenticated",
+        "authMode",
+        "loginUrl",
+        "permissions",
+        "user",
+        "settings",
+        "login",
+        "openBriefing",
+        "stationAssignmentRequired"
+      ],
+      "properties": {
+        "authenticated": {"const": true},
+        "authMode": {"enum": ["oidc", "local_demo"]},
+        "loginUrl": {"type": "string", "minLength": 1},
+        "permissions": {"type": "array", "items": {"type": "string"}},
+        "user": {"$ref": "#/$defs/User"},
+        "settings": {"$ref": "#/$defs/Preferences"},
+        "login": {"anyOf": [{"$ref": "#/$defs/LoginWindow"}, {"type": "null"}]},
+        "openBriefing": {"type": "boolean"},
+        "stationAssignmentRequired": {"type": "boolean"}
+      }
+    },
+    "Users": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["users"],
+      "properties": {"users": {"type": "array", "items": {"$ref": "#/$defs/User"}}}
+    },
+    "UserPatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"stationAssignment": {"anyOf": [{"$ref": "#/$defs/AssignmentInput"}, {"type": "null"}]}}
+    },
+    "UpdatedUser": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["user"],
+      "properties": {"user": {"$ref": "#/$defs/User"}}
+    },
+    "ResponsibilityInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "kind", "messageTypes"],
+      "properties": {
+        "name": {"type": "string", "maxLength": 100, "minLength": 1},
+        "kind": {"enum": ["watch_role", "department"]},
+        "messageTypes": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32}
+      }
+    },
+    "Responsibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "kind", "messageTypes"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1},
+        "name": {"type": "string", "maxLength": 100, "minLength": 1},
+        "kind": {"enum": ["watch_role", "department"]},
+        "messageTypes": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32}
+      }
+    },
+    "ResponsibilityResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["item"],
+      "properties": {"item": {"$ref": "#/$defs/Responsibility"}}
+    },
+    "Responsibilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "messageTypes", "messageTypesLimited", "observedTypesAvailable"],
+      "properties": {
+        "items": {"type": "array", "items": {"$ref": "#/$defs/Responsibility"}},
+        "messageTypes": {"type": "array", "items": {"type": "string"}},
+        "messageTypesLimited": {"type": "boolean"},
+        "observedTypesAvailable": {"type": "boolean"}
+      }
+    }
+  }
+}

@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:custody",
+  "title": "Custody payloads and redacted CLI export records",
+  "x-version": "1.0.0",
+  "$comment": "Select the named definition for the operation in catalog.json.",
+  "$defs": {
+    "Status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["receipts", "projections", "cursors", "delivery"],
+      "properties": {
+        "receipts": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+        "projections": {"type": "integer", "minimum": 0},
+        "cursors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["uidvalidity", "last_scanned_uid"],
+            "properties": {
+              "uidvalidity": {"type": "integer", "minimum": 1},
+              "last_scanned_uid": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
+        "delivery": {"const": "opensearch"}
+      }
+    },
+    "ReceiptExport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "validity",
+        "uid",
+        "size",
+        "raw_hash",
+        "received_at",
+        "server_received_at",
+        "attempts",
+        "code",
+        "events",
+        "audit_state"
+      ],
+      "properties": {
+        "validity": {"type": "integer", "minimum": 1},
+        "uid": {"type": "integer", "minimum": 1},
+        "size": {"type": "integer", "minimum": 0},
+        "raw_hash": {"anyOf": [{"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}, {"type": "null"}]},
+        "received_at": {"type": "string", "format": "date-time"},
+        "server_received_at": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "attempts": {"type": "integer", "minimum": 0},
+        "code": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "state", "code"],
+            "properties": {
+              "at": {"type": "string", "format": "date-time"},
+              "state": {"type": "string", "minLength": 1},
+              "code": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+              "attempt": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
+        "audit_state": {"type": "string", "minLength": 1},
+        "subject": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+      }
+    },
+    "Receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "validity",
+        "uid",
+        "size",
+        "raw_hash",
+        "received_at",
+        "server_received_at",
+        "attempts",
+        "code",
+        "events",
+        "audit_state",
+        "raw",
+        "audit"
+      ],
+      "properties": {
+        "validity": {"type": "integer", "minimum": 1},
+        "uid": {"type": "integer", "minimum": 1},
+        "size": {"type": "integer", "minimum": 0},
+        "raw_hash": {"anyOf": [{"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}, {"type": "null"}]},
+        "received_at": {"type": "string", "format": "date-time"},
+        "server_received_at": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "attempts": {"type": "integer", "minimum": 0},
+        "code": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "state", "code"],
+            "properties": {
+              "at": {"type": "string", "format": "date-time"},
+              "state": {"type": "string", "minLength": 1},
+              "code": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+              "attempt": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
+        "audit_state": {"type": "string", "minLength": 1},
+        "subject": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "raw": {"anyOf": [{"type": "string", "contentEncoding": "base64"}, {"type": "null"}]},
+        "audit": {"type": "array", "items": {"type": "object"}},
+        "metadata": {"anyOf": [{"type": "object"}, {"type": "null"}]}
+      }
+    },
+    "Projection": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["core", "audits"],
+      "properties": {
+        "core": {"$ref": "urn:parse-command:icd:1.4.0:message"},
+        "audits": {"type": "array", "items": {"$ref": "urn:parse-command:icd:1.4.0:audit-event"}},
+        "first_receipt": {"type": "string", "minLength": 1},
+        "selected_received_at": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "selected_subject": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "subject_conflict": {"type": "boolean"}
+      }
+    },
+    "Publication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "document", "attempts", "checksum", "in_flight", "events", "published_at"],
+      "properties": {
+        "attempts": {"type": "integer", "minimum": 0},
+        "checksum": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "document": {"type": "object"},
+        "id": {"type": "string", "minLength": 1},
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["at", "state", "code"],
+            "properties": {
+              "at": {"type": "string", "format": "date-time"},
+              "state": {"type": "string", "minLength": 1},
+              "code": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+              "attempt": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
+        "in_flight": {"type": "boolean"},
+        "last_error": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+        "published_at": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]}
+      }
+    },
+    "Availability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["entries", "next"],
+      "properties": {
+        "entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["messageKey", "sequence", "core", "availableAt"],
+            "properties": {
+              "messageKey": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+              "sequence": {"type": "integer", "minimum": 1},
+              "core": {"type": "object"},
+              "availableAt": {"type": "string", "format": "date-time"}
+            }
+          },
+          "maxItems": 20000
+        },
+        "next": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}

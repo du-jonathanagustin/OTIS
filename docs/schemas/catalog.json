@@ -1,0 +1,236 @@
+{
+  "version": "1.0.0",
+  "dialect": "https://json-schema.org/draft/2020-12/schema",
+  "http": {
+    "GET /__ark/mock-roles": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:common#/$defs/Roles"
+    },
+    "GET /__ark/mock-whoami": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:common#/$defs/Identity"
+    },
+    "GET /api/health": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:common#/$defs/Health"
+    },
+    "GET /api/ready": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:common#/$defs/Ready"
+    },
+    "GET /api/v1/account/commands": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:briefing#/$defs/CommandOptions"
+    },
+    "GET /api/v1/auth/session": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:account#/$defs/Profile"
+    },
+    "GET /api/v1/briefing/commands": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:briefing#/$defs/CommandOptions"
+    },
+    "GET /api/v1/briefing/responsibilities": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:account#/$defs/Responsibilities"
+    },
+    "GET /api/v1/responsibilities": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:account#/$defs/Responsibilities"
+    },
+    "GET /api/v1/source/status": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:common#/$defs/SourceStatus"
+    },
+    "GET /api/v1/users": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:account#/$defs/Users"
+    },
+    "GET /auth/session": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:common#/$defs/Session"
+    },
+    "PATCH /api/v1/account/settings": {
+      "input": "urn:otis:contracts:1.0.0:account#/$defs/Preferences",
+      "output": "urn:otis:contracts:1.0.0:account#/$defs/Preferences"
+    },
+    "PATCH /api/v1/briefing/responsibilities/{id}": {
+      "input": "urn:otis:contracts:1.0.0:account#/$defs/ResponsibilityInput",
+      "output": "urn:otis:contracts:1.0.0:account#/$defs/ResponsibilityResult"
+    },
+    "PATCH /api/v1/responsibilities/{id}": {
+      "input": "urn:otis:contracts:1.0.0:account#/$defs/ResponsibilityInput",
+      "output": "urn:otis:contracts:1.0.0:account#/$defs/ResponsibilityResult"
+    },
+    "PATCH /api/v1/users/{id}": {
+      "input": "urn:otis:contracts:1.0.0:account#/$defs/UserPatch",
+      "output": "urn:otis:contracts:1.0.0:account#/$defs/UpdatedUser"
+    },
+    "POST /api/v1/briefing": {
+      "input": "urn:otis:contracts:1.0.0:briefing#/$defs/Request",
+      "output": "urn:otis:contracts:1.0.0:briefing#/$defs/Response"
+    },
+    "POST /api/v1/briefing/responsibilities": {
+      "input": "urn:otis:contracts:1.0.0:account#/$defs/ResponsibilityInput",
+      "output": "urn:otis:contracts:1.0.0:account#/$defs/ResponsibilityResult"
+    },
+    "POST /api/v1/changes/list": {
+      "input": "urn:otis:contracts:1.0.0:briefing#/$defs/ChangesRequest",
+      "output": "urn:otis:contracts:1.0.0:briefing#/$defs/Changes"
+    },
+    "POST /api/v1/commands/list": {
+      "input": "urn:otis:contracts:1.0.0:common#/$defs/Empty",
+      "output": "urn:otis:contracts:1.0.0:briefing#/$defs/Commands"
+    },
+    "POST /api/v1/messages/detail": {
+      "input": "urn:otis:contracts:1.0.0:messages#/$defs/DetailRequest",
+      "output": "urn:otis:contracts:1.0.0:messages#/$defs/Results"
+    },
+    "POST /api/v1/messages/evidence": {
+      "input": "urn:otis:contracts:1.0.0:messages#/$defs/EvidenceRequest",
+      "output": "urn:otis:contracts:1.0.0:messages#/$defs/Evidence"
+    },
+    "POST /api/v1/messages/list": {
+      "input": "urn:otis:contracts:1.0.0:messages#/$defs/ListRequest",
+      "output": "urn:otis:contracts:1.0.0:messages#/$defs/Results"
+    },
+    "POST /api/v1/messages/options": {
+      "input": "urn:otis:contracts:1.0.0:messages#/$defs/OptionsRequest",
+      "output": "urn:otis:contracts:1.0.0:messages#/$defs/Results"
+    },
+    "POST /api/v1/messages/search": {
+      "input": "urn:otis:contracts:1.0.0:messages#/$defs/SearchRequest",
+      "output": "urn:otis:contracts:1.0.0:messages#/$defs/Results"
+    },
+    "POST /api/v1/messages/similar": {
+      "input": "urn:otis:contracts:1.0.0:messages#/$defs/SimilarRequest",
+      "output": "urn:otis:contracts:1.0.0:messages#/$defs/Results"
+    },
+    "POST /api/v1/messages/timeline": {
+      "input": "urn:otis:contracts:1.0.0:messages#/$defs/TimelineRequest",
+      "output": "urn:otis:contracts:1.0.0:messages#/$defs/Results"
+    },
+    "POST /api/v1/notifications/list": {
+      "input": "urn:otis:contracts:1.0.0:notifications#/$defs/ListRequest",
+      "output": "urn:otis:contracts:1.0.0:notifications#/$defs/List"
+    },
+    "POST /api/v1/notifications/members": {
+      "input": "urn:otis:contracts:1.0.0:notifications#/$defs/MembersRequest",
+      "output": "urn:otis:contracts:1.0.0:notifications#/$defs/Members"
+    },
+    "POST /api/v1/notifications/read": {
+      "input": "urn:otis:contracts:1.0.0:notifications#/$defs/MarkRead",
+      "output": "urn:otis:contracts:1.0.0:common#/$defs/Saved"
+    },
+    "POST /api/v1/responsibilities": {
+      "input": "urn:otis:contracts:1.0.0:account#/$defs/ResponsibilityInput",
+      "output": "urn:otis:contracts:1.0.0:account#/$defs/ResponsibilityResult"
+    },
+    "POST /api/v1/settings/dismiss-suggestion": {
+      "input": "urn:otis:contracts:1.0.0:settings-api#/$defs/SelectSuggestion",
+      "output": "urn:otis:contracts:1.0.0:settings-api#/$defs/Snapshot"
+    },
+    "POST /api/v1/settings/get": {
+      "input": "urn:otis:contracts:1.0.0:common#/$defs/Empty",
+      "output": "urn:otis:contracts:1.0.0:settings-api#/$defs/Snapshot"
+    },
+    "POST /api/v1/settings/options": {
+      "input": "urn:otis:contracts:1.0.0:common#/$defs/Empty",
+      "output": "urn:otis:contracts:1.0.0:settings-api#/$defs/Options"
+    },
+    "POST /api/v1/settings/preferences": {
+      "input": "urn:otis:contracts:1.0.0:common#/$defs/Empty",
+      "output": "urn:otis:contracts:1.0.0:settings-api#/$defs/Timezone"
+    },
+    "POST /api/v1/settings/save-preferences": {
+      "input": "urn:otis:contracts:1.0.0:settings-api#/$defs/Timezone",
+      "output": "urn:otis:contracts:1.0.0:settings-api#/$defs/Timezone"
+    },
+    "POST /api/v1/settings/suggestions": {
+      "input": "urn:otis:contracts:1.0.0:common#/$defs/Empty",
+      "output": "urn:otis:contracts:1.0.0:settings-api#/$defs/Suggestions"
+    },
+    "POST /api/v1/settings/test-ai": {
+      "input": "urn:otis:contracts:1.0.0:common#/$defs/Empty",
+      "output": "urn:otis:contracts:1.0.0:settings-api#/$defs/Connected"
+    },
+    "POST /api/v1/settings/update": {
+      "input": "urn:otis:contracts:1.0.0:settings-api#/$defs/Snapshot",
+      "output": "urn:otis:contracts:1.0.0:settings-api#/$defs/Snapshot"
+    },
+    "POST /api/v1/settings/update-user": {
+      "input": "urn:otis:contracts:1.0.0:settings-api#/$defs/UserAction",
+      "output": "urn:otis:contracts:1.0.0:common#/$defs/Saved"
+    },
+    "POST /api/v1/settings/use-suggestion": {
+      "input": "urn:otis:contracts:1.0.0:settings-api#/$defs/SelectSuggestion",
+      "output": "urn:otis:contracts:1.0.0:settings-api#/$defs/Snapshot"
+    },
+    "POST /api/v1/settings/users": {
+      "input": "urn:otis:contracts:1.0.0:settings-api#/$defs/UsersRequest",
+      "output": "urn:otis:contracts:1.0.0:settings-api#/$defs/Users"
+    },
+    "POST /api/v1/summary": {
+      "input": "urn:otis:contracts:1.0.0:summary#/$defs/Request",
+      "output": "urn:otis:contracts:1.0.0:summary#/$defs/Response"
+    },
+    "POST /api/v1/watch-context/get": {
+      "input": "urn:otis:contracts:1.0.0:watch-context#/$defs/Get",
+      "output": "urn:otis:contracts:1.0.0:watch-context#/$defs/Response"
+    },
+    "POST /api/v1/watch-context/update": {
+      "input": "urn:otis:contracts:1.0.0:watch-context#/$defs/Update",
+      "output": "urn:otis:contracts:1.0.0:watch-context#/$defs/Response"
+    },
+    "POST /auth/logout": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:common#/$defs/SignedOut"
+    },
+    "POST /auth/refresh": {
+      "input": null,
+      "output": "urn:otis:contracts:1.0.0:common#/$defs/Session"
+    }
+  },
+  "httpError": "urn:otis:contracts:1.0.0:common#/$defs/Error",
+  "connect": "urn:otis:contracts:1.0.0:connect",
+  "documents": {
+    "backend/config/demo-intake.json": "urn:otis:contracts:1.0.0:intake-config",
+    "backend/config/demo-compose-intake.json": "urn:otis:contracts:1.0.0:intake-config",
+    "backend/config/watchdesk-demo.json": "urn:otis:contracts:1.0.0:demo-catalog",
+    "backend/search/model.json": "urn:otis:contracts:1.0.0:search-model",
+    "deploy/uds/versions.json": "urn:otis:contracts:1.0.0:uds-versions",
+    "deploy/uds/profiles/local-arm64.json": "urn:otis:contracts:1.0.0:uds-profile"
+  },
+  "cli": {
+    "status": "urn:otis:contracts:1.0.0:custody#/$defs/Status",
+    "once": "urn:otis:contracts:1.0.0:custody#/$defs/Status",
+    "receipts": "urn:otis:contracts:1.0.0:custody#/$defs/ReceiptExport",
+    "export": "urn:parse-command:icd:1.4.0:message"
+  },
+  "resources": {
+    "urn:otis:contracts:1.0.0:account": "account.schema.json",
+    "urn:parse-command:icd:1.4.0:audit-event": "audit-event.schema.json",
+    "urn:otis:contracts:1.0.0:briefing": "briefing.schema.json",
+    "urn:otis:contracts:1.0.0:catalog": "catalog.schema.json",
+    "urn:otis:contracts:1.0.0:common": "common.schema.json",
+    "urn:otis:contracts:1.0.0:connect": "connect.schema.json",
+    "urn:otis:contracts:1.0.0:custody": "custody.schema.json",
+    "urn:otis:contracts:1.0.0:demo-catalog": "demo-catalog.schema.json",
+    "urn:otis:contracts:1.0.0:intake-config": "intake-config.schema.json",
+    "urn:parse-command:icd:1.4.0:message": "message.schema.json",
+    "urn:otis:contracts:1.0.0:messages": "messages.schema.json",
+    "urn:otis:contracts:1.0.0:notifications": "notifications.schema.json",
+    "urn:parse-command:icd:1.4.0:passage": "passage.schema.json",
+    "urn:otis:contracts:1.0.0:preparation": "preparation.schema.json",
+    "urn:otis:contracts:1.0.0:search-deployment": "search-deployment.schema.json",
+    "urn:otis:contracts:1.0.0:search-model": "search-model.schema.json",
+    "urn:otis:contracts:1.0.0:settings-api": "settings-api.schema.json",
+    "https://parse-command.local/schemas/settings.schema.json": "settings.schema.json",
+    "urn:otis:contracts:1.0.0:state-record": "state-record.schema.json",
+    "urn:otis:contracts:1.0.0:summary": "summary.schema.json",
+    "urn:parse-command:icd:1.4.0:types": "types.schema.json",
+    "urn:otis:contracts:1.0.0:uds-profile": "uds-profile.schema.json",
+    "urn:otis:contracts:1.0.0:uds-versions": "uds-versions.schema.json",
+    "urn:otis:contracts:1.0.0:watch-context": "watch-context.schema.json"
+  }
+}

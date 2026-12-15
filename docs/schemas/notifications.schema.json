@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:notifications",
+  "title": "Notification groups, membership pages and read markers",
+  "x-version": "1.0.0",
+  "$comment": "Select the named definition for the operation in catalog.json.",
+  "$defs": {
+    "ListRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {"before": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]}}
+    },
+    "MembersRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {"type": "integer", "minimum": 1},
+        "before": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]}
+      }
+    },
+    "MarkRead": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "version"],
+          "properties": {"id": {"type": "integer", "minimum": 1}, "version": {"type": "integer", "minimum": 1}}
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["through"],
+          "properties": {"through": {"type": "integer", "minimum": 0}}
+        }
+      ]
+    },
+    "Member": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "context", "messageKey", "subject", "version"],
+      "properties": {
+        "at": {"type": "string", "format": "date-time"},
+        "context": {"type": "string"},
+        "messageKey": {"type": "string"},
+        "subject": {"type": "string"},
+        "version": {"type": "integer", "minimum": 1}
+      }
+    },
+    "Item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "context", "count", "detail", "id", "kind", "messageKey", "resolvedAt", "unread", "version"],
+      "properties": {
+        "at": {"type": "string", "format": "date-time"},
+        "context": {"type": "string"},
+        "count": {"type": "integer", "minimum": 1},
+        "detail": {"type": "string"},
+        "id": {"type": "integer", "minimum": 1},
+        "kind": {"type": "string", "minLength": 1},
+        "messageKey": {"type": "string"},
+        "resolvedAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "unread": {"type": "boolean"},
+        "version": {"type": "integer", "minimum": 1},
+        "recovery_version": {"type": "integer", "minimum": 0}
+      }
+    },
+    "List": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["catchingUp", "items", "nextBefore", "unread", "watermark"],
+      "properties": {
+        "catchingUp": {"type": "boolean"},
+        "items": {"type": "array", "items": {"$ref": "#/$defs/Item"}},
+        "nextBefore": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
+        "unread": {"type": "integer", "minimum": 0},
+        "watermark": {"type": "integer", "minimum": 0}
+      }
+    },
+    "Members": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "nextBefore"],
+      "properties": {
+        "items": {"type": "array", "items": {"$ref": "#/$defs/Member"}},
+        "nextBefore": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]}
+      }
+    }
+  }
+}

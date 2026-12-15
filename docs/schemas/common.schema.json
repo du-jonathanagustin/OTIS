@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:common",
+  "title": "Session, service status and error envelopes",
+  "x-version": "1.0.0",
+  "$comment": "Select the named definition for the operation in catalog.json.",
+  "$defs": {
+    "Empty": {"type": "object", "additionalProperties": false, "properties": {}},
+    "Error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {"code": {"type": "string", "minLength": 1}, "message": {"type": "string"}}
+    },
+    "Saved": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["saved"],
+      "properties": {"saved": {"const": true}}
+    },
+    "MessageKey": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+    "Timestamp": {"type": "string", "format": "date-time"},
+    "Digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "Revision": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+    "Identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["username", "email", "role", "groups"],
+      "properties": {
+        "username": {"type": "string"},
+        "email": {"type": "string"},
+        "role": {"type": "string", "minLength": 1},
+        "groups": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "Session": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["identity", "mode", "scope", "expiresAt", "sessionExpiresAt"],
+      "properties": {
+        "identity": {"$ref": "#/$defs/Identity"},
+        "mode": {"enum": ["oidc", "local_demo"]},
+        "scope": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "expiresAt": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "sessionExpiresAt": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]}
+      }
+    },
+    "Health": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "backend", "publicationReady"],
+      "properties": {"status": {"const": "healthy"}, "backend": {"const": "rust"}, "publicationReady": {"type": "boolean"}}
+    },
+    "Ready": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["publicationReady", "modelReady"],
+      "properties": {"publicationReady": {"type": "boolean"}, "modelReady": {"type": "boolean"}}
+    },
+    "Roles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["roles"],
+      "properties": {
+        "roles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "username", "description"],
+            "properties": {"name": {"type": "string"}, "username": {"type": "string"}, "description": {"type": "string"}}
+          }
+        }
+      }
+    },
+    "SourceStatus": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source", "cluster", "publicationReady", "modelReady", "observedAt", "publication", "embeddings"],
+      "properties": {
+        "source": {"const": "opensearch"},
+        "cluster": {"type": "string", "minLength": 1},
+        "publicationReady": {"type": "boolean"},
+        "modelReady": {"type": "boolean"},
+        "observedAt": {"type": "string", "format": "date-time"},
+        "publication": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["doc_count", "key", "key_as_string"],
+            "properties": {
+              "doc_count": {"type": "integer", "minimum": 0},
+              "key": {"type": "array", "items": {"type": "string"}},
+              "key_as_string": {"type": "string"}
+            }
+          }
+        },
+        "embeddings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["doc_count", "key"],
+            "properties": {"doc_count": {"type": "integer", "minimum": 0}, "key": {"type": "string"}}
+          }
+        }
+      }
+    },
+    "SignedOut": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["signedOut"],
+      "properties": {"signedOut": {"const": true}}
+    }
+  }
+}

@@ -1,4 +1,57 @@
-# Parsed-message schemas — ICD 1.4.0
+# OTIS JSON contracts
+
+## Interface release 1.0.0
+
+[The catalog](catalog.json) indexes Draft 2020-12 resources, HTTP methods
+and paths, configuration files, and the intake CLI. Resolve each ID from the
+local `resources` table. A null HTTP input means the operation has no JSON
+body. Use the operation's input and output references, including any
+`#/$defs/…` fragment. A definitions file by itself does not constrain a payload.
+Failures from application handlers use `httpError`. Redirects, forms and
+transport-level errors are outside the JSON interface.
+
+| Boundary | Schemas |
+| --- | --- |
+| IMAP and parser limits | [Intake](intake-config.schema.json), [demo fixtures](demo-catalog.schema.json) |
+| Custody, publication and intake CLI | [State record](state-record.schema.json), [payloads and exports](custody.schema.json) |
+| Search and deployment | [Model](search-model.schema.json), [deployment](search-deployment.schema.json), [UDS profile](uds-profile.schema.json), [versions](uds-versions.schema.json) |
+| Application and identity | [Common](common.schema.json), [account](account.schema.json), [settings API](settings-api.schema.json), [settings document](settings.schema.json) |
+| Watch Desk | [Messages](messages.schema.json), [briefing](briefing.schema.json), [context](watch-context.schema.json), [notifications](notifications.schema.json) |
+| Local generation | [Summary and model requests](summary.schema.json) |
+| Connect RPC | [Generated canonical JSON and method index](connect.schema.json), [decoded preparation](preparation.schema.json) |
+
+Connect's `x-methods` maps RPC paths to local fragments. Proto3 defaults may
+be omitted. The canonical JSON encoding uses decimal strings for 64-bit IDs.
+Validate the decoded `fieldsJson` separately when supplied. Schema content
+annotations do not parse embedded strings. Core parser objects and presentation
+records are separate contracts.
+
+Use semantic versioning for the catalog and new resource IDs. Patch releases
+clarify the existing contract, minor releases add compatible shapes and major
+releases cover breaking changes. This version is independent of the binary,
+the ICD and the version field of an individual settings document. Existing
+resource IDs and message bodies remain compatible.
+
+Run from the repository root using an isolated Python environment and Buf
+on PATH for the descriptor check.
+
+```sh
+python3 -m pip install -r docs/tools/requirements-validation.txt
+python3 docs/tools/validate_contracts.py
+python3 docs/tools/generate_connect_schema.py --check
+# Optional read checks on an isolated, automatically signed-in local demo
+python3 docs/tools/validate_contracts.py --demo-port 8080
+```
+
+Regenerate the Connect schema without `--check` after changing app.v1 protobufs.
+The offline suite resolves references, checks registration, verifies tracked
+configuration files and runs [positive and negative cases](examples/contracts.json).
+The optional live checks exercise read endpoints and may create short-lived
+pagination state. Use [the delivery check](../integration/combined-stack.md#local-delivery-check)
+first to exercise revision-specific reads. Application code still enforces
+authorization, byte budgets, cross-field constraints and semantic checks.
+
+## Parsed-message schemas — ICD 1.4.0
 
 The [ICD](../ICD.md) defines semantics and contributor obligations. These Draft 2020-12 JSON Schemas define the approved wire shape:
 
@@ -25,7 +78,7 @@ Core objects reject extra properties. Arrays can be empty; required nullable fie
 
 Schema cannot establish source authority, correct profile selection, valid command routing, interval ordering, exact expiry arithmetic or cross-document consistency. The [validation tool](../tools/validate_samples.py) checks the fixture-specific invariants in addition to schema rules. Operational interpretation still requires the source definitions/SME.
 
-Build/test dependency: `jsonschema>=4.18,<5` and its dependencies. This is not a runtime dependency of the Rust server. Invoke from the Git folder:
+Use the build dependencies in `docs/tools/requirements-validation.txt`. This is not a runtime dependency of the Rust server. Invoke from the Git folder:
 
 ```sh
 python3 docs/tools/validate_samples.py --samples ../OPTASK_Messages/parsed

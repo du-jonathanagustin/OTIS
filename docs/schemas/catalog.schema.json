@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:catalog",
+  "title": "OTIS contract release index",
+  "x-version": "1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "dialect", "http", "httpError", "connect", "documents", "cli", "resources"],
+  "properties": {
+    "version": {"const": "1.0.0"},
+    "dialect": {"const": "https://json-schema.org/draft/2020-12/schema"},
+    "http": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"type": "string", "pattern": "^(GET|PATCH|POST) /"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["input", "output"],
+        "properties": {
+          "input": {"anyOf": [{"type": "string", "format": "uri"}, {"type": "null"}]},
+          "output": {"type": "string", "format": "uri"}
+        }
+      }
+    },
+    "httpError": {"type": "string", "format": "uri"},
+    "connect": {"type": "string", "format": "uri"},
+    "documents": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string", "format": "uri"}},
+    "cli": {"type": "object", "minProperties": 1, "additionalProperties": {"type": "string", "format": "uri"}},
+    "resources": {
+      "type": "object",
+      "propertyNames": {"type": "string", "format": "uri"},
+      "additionalProperties": {"type": "string", "pattern": "^[a-z0-9-]+\\.schema\\.json$"}
+    }
+  }
+}
