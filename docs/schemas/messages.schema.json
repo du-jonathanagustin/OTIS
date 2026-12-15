@@ -133,7 +133,11 @@
         "limit": {"type": "integer", "minimum": 0},
         "candidateLimit": {"type": "integer", "minimum": 0},
         "staleHitsDropped": {"type": "integer", "minimum": 0},
-        "tookMs": {"type": "integer", "minimum": 0}
+        "tookMs": {"type": "integer", "minimum": 0},
+        "arrivalNetworks": {
+          "type": "object",
+          "additionalProperties": {"type": "array", "items": {"enum": ["HIGH", "LOW"]}, "maxItems": 2, "uniqueItems": true}
+        }
       }
     },
     "Results": {

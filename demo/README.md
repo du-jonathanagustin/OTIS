@@ -1,5 +1,22 @@
 # Parse Command mail demo
 
+## Local acceptance checks
+
+From the repository root use Python 3 with a running local auto-role demo.
+These checks create synthetic data. The scripts use the standard library and
+need no extra container images.
+
+| Check | Required services | Command |
+| --- | --- | --- |
+| SMTP through IMAP, search and original body | [Combined stack](../docs/integration/combined-stack.md) and its embedding model | `python3 demo/check_stack.py` |
+| Calendar create, replace and read-only feed | [Local calendar overlay](../docs/integration/calendar-export.md) | `python3 demo/check_calendar.py` |
+| Two inboxes and notice history | [Fictional desk overlay](../docs/integration/xnet-notices.md) | `python3 demo/check_desks.py` |
+
+Use each check with its corresponding mailbox configuration. Run `--help`
+for optional loopback ports. Keep these services separate from production.
+
+## Mail service
+
 This is the upstream mailbox for the Rust intake service: SMTP delivers
 email to Postfix, and Parse Command reads Dovecot's `INBOX` over IMAP. Mail and IMAP
 UID state persist in Docker volumes. It follows the repository's

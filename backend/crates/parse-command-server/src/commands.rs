@@ -33,7 +33,8 @@ pub async fn list(
     let identity = app.headers_identity(&headers).await?;
     let effective = crate::station::effective_scope(app.store()?, &identity.owner).await?;
     let demo = app.config.intake.demo_fixture_assignments;
-    let mut catalog = catalog(demo)?;
+    let fictional_roster = demo || app.config.intake.arrival_network.is_some();
+    let mut catalog = catalog(fictional_roster)?;
     let mut snapshot = crate::watch_context::read(&app.private.state, demo).await?;
     catalog
         .commands
@@ -55,7 +56,7 @@ pub async fn list(
         "defaultShips": snapshot.context.default_ships,
         "turnoverUtc": snapshot.context.turnover_utc,
         "contextUpdatedBy": snapshot.updated_by,
-        "source": if demo { CONFIG_SOURCE } else { "No command roster configured" },
+        "source": if fictional_roster { CONFIG_SOURCE } else { "No command roster configured" },
         "version": catalog.version,
         "provenance": catalog.provenance,
         "assignmentEnabled": app.config.intake.demo_fixture_assignments,

@@ -131,7 +131,9 @@
         },
         {"type": "null"}
       ]
-    }
+    },
+    "arrival_network": {"enum": ["HIGH", "LOW"]},
+    "demo_command_ids": {"type": "array", "items": {"type": "string", "maxLength": 120, "minLength": 1}, "maxItems": 32}
   },
   "allOf": [
     {
@@ -141,6 +143,17 @@
     {
       "if": {"required": ["demo_fixture_assignments"], "properties": {"demo_fixture_assignments": {"const": true}}},
       "then": {"properties": {"sourceRouting": {"type": "null"}}}
+    },
+    {
+      "if": {"required": ["arrival_network"]},
+      "then": {
+        "properties": {"transport": {"const": "plaintext_demo"}, "demo_fixture_assignments": {"const": false}},
+        "not": {"required": ["sourceRouting"]}
+      }
+    },
+    {
+      "if": {"required": ["demo_command_ids"], "properties": {"demo_command_ids": {"minItems": 1}}},
+      "then": {"required": ["arrival_network"]}
     }
   ]
 }

@@ -2,9 +2,11 @@
 pub mod config;
 pub mod demo;
 mod demo_recurrence;
+pub mod fleet;
 pub mod journal;
 pub mod mailbox;
 pub mod mime;
+pub mod network;
 pub mod service;
 
 /// Static diagnostics only. Never log credentials, server prose, email contents or DB bindings.

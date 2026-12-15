@@ -113,7 +113,17 @@
         "subject": {"anyOf": [{"type": "string"}, {"type": "null"}]},
         "raw": {"anyOf": [{"type": "string", "contentEncoding": "base64"}, {"type": "null"}]},
         "audit": {"type": "array", "items": {"type": "object"}},
-        "metadata": {"anyOf": [{"type": "object"}, {"type": "null"}]}
+        "metadata": {"anyOf": [{"type": "object"}, {"type": "null"}]},
+        "arrival_network": {"enum": ["HIGH", "LOW"]},
+        "source_envelope": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["precedence", "command_ids"],
+          "properties": {
+            "precedence": {"anyOf": [{"enum": ["ROUTINE", "PRIORITY", "IMMEDIATE", "FLASH"]}, {"type": "null"}]},
+            "command_ids": {"type": "array", "items": {"type": "string", "maxLength": 120, "minLength": 1}, "maxItems": 32}
+          }
+        }
       }
     },
     "Projection": {
@@ -126,7 +136,33 @@
         "first_receipt": {"type": "string", "minLength": 1},
         "selected_received_at": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
         "selected_subject": {"anyOf": [{"type": "string"}, {"type": "null"}]},
-        "subject_conflict": {"type": "boolean"}
+        "subject_conflict": {"type": "boolean"},
+        "arrivals": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "HIGH": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["precedence", "command_ids", "received_at"],
+              "properties": {
+                "precedence": {"anyOf": [{"enum": ["ROUTINE", "PRIORITY", "IMMEDIATE", "FLASH"]}, {"type": "null"}]},
+                "command_ids": {"type": "array", "items": {"type": "string", "maxLength": 120, "minLength": 1}, "maxItems": 32},
+                "received_at": {"type": "string", "format": "date-time"}
+              }
+            },
+            "LOW": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["precedence", "command_ids", "received_at"],
+              "properties": {
+                "precedence": {"anyOf": [{"enum": ["ROUTINE", "PRIORITY", "IMMEDIATE", "FLASH"]}, {"type": "null"}]},
+                "command_ids": {"type": "array", "items": {"type": "string", "maxLength": 120, "minLength": 1}, "maxItems": 32},
+                "received_at": {"type": "string", "format": "date-time"}
+              }
+            }
+          }
+        }
       }
     },
     "Publication": {

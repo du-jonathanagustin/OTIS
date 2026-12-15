@@ -2,26 +2,10 @@
 """Exercise a synthetic create, replacement and read-only week viewer on loopback."""
 import argparse
 import json
-from http.client import HTTPConnection
 from pathlib import Path
 import uuid
 
-
-def request(port, path, method="GET", body=None):
-    """Never use proxy environment variables or follow redirects."""
-    connection = HTTPConnection("127.0.0.1", port, timeout=15)
-    try:
-        headers = {"Origin": f"http://127.0.0.1:{port}"}
-        if body is not None:
-            headers["Content-Type"] = "application/json"
-        connection.request(method, path, None if body is None else json.dumps(body), headers)
-        response = connection.getresponse()
-        raw = response.read(4_194_305)
-        if len(raw) > 4_194_304:
-            raise RuntimeError("Local calendar exceeded the test size limit")
-        return response.status, raw.decode("utf-8")
-    finally:
-        connection.close()
+from demo_http import request
 
 
 def verify(web_port, viewer_port):

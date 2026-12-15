@@ -293,6 +293,7 @@ pub struct Request {
     pub settings: Option<Settings>,
     pub revision: Option<String>,
     pub timezone: Option<String>,
+    pub desk_network: Option<crate::xnet::model::DeskNetwork>,
     pub user: Option<String>,
     pub action: Option<String>,
     pub after: Option<String>,
@@ -323,6 +324,12 @@ pub async fn execute(
     request: Request,
 ) -> Result<Value> {
     let store = &app.private.state;
+    let fictional = app.config.intake.arrival_network.is_some();
+    if request.desk_network.is_some() && (!fictional || operation != "save-preferences") {
+        return Err(Error::invalid(
+            "Desk selection requires the fictional mailbox demo",
+        ));
+    }
     match operation {
         "get" => {
             let (mut settings, doc) = shared(store).await?;
@@ -420,7 +427,9 @@ pub async fn execute(
                 .get("user", &identity.owner)
                 .await?
                 .ok_or_else(Error::unavailable)?;
-            Ok(json!({"timezone":user.record.payload["timezone"].as_str().unwrap_or("UTC")}))
+            Ok(
+                json!({"timezone":user.record.payload["timezone"].as_str().unwrap_or("UTC"),"deskNetwork":if fictional {Some(crate::xnet::desk(store, &identity.owner).await?)}else{None}}),
+            )
         }
         "save-preferences" => {
             let zone = request
@@ -434,10 +443,15 @@ pub async fn execute(
                         .cloned()
                         .ok_or(parse_command_state::Error("state_record"))?;
                     row.payload["timezone"] = json!(zone);
+                    if let Some(network) = request.desk_network {
+                        row.payload["deskNetwork"] = json!(network);
+                    }
                     Ok(row)
                 })
                 .await?;
-            Ok(json!({"timezone":zone}))
+            Ok(
+                json!({"timezone":zone,"deskNetwork":if fictional {Some(crate::xnet::desk(store, &identity.owner).await?)}else{None}}),
+            )
         }
         "users" => {
             admin(identity)?;

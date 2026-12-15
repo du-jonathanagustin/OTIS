@@ -7,6 +7,10 @@ use std::{io::Read, path::PathBuf};
 #[serde(deny_unknown_fields)]
 pub struct Config {
     pub account_id: String,
+    #[serde(default)]
+    pub arrival_network: Option<crate::network::Network>,
+    #[serde(default)]
+    pub demo_command_ids: Vec<String>,
     pub host: String,
     pub port: u16,
     pub username: String,
@@ -128,6 +132,23 @@ impl Config {
                 return Err(IntakeError("conflicting_source_routing_modes"));
             }
         }
+        // Only the fictional local mailboxes accept demo routing headers.
+        if self.arrival_network.is_some() {
+            let catalog = crate::demo::Catalog::load()?;
+            if !matches!(self.transport, Transport::PlaintextDemo)
+                || self.source_routing.is_some()
+                || self.demo_fixture_assignments
+                || self.demo_command_ids.len() > 32
+                || self
+                    .demo_command_ids
+                    .iter()
+                    .any(|id| !catalog.commands.iter().any(|c| &c.id == id))
+            {
+                return Err(IntakeError("demo_network_config"));
+            }
+        } else if !self.demo_command_ids.is_empty() {
+            return Err(IntakeError("demo_command_ids"));
+        }
         // This explicit demo transport never sends credentials to a remote Exchange host.
         if matches!(self.transport, Transport::PlaintextDemo)
             && !matches!(self.host.as_str(), "127.0.0.1" | "::1" | "mailserver")
@@ -207,6 +228,9 @@ impl Config {
         ids
     }
     pub fn routing_fingerprint(&self) -> String {
+        if self.arrival_network.is_some() {
+            return routing_fingerprint(Some("fictional-arrivals-v1"), &self.demo_command_ids);
+        }
         if self.demo_fixture_assignments {
             return format!(
                 "{:x}",

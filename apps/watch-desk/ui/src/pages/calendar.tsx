@@ -3,6 +3,7 @@ import { AppButton, Notice, TextInput } from "../components/ui";
 import { CalendarParamsProvider, useCalendarParams } from "../components/calendar-params";
 import { BrowserPreferenceScope, CalendarPreferencesProvider } from "../components/calendar-preferences";
 import { useSettings } from "../components/settings-data";
+import { XnetBanner } from "../components/xnet-notices";
 import { useContext, useState } from "react";
 import { TbArrowLeft, TbArrowRight, TbRefresh } from "react-icons/tb";
 import { useAccountSettings } from "../components/session";
@@ -119,6 +120,7 @@ function CalendarPage() {
         onReset={() => setParams((next) => next.delete("ships"))}
       />
       <div className="calendar-main">
+      <XnetBanner />
       {dataset === "canonical" && <WatchTurnoverPanel
         turnovers={roster.data?.turnoverUtc ?? shared?.settings.turnoverUtc}
         catchup={catchup}

@@ -63,6 +63,18 @@
     {
       "if": {"properties": {"kind": {"const": "watch_reviews"}}},
       "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:briefing#/$defs/ReviewLog"}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "xnet_ship"}}},
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:xnet#/$defs/ShipLog"}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "xnet_copy"}}},
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:xnet#/$defs/Copy"}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "xnet_cursor"}}},
+      "then": {"properties": {"payload": {"type": "object", "additionalProperties": false, "properties": {}}}}
     }
   ]
 }

@@ -48,7 +48,10 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["timezone"],
-      "properties": {"timezone": {"type": "string", "minLength": 1}}
+      "properties": {
+        "timezone": {"type": "string", "minLength": 1},
+        "deskNetwork": {"anyOf": [{"enum": ["HIGH", "LOW", "ALL"]}, {"type": "null"}]}
+      }
     },
     "UsersRequest": {
       "type": "object",

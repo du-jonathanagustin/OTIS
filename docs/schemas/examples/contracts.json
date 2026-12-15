@@ -584,5 +584,123 @@
       "lastSeenAt": "turnover",
       "actor": "someone-else"
     }
+  },
+  {
+    "route": "POST /api/v1/xnet/list",
+    "side": "input",
+    "valid": true,
+    "value": {}
+  },
+  {
+    "route": "POST /api/v1/xnet/list",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "owner": "other"
+    }
+  },
+  {
+    "route": "POST /api/v1/xnet/message",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "key": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@demo-xnet-1"
+    }
+  },
+  {
+    "route": "POST /api/v1/xnet/message",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "key": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@demo-xnet-1",
+      "owner": "other"
+    }
+  },
+  {
+    "route": "POST /api/v1/xnet/opened",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "key": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@demo-xnet-1"
+    }
+  },
+  {
+    "route": "POST /api/v1/xnet/opened",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "key": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@demo-xnet-1",
+      "owner": "other"
+    }
+  },
+  {
+    "route": "POST /api/v1/xnet/acknowledge",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "shipId": "demo-meridian",
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "version": 1
+    }
+  },
+  {
+    "route": "POST /api/v1/xnet/acknowledge",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "shipId": "demo-meridian",
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "version": 1,
+      "owner": "other"
+    }
+  },
+  {
+    "route": "POST /api/v1/xnet/list",
+    "side": "output",
+    "valid": true,
+    "value": {
+      "items": [
+        {
+          "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "version": 1,
+          "payload": {
+            "shipId": "demo-meridian",
+            "count": 1,
+            "highestPrecedence": "not stated",
+            "firstWaitingAt": "2026-11-05T12:00:00Z",
+            "latestWaitingAt": "2026-11-05T12:00:00Z"
+          },
+          "sentAt": "2026-11-05T12:01:00Z",
+          "clearedAt": null,
+          "acknowledgedAt": null,
+          "unread": true
+        }
+      ]
+    }
+  },
+  {
+    "route": "POST /api/v1/xnet/list",
+    "side": "output",
+    "valid": false,
+    "value": {
+      "items": [
+        {
+          "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "version": 1,
+          "payload": {
+            "shipId": "demo-meridian",
+            "count": 1,
+            "highestPrecedence": "not stated",
+            "firstWaitingAt": "2026-11-05T12:00:00Z",
+            "latestWaitingAt": "2026-11-05T12:00:00Z",
+            "subject": "private"
+          },
+          "sentAt": "2026-11-05T12:01:00Z",
+          "clearedAt": null,
+          "acknowledgedAt": null,
+          "unread": true
+        }
+      ]
+    }
   }
 ]

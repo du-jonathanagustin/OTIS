@@ -629,6 +629,8 @@ export interface CustodyReceipt {
   "raw": string | null;
   "audit": Array<Record<string, unknown>>;
   "metadata"?: Record<string, unknown> | null;
+  "arrival_network"?: "HIGH" | "LOW";
+  "source_envelope"?: { "precedence": "ROUTINE" | "PRIORITY" | "IMMEDIATE" | "FLASH" | null; "command_ids": Array<string>; };
 }
 
 export interface CustodyProjection {
@@ -638,6 +640,7 @@ export interface CustodyProjection {
   "selected_received_at"?: string | null;
   "selected_subject"?: string | null;
   "subject_conflict"?: boolean;
+  "arrivals"?: { "HIGH"?: { "precedence": "ROUTINE" | "PRIORITY" | "IMMEDIATE" | "FLASH" | null; "command_ids": Array<string>; "received_at": string; }; "LOW"?: { "precedence": "ROUTINE" | "PRIORITY" | "IMMEDIATE" | "FLASH" | null; "command_ids": Array<string>; "received_at": string; }; };
 }
 
 export interface CustodyPublication {
@@ -694,6 +697,8 @@ export interface IntakeConfig {
   "tls_ca"?: string | null;
   "demo_fixture_assignments"?: boolean;
   "sourceRouting"?: { "policyId": string; "commandIds": Array<string>; } | null;
+  "arrival_network"?: "HIGH" | "LOW";
+  "demo_command_ids"?: Array<string>;
 }
 
 export type Message = IcdMessage;
@@ -785,6 +790,7 @@ export interface MessagesMetadata {
   "candidateLimit"?: number;
   "staleHitsDropped"?: number;
   "tookMs"?: number;
+  "arrivalNetworks"?: Record<string, Array<"HIGH" | "LOW">>;
 }
 
 export interface MessagesResults {
@@ -945,6 +951,7 @@ export interface SettingsApiSelectSuggestion {
 
 export interface SettingsApiTimezone {
   "timezone": string;
+  "deskNetwork"?: "HIGH" | "LOW" | "ALL" | null;
 }
 
 export interface SettingsApiUsersRequest {
@@ -1454,6 +1461,77 @@ export interface WatchContextResponse {
   "defaultsSource": string;
 }
 
+export interface XnetPayload {
+  "shipId": string;
+  "count": number;
+  "highestPrecedence": "FLASH" | "IMMEDIATE" | "PRIORITY" | "ROUTINE" | "not stated";
+  "firstWaitingAt": string;
+  "latestWaitingAt": string;
+}
+
+export interface XnetNotice {
+  "id": string;
+  "version": number;
+  "payload": XnetPayload;
+  "sentAt": string;
+  "clearedAt": string | null;
+  "acknowledgedAt": string | null;
+  "unread": boolean;
+}
+
+export interface XnetAcknowledge {
+  "shipId": string;
+  "id": string;
+  "version": number;
+}
+
+export interface XnetSource {
+  "key": CommonMessageKey;
+}
+
+export interface XnetOpened {
+  "copied": boolean;
+}
+
+export interface XnetStatus {
+  "shipId": string;
+  "sentAt": string;
+  "clearedAt": string | null;
+  "version": number;
+  "acknowledgements": Array<{ "username": string; "at": string; "version": number; }>;
+}
+
+export interface XnetNotices {
+  "items": Array<XnetNotice>;
+}
+
+export interface XnetHistory {
+  "items": Array<XnetStatus>;
+}
+
+export interface XnetWaiting {
+  "at": string;
+  "precedence": "ROUTINE" | "PRIORITY" | "IMMEDIATE" | "FLASH" | null;
+  "copied_at": string | null;
+}
+
+export interface XnetEpisode {
+  "id": string;
+  "sent_at": string;
+  "cleared_at": string | null;
+  "version": number;
+  "members": Record<string, XnetWaiting>;
+  "acknowledgements": Record<string, { "username": string; "at": string; "version": number; }>;
+}
+
+export interface XnetShipLog {
+  "episodes": Array<XnetEpisode>;
+}
+
+export interface XnetCopy {
+  "at": string;
+}
+
 export interface HttpOperations {
   "GET /__ark/mock-roles": { input: undefined; output: CommonRoles };
   "GET /__ark/mock-whoami": { input: undefined; output: CommonIdentity };
@@ -1508,6 +1586,10 @@ export interface HttpOperations {
   "POST /api/v1/summary": { input: SummaryRequest; output: SummaryResponse };
   "POST /api/v1/watch-context/get": { input: WatchContextGet; output: WatchContextResponse };
   "POST /api/v1/watch-context/update": { input: WatchContextUpdate; output: WatchContextResponse };
+  "POST /api/v1/xnet/acknowledge": { input: XnetAcknowledge; output: CommonSaved };
+  "POST /api/v1/xnet/list": { input: CommonEmpty; output: XnetNotices };
+  "POST /api/v1/xnet/message": { input: XnetSource; output: XnetHistory };
+  "POST /api/v1/xnet/opened": { input: XnetSource; output: XnetOpened };
   "POST /auth/logout": { input: undefined; output: CommonSignedOut };
   "POST /auth/refresh": { input: undefined; output: CommonSession };
 }

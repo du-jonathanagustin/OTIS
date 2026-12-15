@@ -1,3 +1,4 @@
+import { useSettings } from "./settings-data";
 import { sessionFetch } from "./session-access";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { readJson, sourceScopeKey } from "./source-data";
@@ -50,6 +51,7 @@ export async function notificationRequest<T>(
 }
 export function useNotifications(identity: string) {
   const { session } = useSession();
+  const {deskNetwork} = useSettings();
   return useInfiniteQuery({
     queryKey: [
       "notifications",
@@ -57,6 +59,7 @@ export function useNotifications(identity: string) {
       "list",
       session?.user?.id ?? "anonymous",
       sourceScopeKey(session),
+      ...(deskNetwork ? [deskNetwork] : []),
     ],
     initialPageParam: null as number | null,
     queryFn: ({ pageParam, signal }) =>
@@ -71,6 +74,7 @@ export function useNotifications(identity: string) {
 }
 export function useNotificationMembers(identity: string, id?: number) {
   const { session } = useSession();
+  const {deskNetwork} = useSettings();
   return useInfiniteQuery({
     queryKey: [
       "notifications",
@@ -79,6 +83,7 @@ export function useNotificationMembers(identity: string, id?: number) {
       id,
       session?.user?.id ?? "anonymous",
       sourceScopeKey(session),
+      ...(deskNetwork ? [deskNetwork] : []),
     ],
     initialPageParam: null as number | null,
     queryFn: ({ pageParam, signal }) =>

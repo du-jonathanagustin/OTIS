@@ -60,7 +60,7 @@ export function AccountProfileProvider({ children }: { children: ReactNode }) {
     client.setQueryData<AccountSession>(profileKey, (current) =>
       current ? { ...current, settings: saved } : current
     );
-    client.setQueryData(["settings", "preferences"], { timezone: saved.timezone });
+    client.setQueryData(["settings", "preferences"], (current?: object) => ({ ...current, timezone: saved.timezone }));
   }
   async function logout() {
     const response = await fetch("/auth/logout", { method: "POST", credentials: "same-origin" });

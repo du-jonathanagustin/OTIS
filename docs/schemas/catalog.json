@@ -214,6 +214,22 @@
       "input": "urn:otis:contracts:1.0.0:watch-context#/$defs/Update",
       "output": "urn:otis:contracts:1.0.0:watch-context#/$defs/Response"
     },
+    "POST /api/v1/xnet/acknowledge": {
+      "input": "urn:otis:contracts:1.0.0:xnet#/$defs/Acknowledge",
+      "output": "urn:otis:contracts:1.0.0:common#/$defs/Saved"
+    },
+    "POST /api/v1/xnet/list": {
+      "input": "urn:otis:contracts:1.0.0:common#/$defs/Empty",
+      "output": "urn:otis:contracts:1.0.0:xnet#/$defs/Notices"
+    },
+    "POST /api/v1/xnet/message": {
+      "input": "urn:otis:contracts:1.0.0:xnet#/$defs/Source",
+      "output": "urn:otis:contracts:1.0.0:xnet#/$defs/History"
+    },
+    "POST /api/v1/xnet/opened": {
+      "input": "urn:otis:contracts:1.0.0:xnet#/$defs/Source",
+      "output": "urn:otis:contracts:1.0.0:xnet#/$defs/Opened"
+    },
     "POST /auth/logout": {
       "input": null,
       "output": "urn:otis:contracts:1.0.0:common#/$defs/SignedOut"
@@ -231,7 +247,9 @@
     "backend/config/watchdesk-demo.json": "urn:otis:contracts:1.0.0:demo-catalog",
     "backend/search/model.json": "urn:otis:contracts:1.0.0:search-model",
     "deploy/uds/versions.json": "urn:otis:contracts:1.0.0:uds-versions",
-    "deploy/uds/profiles/local-arm64.json": "urn:otis:contracts:1.0.0:uds-profile"
+    "deploy/uds/profiles/local-arm64.json": "urn:otis:contracts:1.0.0:uds-profile",
+    "backend/config/xnet-high.json": "urn:otis:contracts:1.0.0:intake-config",
+    "backend/config/xnet-low.json": "urn:otis:contracts:1.0.0:intake-config"
   },
   "cli": {
     "status": "urn:otis:contracts:1.0.0:custody#/$defs/Status",
@@ -266,6 +284,7 @@
     "urn:parse-command:icd:1.4.0:types": "types.schema.json",
     "urn:otis:contracts:1.0.0:uds-profile": "uds-profile.schema.json",
     "urn:otis:contracts:1.0.0:uds-versions": "uds-versions.schema.json",
-    "urn:otis:contracts:1.0.0:watch-context": "watch-context.schema.json"
+    "urn:otis:contracts:1.0.0:watch-context": "watch-context.schema.json",
+    "urn:otis:contracts:1.0.0:xnet": "xnet.schema.json"
   }
 }

@@ -132,7 +132,11 @@ impl Journal {
         // Projection identity is body + revision. Bind applicability before any
         // mailbox starts writing so two sources cannot reuse a revision differently.
         bind_source_routing(&store, c)?;
-        let wanted = json!({"host":c.host,"port":c.port,"username":c.username,"mailbox":c.mailbox,"revision":c.revision});
+        let mut wanted = json!({"host":c.host,"port":c.port,"username":c.username,"mailbox":c.mailbox,"revision":c.revision});
+        if let Some(network) = c.arrival_network {
+            wanted["arrival_network"] = json!(network);
+            wanted["demo_command_ids"] = json!(c.demo_command_ids);
+        }
         store.update("mailbox_identity", &c.account_id, |old| {
             if let Some(old) = old {
                 if old.payload != wanted {
@@ -245,6 +249,9 @@ impl Journal {
                 &key,
                 json!({"validity":r.validity,"uid":r.uid,"size":r.size,"raw":r.raw.map(|b|STANDARD.encode(b)),"raw_hash":hash,"received_at":r.received_at,"server_received_at":r.server_received_at,"attempts":0,"code":r.code,"events":[],"audit":[],"audit_state":"pending"}),
             );
+            if let Some(network) = c.arrival_network {
+                row.payload["arrival_network"] = json!(network);
+            }
             row.owner = c.account_id.clone();
             row.state = r.state.into();
             row.order = self.store.next("receipts")?;
@@ -417,7 +424,17 @@ impl Journal {
         if core.id != message_id(&email.body) {
             return Err(IntakeError("body_identity"));
         }
-        if core.revision != c.revision || core.command_ids != c.command_ids_for(&email.body)? {
+        let envelope = if c.arrival_network.is_some() {
+            crate::network::envelope(&job.raw, c.mime, &c.demo_command_ids)?
+        } else {
+            Default::default()
+        };
+        let expected = if c.arrival_network.is_some() {
+            envelope.command_ids.clone()
+        } else {
+            c.command_ids_for(&email.body)?
+        };
+        if core.revision != c.revision || core.command_ids != expected {
             return Err(IntakeError("source_routing_projection_mismatch"));
         }
         core.validate()
@@ -437,9 +454,11 @@ impl Journal {
                 .map_err(|_| IntakeError("projection_json"))?
                 .len();
         self.capacity(c, extra as u64, 0)?;
+        let arrival = json!({"received_at":job.server_received_at.as_deref().unwrap_or(&job.received_at),"precedence":envelope.precedence,"command_ids":envelope.command_ids});
         let projection=self.store.update("projection",&key,|old| {
             if let Some(old)=old {
                 let mut row=old.clone();
+                crate::network::record_arrival(&mut row, c.arrival_network, &arrival)?;
                 let previous_subject=row.payload["selected_subject"].as_str();
                 let conflict=row.payload["subject_conflict"]==true || previous_subject!=email.subject.as_deref();
                 let old_time=row.payload["selected_received_at"].as_str().map(str::to_owned);
@@ -447,11 +466,14 @@ impl Journal {
                 let mut selected:Message=serde_json::from_value(row.payload["core"].clone()).map_err(|_|parse_command_state::Error("state_record"))?;
                 if select {selected.subject=parse_command_parser_api::display_subject(email.subject.as_deref()).map(str::to_owned);row.order=job.sequence;row.payload["selected_received_at"]=json!(job.server_received_at);row.payload["selected_subject"]=json!(email.subject);}
                 for (flag,active) in [("subject_conflict",conflict),("subject_order_review",job.server_received_at.is_none() || old_time.is_none())] {if active && !selected.review_flags.iter().any(|f|f==flag) {selected.review_flags.push(flag.into());}}
+                // The first accepted body and revision retain their original applicability.
+                // A duplicate arriving on another desk must never expand it.
                 let value=serde_json::to_value(selected).map_err(|_|parse_command_state::Error("state_record"))?;
                 if row.payload["core"]!=value {row.state="pending".into();row.payload["core"]=value;}
                 row.payload["subject_conflict"]=json!(conflict);row.bytes=row.payload.to_string().len() as u64;Ok(row)
             } else {
                 let mut row=Record::new("projection",&key,json!({"core":core,"audits":audit,"first_receipt":job.receipt_id,"selected_subject":email.subject,"selected_received_at":job.server_received_at,"subject_conflict":false}));
+                crate::network::record_arrival(&mut row, c.arrival_network, &arrival)?;
                 row.state="pending".into();row.source=key.clone();row.order=job.sequence;row.bytes=row.payload.to_string().len() as u64;Ok(row)
             }
         })?;
@@ -490,6 +512,9 @@ impl Journal {
         row.payload["code"] = Value::Null;
         row.payload["subject"] = json!(email.subject);
         row.payload["metadata"] = json!(email.metadata);
+        if c.arrival_network.is_some() {
+            row.payload["source_envelope"] = json!(envelope);
+        }
         row.payload["audit"] = json!(receipt_audits);
         row.payload["audit_state"] = json!("pending");
         row.flags.push("audit_pending".into());

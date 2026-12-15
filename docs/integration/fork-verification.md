@@ -1,6 +1,6 @@
 # OTIS fork verification
 
-The local check on 2026-12-15 used upstream `02bd9ae` and the fork with the watch catch-up changes.
+The local check on 2026-12-15 used upstream `02bd9ae` and the fork with the watch and two-desk changes.
 These results cover the Rust service and React client with synthetic data.
 They do not constitute production acceptance or close any upstream tickets.
 
@@ -18,12 +18,12 @@ They do not constitute production acceptance or close any upstream tickets.
 
 ## Evidence and repeatability
 
-- The UI suite passed 277 tests. Both TypeScript checks passed. The workspace
-  Rust suite plus separately selected isolated OpenSearch tests passed 179 tests.
+- The UI suite passed 284 tests. Both TypeScript checks passed. The workspace
+  Rust suite plus separately selected isolated OpenSearch tests passed 192 tests.
   Four optional source-corpus checks require external fixtures. Generated
   documentation examples marked ignored were excluded.
-- The [schema checks](../schemas/README.md) covered 27 resources, 55 JSON HTTP
-  operations, ten Connect methods, 61 example cases and 22 live reads.
+- The [schema checks](../schemas/README.md) covered 28 resources, 59 JSON HTTP
+  operations, ten Connect methods, 71 example cases and 23 live reads.
   The generated files were checked for drift. The application types and
   behavioral interfaces have [different owners](ports-and-adapters.md).
 - The [delivery check](combined-stack.md#local-delivery-check) exercised
@@ -45,6 +45,12 @@ They do not constitute production acceptance or close any upstream tickets.
   followed the lifecycle link to the matching original message. Base and overlay Compose configurations
   parsed successfully. The optional multi-container calendar overlay still
   needs a deployment run.
+- The [two-desk test](xnet-notices.md) for [#32](https://github.com/fleethacker/OTIS/pull/32)
+  delivered three synthetic messages through a loopback SMTP relay and two
+  disposable IMAP servers. Search, source filtering, notification privacy,
+  acknowledgement, clearance and history passed. Chromium also checked desk
+  switching and the cleared notice details. Both Compose overlays parsed.
+  The Docker Mailserver overlay still needs an end-to-end run.
 - The Python suites passed 56 tests. The UDS validation command checked 18
   rendered objects. No live Kubernetes, identity provider or Exchange tenant
   was exercised. The standalone Ark CLI was unavailable. The exported pipeline
@@ -56,9 +62,6 @@ They do not constitute production acceptance or close any upstream tickets.
   revision workflow and personnel planning. It overlaps current lifecycle,
   station assignments, source caches and calendar rendering. The existing
   app does not provide the full review and rescheduling workflow.
-- [#32](https://github.com/fleethacker/OTIS/pull/32) proposes fictional desk
-  notifications. Its demo filters do not define authorization. Any integration
-  must retain current command scope on reads, counts and acknowledgements.
 
 A merge preview against the fork found overlapping changes across these proposals. The
 Windows appearance and source-set reader already exist on main. Archive uploads

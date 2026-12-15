@@ -113,6 +113,12 @@ impl Config {
             &search,
             &intake.opensearch_url,
         )?;
+        if (intake.arrival_network.is_some()
+            || std::env::var_os("PARSE_COMMAND_ADDITIONAL_MAILBOX_CONFIGS").is_some())
+            && (profile != "local" || auth.mode != "local_demo" || intake.arrival_network.is_none())
+        {
+            return Err(Error::config("Fictional mailboxes require a local demo"));
+        }
         let demo_calendar = DemoCalendar::from_values(
             &get("PARSE_COMMAND_DEMO_CALENDAR_ENABLED", ""),
             &get("PARSE_COMMAND_DEMO_CALENDAR_URL", ""),

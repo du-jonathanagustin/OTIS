@@ -614,7 +614,8 @@ async fn demo_reset_is_caller_scoped_and_moves_the_current_session_boundary() {
     assert_eq!(status, 200, "{reply}");
     let hour: u32 = reply["since"].as_str().unwrap()[11..13].parse().unwrap();
     assert!(
-        reply["since"].as_str().unwrap().ends_with(":00:00.000Z") && hour % 4 == 0,
+        reply["since"].as_str().unwrap().ends_with(":00:00.000Z")
+            && matches!(hour, 0 | 4 | 8 | 12 | 16 | 20),
         "{reply}"
     );
     support::cleanup(&store).await;

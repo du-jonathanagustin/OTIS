@@ -106,14 +106,38 @@ impl App {
         self.station_message(key, &effective).await?;
         Ok(())
     }
-    pub async fn execute(&self, op: &str, mut request: ReadRequest, owner: &str) -> Result<Value> {
+    pub async fn execute(&self, op: &str, request: ReadRequest, owner: &str) -> Result<Value> {
+        let decorate =
+            self.config.intake.arrival_network.is_some() && request.dataset == Dataset::Canonical;
+        let mut value = self.execute_inner(op, request, owner).await?;
+        if decorate {
+            crate::xnet::view::decorate(&self.custody, &mut value).await?;
+        }
+        Ok(value)
+    }
+    async fn execute_inner(
+        &self,
+        op: &str,
+        mut request: ReadRequest,
+        owner: &str,
+    ) -> Result<Value> {
         let mut filters = if op == "timeline" && request.dataset == Dataset::Canonical {
-            let roster = crate::commands::catalog(self.config.intake.demo_fixture_assignments)?;
+            let roster = crate::commands::catalog(
+                self.config.intake.demo_fixture_assignments
+                    || self.config.intake.arrival_network.is_some(),
+            )?;
             request.filters.timeline_validate(&roster.commands)?
         } else {
             request.filters.validate()?
         };
         let effective = crate::station::effective_scope(self.store()?, owner).await?;
+        if self.config.intake.arrival_network.is_some()
+            && request.dataset == Dataset::Canonical
+            && matches!(op, "list" | "options" | "search" | "timeline" | "similar")
+        {
+            crate::xnet::view::apply(&self.private.state, &self.custody, owner, &mut filters)
+                .await?;
+        }
         if request.dataset == Dataset::Legacy {
             if effective.assigned_commands.is_some()
                 || effective.message_types.is_some()
@@ -831,7 +855,10 @@ impl App {
         let mut items = Vec::new();
         let mut review = Vec::new();
         let mut messages = Vec::new();
-        let roster = crate::commands::catalog(self.config.intake.demo_fixture_assignments)?;
+        let roster = crate::commands::catalog(
+            self.config.intake.demo_fixture_assignments
+                || self.config.intake.arrival_network.is_some(),
+        )?;
         {
             let store = self.store()?;
             for hit in hits.iter().take(100) {

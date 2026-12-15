@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:otis:contracts:1.0.0:xnet",
+  "title": "Local fictional mailbox notices and acknowledgements",
+  "x-version": "1.0.0",
+  "$comment": "Select the named definition for the operation in catalog.json.",
+  "$defs": {
+    "Payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shipId", "count", "highestPrecedence", "firstWaitingAt", "latestWaitingAt"],
+      "properties": {
+        "shipId": {"type": "string", "minLength": 1, "maxLength": 120},
+        "count": {"type": "integer", "minimum": 1, "maximum": 2000},
+        "highestPrecedence": {"enum": ["FLASH", "IMMEDIATE", "PRIORITY", "ROUTINE", "not stated"]},
+        "firstWaitingAt": {"type": "string", "format": "date-time"},
+        "latestWaitingAt": {"type": "string", "format": "date-time"}
+      }
+    },
+    "Notice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "payload", "sentAt", "clearedAt", "acknowledgedAt", "unread"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "version": {"type": "integer", "minimum": 1},
+        "payload": {"$ref": "#/$defs/Payload"},
+        "sentAt": {"type": "string", "format": "date-time"},
+        "clearedAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "acknowledgedAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "unread": {"type": "boolean"}
+      }
+    },
+    "Acknowledge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shipId", "id", "version"],
+      "properties": {
+        "shipId": {"type": "string", "maxLength": 120, "minLength": 1},
+        "id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "version": {"type": "integer", "minimum": 1}
+      }
+    },
+    "Source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key"],
+      "properties": {"key": {"$ref": "urn:otis:contracts:1.0.0:common#/$defs/MessageKey"}}
+    },
+    "Opened": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["copied"],
+      "properties": {"copied": {"type": "boolean"}}
+    },
+    "Status": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shipId", "sentAt", "clearedAt", "version", "acknowledgements"],
+      "properties": {
+        "shipId": {"type": "string", "maxLength": 120, "minLength": 1},
+        "sentAt": {"type": "string", "format": "date-time"},
+        "clearedAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "version": {"type": "integer", "minimum": 1},
+        "acknowledgements": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["username", "at", "version"],
+            "properties": {
+              "username": {"type": "string", "maxLength": 120},
+              "at": {"type": "string", "format": "date-time"},
+              "version": {"type": "integer", "minimum": 1}
+            }
+          },
+          "maxItems": 500
+        }
+      }
+    },
+    "Notices": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {"items": {"type": "array", "items": {"$ref": "#/$defs/Notice"}}}
+    },
+    "History": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {"items": {"type": "array", "items": {"$ref": "#/$defs/Status"}}}
+    },
+    "Waiting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "precedence", "copied_at"],
+      "properties": {
+        "at": {"type": "string", "format": "date-time"},
+        "precedence": {"anyOf": [{"enum": ["ROUTINE", "PRIORITY", "IMMEDIATE", "FLASH"]}, {"type": "null"}]},
+        "copied_at": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]}
+      }
+    },
+    "Episode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "sent_at", "cleared_at", "version", "members", "acknowledgements"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "sent_at": {"type": "string", "format": "date-time"},
+        "cleared_at": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "version": {"type": "integer", "minimum": 1},
+        "members": {"type": "object", "additionalProperties": {"$ref": "#/$defs/Waiting"}, "maxProperties": 2000},
+        "acknowledgements": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["username", "at", "version"],
+            "properties": {
+              "username": {"type": "string", "maxLength": 120},
+              "at": {"type": "string", "format": "date-time"},
+              "version": {"type": "integer", "minimum": 1}
+            }
+          },
+          "maxProperties": 500
+        }
+      }
+    },
+    "ShipLog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["episodes"],
+      "properties": {"episodes": {"type": "array", "items": {"$ref": "#/$defs/Episode"}, "maxItems": 256}}
+    },
+    "Copy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at"],
+      "properties": {"at": {"type": "string", "format": "date-time"}}
+    }
+  }
+}

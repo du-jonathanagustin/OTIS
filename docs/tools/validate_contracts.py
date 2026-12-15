@@ -153,9 +153,11 @@ def live(contracts, port):
                  "api/v1/account/commands", "api/v1/source/status", "api/v1/recommendations",
                  "api/v1/message-drafts"):
         check("GET /" + path)
-    for path in ("settings/get", "settings/preferences", "watch-context/get",
+    for path in ("settings/get", "watch-context/get",
                  "notifications/list", "commands/list", "messages/options"):
         check("POST /api/v1/" + path, {})
+    if check("POST /api/v1/settings/preferences", {}).get("deskNetwork"):
+        check("POST /api/v1/xnet/list", {})
     check("POST /api/v1/changes/list", {"since": "2026-01-01T00:00:00Z", "until": "2026-01-02T00:00:00Z"})
     check("POST /api/v1/messages/timeline", {"from": "2026-01-01T00:00:00Z", "to": "2026-01-02T00:00:00Z"})
     check("POST /api/v1/messages/search", {"query": "library", "mode": "keyword"})

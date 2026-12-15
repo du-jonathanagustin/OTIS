@@ -1,3 +1,4 @@
+import { useSettings } from "./settings-data";
 import { sessionFetch } from "./session-access";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -89,6 +90,7 @@ export interface MessageHeader {
   issuedAt?: string;
 }
 export interface SourceMeta {
+  arrivalNetworks?: Record<string, ("HIGH" | "LOW")[]>;
   messageHeaders?: Record<string, MessageHeader>;
   dataset?: Dataset;
   currentPageToken?: string;
@@ -222,6 +224,7 @@ export async function readJson(response: Response) {
 export function useSource(operation: string, request: SourceRequest, enabled = true) {
   const settings = useAccountSettings();
   const { session } = useSession();
+  const {deskNetwork} = useSettings();
   const result = useQuery({
     queryKey: [
       "parse-command-source",
@@ -229,6 +232,7 @@ export function useSource(operation: string, request: SourceRequest, enabled = t
       request,
       session?.user?.id ?? "anonymous",
       sourceScopeKey(session),
+      ...(deskNetwork ? [deskNetwork] : []),
     ],
     queryFn: ({ signal }) => readSource(operation, request, signal),
     enabled,

@@ -109,7 +109,23 @@ impl Service {
                         release_to: Vec::new(),
                         status: parse_command_types::SecurityStatus::Unvalidated,
                     });
-            let command_ids = self.config.command_ids_for(&email.body)?;
+            let command_ids = if self.config.arrival_network.is_some() {
+                match crate::network::envelope(
+                    &job.raw,
+                    self.config.mime,
+                    &self.config.demo_command_ids,
+                ) {
+                    Ok(envelope) => envelope.command_ids,
+                    Err(error) => {
+                        self.journal
+                            .quarantine(&job.receipt_id, "quarantined", error.0)?;
+                        done += 1;
+                        continue;
+                    }
+                }
+            } else {
+                self.config.command_ids_for(&email.body)?
+            };
             let context = ParseContext {
                 revision: &self.config.revision,
                 recorded_at: &at,

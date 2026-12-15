@@ -64,6 +64,7 @@ pub fn router(app: Arc<App>) -> axum::Router {
         .route("/api/v1/briefing/commands", get(crate::briefing::commands))
         .route("/api/v1/account/commands", get(crate::briefing::commands))
         .route("/api/v1/commands/list", post(crate::commands::list))
+        .route("/api/v1/xnet/{operation}", post(crate::xnet::handle))
         .route("/api/v1/changes/list", post(crate::changes::list))
         .route("/api/v1/changes/review", post(crate::changes::review))
         .route(

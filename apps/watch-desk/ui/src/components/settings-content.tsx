@@ -12,6 +12,7 @@ import {
 } from "./settings-data";
 import { commandName, useCommands } from "./command-roster";
 import { UNASSIGNED } from "./ship-calendars";
+import { DeskPreference } from "./xnet-notices";
 import { WatchSuggestions } from "./watch-suggestions";
 import { DemoReset } from "./watch-demo-reset";
 /** Comma- or space-separated Zulu times, normalized to the stored ascending list. */
@@ -157,7 +158,7 @@ export function SettingsContent({
               e.preventDefault();
               void run(async () => {
                 await settingsRequest("save-preferences", { timezone: zone });
-                client.setQueryData(["settings", "preferences"], { timezone: zone });
+                await client.invalidateQueries({ queryKey: ["settings", "preferences"] });
               }, "Saved");
             }}
           >
@@ -189,6 +190,7 @@ export function SettingsContent({
           </form>
         </>
       )}
+      {(tab === "preferences" || (!includePreferences && tab === "command")) && <DeskPreference />}
       {(tab === "preferences" || (!includePreferences && tab === "command")) && roster.data?.assignmentEnabled === true && <DemoReset />}
       {tab === "command" && (
         <form
