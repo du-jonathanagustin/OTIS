@@ -124,18 +124,24 @@ test("portalled drafts hide during revalidation and resume only for the same acc
   }
   const view = renderWithProviders(
     <AuthGate>
+      <section aria-label="Inline draft">Private inline content</section>
       <PrivateDialog />
     </AuthGate>
   );
   try {
     await view.findByRole("dialog", { name: "Private draft" });
+    expect(view.getByRole("region", { name: "Inline draft" }).textContent).toBe(
+      "Private inline content"
+    );
     fireEvent.change(view.getByLabelText("Draft text"), {
       target: { value: "First user's draft" },
     });
     fireEvent(window, new Event("focus"));
     expect(view.queryByRole("dialog")).toBeNull();
+    expect(view.queryByRole("region", { name: "Inline draft" })).toBeNull();
     expect(view.getByRole("status").textContent).toBe("Signing in…");
     await act(async () => resolveCheck?.(response("a")));
+    expect(await view.findByRole("region", { name: "Inline draft" })).toBeTruthy();
     await view.findByRole("dialog", { name: "Private draft" });
     expect((view.getByLabelText("Draft text") as HTMLInputElement).value).toBe(
       "First user's draft"
@@ -293,3 +299,30 @@ test("a current session can refresh after a 401 before showing private content",
     fetch.mockRestore();
   }
 });
+
+for (const field of ["expiresAt", "sessionExpiresAt"]) {
+  test(`expired ${field} keeps private content hidden`, async () => {
+    const now = Math.floor(Date.now() / 1000);
+    const fetch = spyOn(globalThis, "fetch").mockImplementation(async () =>
+      Response.json({
+        scope: "a".repeat(64),
+        mode: "oidc",
+        expiresAt: now + 120,
+        sessionExpiresAt: now + 900,
+        [field]: now - 1,
+      })
+    );
+    const view = renderWithProviders(
+      <AuthGate>
+        <p>Private messages</p>
+      </AuthGate>
+    );
+    try {
+      expect((await view.findByRole("alert")).textContent).toBe("Sign-in unavailable.");
+      expect(view.queryByText("Private messages")).toBeNull();
+    } finally {
+      view.unmount();
+      fetch.mockRestore();
+    }
+  });
+}
