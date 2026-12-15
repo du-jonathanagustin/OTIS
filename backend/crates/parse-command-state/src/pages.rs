@@ -15,6 +15,7 @@ pub struct StatePages {
     size: usize,
     order: PageOrder,
     after: Option<Value>,
+    finished: bool,
 }
 
 impl StatePages {
@@ -23,6 +24,7 @@ impl StatePages {
             size,
             order,
             after: None,
+            finished: false,
         }
     }
 
@@ -62,6 +64,10 @@ impl StatePages {
     /// Validate the whole page before consumers write output or mutate records.
     /// An empty page after an exact multiple of the page size finishes the scan.
     pub fn advance<'a>(&mut self, response: &'a Value) -> Result<(&'a [Value], bool)> {
+        // Never restart a completed scan at the beginning of the index.
+        if self.finished {
+            return Err(Error("state_finished"));
+        }
         let hits = response["hits"]["hits"]
             .as_array()
             .ok_or(Error("state_hits"))?;
@@ -76,8 +82,11 @@ impl StatePages {
             }
             previous = Some(cursor);
         }
-        self.after = hits.last().map(|hit| hit["sort"].clone());
-        Ok((hits, hits.len() == self.size))
+        self.finished = hits.len() < self.size;
+        if let Some(hit) = hits.last() {
+            self.after = Some(hit["sort"].clone());
+        }
+        Ok((hits, !self.finished))
     }
 }
 
@@ -106,7 +115,16 @@ mod tests {
         assert_eq!(scan.query(json!({}))["search_after"], json!([1, "b"]));
         assert_eq!(scan.advance(&rows).unwrap_err(), Error("state_cursor"));
         assert!(!scan.advance(&page(json!([[2, "a"]]))).unwrap().1);
-        assert!(!scan.advance(&page(json!([]))).unwrap().1);
+        assert_eq!(
+            scan.advance(&page(json!([]))).unwrap_err(),
+            Error("state_finished")
+        );
+
+        let mut exact = StatePages::new(2, PageOrder::OldestFirst);
+        assert!(exact.advance(&rows).unwrap().1);
+        assert!(!exact.advance(&page(json!([]))).unwrap().1);
+        assert_eq!(exact.query(json!({}))["search_after"], json!([1, "b"]));
+        assert_eq!(exact.advance(&rows).unwrap_err(), Error("state_finished"));
     }
 
     #[test]
