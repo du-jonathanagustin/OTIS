@@ -478,6 +478,8 @@ main:has(.calendar-page) { flex: 1; width: 100%; min-height: 0; padding: 16px 32
 .message-viewer .message-reader > header { padding-right: 24px; }
 .message-viewer > p[role="status"], .message-viewer > [role="alert"] { padding: 24px; }
 
+/* Keep the footer below the initial viewport while messages load. */
+main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
 /* Search controls and compact count/paging subtitle stay outside the cards. */
 .popover-panel[data-align="end"] { left: auto; right: 0; }
 .message-search-toolbar { width: min(100%, 72rem); margin-inline: auto; padding-inline: clamp(12px, 3vw, 40px); flex-wrap: wrap; align-items: center; gap: 12px; }
@@ -493,6 +495,7 @@ main:has(.calendar-page) { flex: 1; width: 100%; min-height: 0; padding: 16px 32
 .message-sort-menu { display: flex; flex-direction: column; align-items: stretch; gap: 3px; min-width: 220px; }
 .message-sort-menu .btn { justify-content: space-between; white-space: nowrap; }
 .message-search-summary, .message-search-summary nav { display: flex; align-items: center; gap: 4px; }
+.message-search-summary > [role="status"] { min-width: 12ch; font-variant-numeric: tabular-nums; }
 .message-search-summary { margin-top: 3px; color: var(--color-bc-muted); font-size: 11px; }
 .message-search-summary nav .btn { width: 22px; height: 22px; min-height: 22px; padding: 3px; }
 .message-search-summary svg { width: 13px; height: 13px; }

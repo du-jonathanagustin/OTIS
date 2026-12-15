@@ -1,5 +1,5 @@
 import { Link, Outlet } from "react-router-dom";
-import otisIcon from "../assets/otis/otis-logo.png";
+import otisIcon from "../assets/otis/otis-favicon.png";
 import { WatchContextHeader } from "./watch-context-header";
 import { StationAssignmentNotice } from "./station-assignment";
 import { HeaderClock } from "./header-clock";

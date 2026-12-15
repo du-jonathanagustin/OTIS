@@ -21,7 +21,7 @@ COPY scripts/bind-tools.ts ./scripts/bind-tools.ts
 # framework and lockfiles unchanged; no installed Ark CLI is needed to package.
 RUN ln -s /opt/ark-toolchain/node_modules ark/node_modules \
     && bun scripts/bind-tools.ts /opt/ark-toolchain \
-    && bun --no-env-file --config=ark/pipeline/bunfig.toml ark/pipeline/build-ui.ts
+    && NODE_ENV=production bun --no-env-file --config=ark/pipeline/bunfig.toml ark/pipeline/build-ui.ts
 
 FROM golang:1.27.3-bookworm AS go
 WORKDIR /src

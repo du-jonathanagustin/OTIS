@@ -9,9 +9,9 @@
   ],
   "scripts": {
     "dev": "ark run job build --watch",
-    "build": "ark run job build",
-    "build:ui": "ark run job build",
-    "build:go": "ark run job build",
+    "build": "NODE_ENV=production ark run job build",
+    "build:ui": "NODE_ENV=production ark run job build",
+    "build:go": "NODE_ENV=production ark run job build",
     "vet": "ark run job vet",
     "lint:go": "ark run job lint-go",
     "test": "ark run stage tests",
