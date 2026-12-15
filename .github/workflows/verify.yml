@@ -92,7 +92,7 @@ jobs:
           python3 scripts/ci/release.py --version "$VERSION" --output candidate
           python3 scripts/ci/release.py --version "$VERSION" --output "$RUNNER_TEMP/rebuild"
           cmp "candidate/otis-$VERSION.tgz" "$RUNNER_TEMP/rebuild/otis-$VERSION.tgz"
-          (cd candidate && sha256sum -c SHA256SUMS)
+          python3 scripts/ci/verify_candidate.py candidate --version "$VERSION" --commit "$GITHUB_SHA"
       - name: Sign build provenance for the checksum manifest
         uses: actions/attest-build-provenance@8beda2b7ed98355c0e97c0a63bec38ae472e66c4 # v4
         with:

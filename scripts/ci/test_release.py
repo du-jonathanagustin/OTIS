@@ -48,3 +48,24 @@ class ReleaseTests(unittest.TestCase):
             path.write_text(json.dumps(report))
             with self.assertRaises(ValueError):
                 release.inventory(path, "abc")
+
+    def test_chart_rejects_files_outside_root_paths_and_links(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for i, (name, kind) in enumerate([
+                    ("other/a", tarfile.REGTYPE), ("otis/../a", tarfile.REGTYPE),
+                    ("otis/link", tarfile.SYMTYPE)]):
+                raw = Path(temp) / "source.tgz"
+                with tarfile.open(raw, "w:gz") as archive:
+                    entry = tarfile.TarInfo(name)
+                    entry.type = kind
+                    archive.addfile(entry)
+                with self.assertRaises(ValueError):
+                    release.canonical_chart(raw, Path(temp) / f"{i}.tgz")
+
+    def test_rejects_wrong_inventory_format(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "bom.json"
+            path.write_text(json.dumps({"bomFormat": "unknown", "metadata": {"component": {"version": "abc"}},
+                                        "components": [{"name": "first"}]}))
+            with self.assertRaises(ValueError):
+                release.inventory(path, "abc")
