@@ -111,7 +111,9 @@ test("administrator assigns and clears a station without changing application pe
     // the saved user. Keep waitFor failures scalar: formatting a Happy DOM button
     // through the matcher can block the task queue and starve that publication.
     await waitFor(() => {
-      const button = view.queryByRole("button", { name: "Save station assignment" }) as HTMLButtonElement | null;
+      const button = view.queryByRole("button", {
+        name: "Save station assignment",
+      }) as HTMLButtonElement | null;
       expect(button?.disabled).toBe(true);
     });
     const { revision: _revision, source: _source, ...editable } = assignment;

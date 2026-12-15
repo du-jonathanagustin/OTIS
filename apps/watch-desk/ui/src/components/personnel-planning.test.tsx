@@ -108,7 +108,7 @@ function mount(session: AccountSession = testSession) {
       <QueryClientProvider client={client}>
         <PersonnelPlanning />
       </QueryClientProvider>
-    </SessionContext.Provider>,
+    </SessionContext.Provider>
   );
   return {
     view,
@@ -122,14 +122,14 @@ function mount(session: AccountSession = testSession) {
 
 test("personnel panel shows exact people, source links, collision, feasible slot and constraints", async () => {
   const fetch = spyOn(globalThis, "fetch").mockImplementation(async () =>
-    Response.json(scenario()),
+    Response.json(scenario())
   );
   const { view, cleanup } = mount();
   try {
     await waitFor(() => expect(view.getByText("Personnel conflict: P-01")).toBeTruthy());
     expect(view.getByText("Overlap: 2026-11-10 10:45–11:15 UTC")).toBeTruthy();
     expect(
-      view.getByText("Earliest feasible alternative: 2026-11-10 11:15–11:45 UTC"),
+      view.getByText("Earliest feasible alternative: 2026-11-10 11:15–11:45 UTC")
     ).toBeTruthy();
     expect(view.getByText(/Provisional assessment/)).toBeTruthy();
     expect(view.getAllByText("No setup/rest buffer declared")).toHaveLength(2);
@@ -184,28 +184,28 @@ test("saving then accepting a proposal sends versions and renders the persisted 
     client.setQueryData([family, "inactive-test-scope"], { loaded: true });
   try {
     await waitFor(() =>
-      expect(view.getByRole("button", { name: "Calculate and save proposal" })).toBeEnabled(),
+      expect(view.getByRole("button", { name: "Calculate and save proposal" })).toBeEnabled()
     );
     fireEvent.click(view.getByRole("button", { name: "Calculate and save proposal" }));
     await waitFor(() =>
-      expect(view.getByRole("button", { name: "Accept local training move" })).toBeEnabled(),
+      expect(view.getByRole("button", { name: "Accept local training move" })).toBeEnabled()
     );
     fireEvent.change(view.getByLabelText("Decision reason (optional)"), {
       target: { value: "Preserve the fixed window" },
     });
     fireEvent.click(view.getByRole("button", { name: "Accept local training move" }));
     await waitFor(() =>
-      expect(view.getByText(/Accepted local training move · coordinator/)).toBeTruthy(),
+      expect(view.getByText(/Accepted local training move · coordinator/)).toBeTruthy()
     );
     expect(
       within(view.getByRole("article", { name: "Local training" })).getByText(
-        "2026-11-10 11:15–11:45 UTC",
-      ),
+        "2026-11-10 11:15–11:45 UTC"
+      )
     ).toBeTruthy();
     expect(
       within(view.getByRole("article", { name: "Communications window" })).getByText(
-        "2026-11-10 10:30–11:15 UTC",
-      ),
+        "2026-11-10 10:30–11:15 UTC"
+      )
     ).toBeTruthy();
     expect(view.queryByText("Personnel conflict: P-01")).toBeNull();
     for (const family of related) {
@@ -249,14 +249,14 @@ test("rejecting a proposal records the decision and leaves both intervals unchan
   const { view, cleanup } = mount();
   try {
     await waitFor(() =>
-      expect(view.getByRole("button", { name: "Reject proposal" })).toBeEnabled(),
+      expect(view.getByRole("button", { name: "Reject proposal" })).toBeEnabled()
     );
     fireEvent.click(view.getByRole("button", { name: "Reject proposal" }));
     await waitFor(() => expect(view.getByText(/Rejected proposal · coordinator/)).toBeTruthy());
     expect(
       within(view.getByRole("article", { name: "Local training" })).getByText(
-        "2026-11-10 10:45–11:15 UTC",
-      ),
+        "2026-11-10 10:45–11:15 UTC"
+      )
     ).toBeTruthy();
     expect(view.getByText("Personnel conflict: P-01")).toBeTruthy();
     expect(view.queryByRole("button", { name: "Accept local training move" })).toBeNull();
@@ -303,22 +303,22 @@ test("stale acceptance displays server rejection without claiming a plan update"
     String(path).endsWith("/decide")
       ? Response.json(
           { message: "Proposal is stale; recalculate current inputs." },
-          { status: 409 },
+          { status: 409 }
         )
-      : Response.json(state),
+      : Response.json(state)
   );
   const { view, cleanup } = mount();
   try {
     await waitFor(() =>
-      expect(view.getByRole("button", { name: "Accept local training move" })).toBeEnabled(),
+      expect(view.getByRole("button", { name: "Accept local training move" })).toBeEnabled()
     );
     fireEvent.click(view.getByRole("button", { name: "Accept local training move" }));
     await waitFor(() => expect(view.getByRole("alert").textContent).toContain("Proposal is stale"));
     expect(view.queryByText(/Decision saved/)).toBeNull();
     expect(
       within(view.getByRole("article", { name: "Local training" })).getByText(
-        "2026-11-10 10:45–11:15 UTC",
-      ),
+        "2026-11-10 10:45–11:15 UTC"
+      )
     ).toBeTruthy();
   } finally {
     cleanup();
@@ -362,17 +362,17 @@ test("a failed refresh hides previously read schedules and decision controls", a
   const fetch = spyOn(globalThis, "fetch").mockImplementation(async () =>
     denied
       ? Response.json({ message: "Source access denied." }, { status: 403 })
-      : Response.json(state),
+      : Response.json(state)
   );
   const { view, cleanup } = mount();
   try {
     await waitFor(() =>
-      expect(view.getByRole("button", { name: "Accept local training move" })).toBeEnabled(),
+      expect(view.getByRole("button", { name: "Accept local training move" })).toBeEnabled()
     );
     denied = true;
     fireEvent.click(view.getByRole("button", { name: "Refresh personnel planning" }));
     await waitFor(() =>
-      expect(view.getByRole("alert").textContent).toContain("Source access denied"),
+      expect(view.getByRole("alert").textContent).toContain("Source access denied")
     );
     expect(view.queryByRole("article", { name: "Local training" })).toBeNull();
     expect(view.queryByRole("button", { name: "Accept local training move" })).toBeNull();
@@ -390,14 +390,14 @@ test("malformed planning responses fail closed without rendering schedules or de
   ];
   for (const payload of malformed) {
     const fetch = spyOn(globalThis, "fetch").mockImplementation(async () =>
-      typeof payload === "string" ? new Response(payload) : Response.json(payload),
+      typeof payload === "string" ? new Response(payload) : Response.json(payload)
     );
     const { view, cleanup } = mount();
     try {
       await waitFor(() =>
         expect(view.getByRole("alert").textContent).toContain(
-          "Personnel planning could not be checked",
-        ),
+          "Personnel planning could not be checked"
+        )
       );
       expect(view.queryByRole("article", { name: "Local training" })).toBeNull();
       expect(view.queryByRole("button", { name: "Calculate and save proposal" })).toBeNull();
@@ -420,16 +420,16 @@ test("a malformed refresh removes cached planning controls and a malformed save 
   const { view, cleanup } = mount();
   try {
     await waitFor(() =>
-      expect(view.getByRole("button", { name: "Accept local training move" })).toBeEnabled(),
+      expect(view.getByRole("button", { name: "Accept local training move" })).toBeEnabled()
     );
     fireEvent.click(view.getByRole("button", { name: "Accept local training move" }));
     await waitFor(() =>
-      expect(view.queryByRole("article", { name: "Local training" }) === null).toBe(true),
+      expect(view.queryByRole("article", { name: "Local training" }) === null).toBe(true)
     );
     expect(
       view
         .getAllByRole("alert")
-        .some((alert) => alert.textContent?.includes("could not be verified")),
+        .some((alert) => alert.textContent?.includes("could not be verified"))
     ).toBe(true);
     expect(view.queryByRole("button", { name: "Accept local training move" })).toBeNull();
     expect(view.queryByText(/Decision saved/)).toBeNull();
@@ -462,11 +462,11 @@ test("changed inputs disable stale decisions and recalculation selects a current
     expect(view.getByRole("button", { name: "Calculate and save proposal" })).toBeEnabled();
     fireEvent.click(view.getByRole("button", { name: "Calculate and save proposal" }));
     await waitFor(() =>
-      expect(view.getByRole("button", { name: "Accept local training move" })).toBeEnabled(),
+      expect(view.getByRole("button", { name: "Accept local training move" })).toBeEnabled()
     );
     expect(view.getByRole("button", { name: "Reject proposal" })).toBeEnabled();
     expect(
-      within(view.getByLabelText("Saved proposal")).getByText(/Calculated by current coordinator/),
+      within(view.getByLabelText("Saved proposal")).getByText(/Calculated by current coordinator/)
     ).toBeTruthy();
     expect(view.getByText(/Stale proposal:.*old-inputs/)).toBeTruthy();
     expect(view.queryByText(/Planning inputs changed/)).toBeNull();

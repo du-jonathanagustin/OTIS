@@ -72,15 +72,15 @@ test("VCALENDAR has CRLF, UTC timestamps, a stable UID and a 30-minute point dur
   expect(formatIcsUtc(Date.parse(base.start!))).toBe("20261105T080000Z");
   expect(calendarIcsUid(base)).toBe(calendarIcsUid({ ...base, factId: "a1" }));
   expect(calendarIcsUid({ messageKey: "a#b", factId: "c" })).not.toBe(
-    calendarIcsUid({ messageKey: "a", factId: "b#c" }),
+    calendarIcsUid({ messageKey: "a", factId: "b#c" })
   );
   expect(
     unfold(
       generateCalendarIcs(filterCalendarIcsEvents([base], { from, to }).events, {
         ...options,
         now: new Date(),
-      }),
-    ),
+      })
+    )
   ).toContain(`UID:${calendarIcsUid(base)}\r\n`);
 });
 
@@ -93,12 +93,12 @@ test("description links to the source and includes a sent DTG only if loaded", (
   const text = unfold(generate([event]));
   expect(text).toContain("CATEGORIES:USNS Tern,USS Example\\, B,communications check\r\n");
   expect(text).toContain(
-    "Source message: Demo\\, only\\; tasking\\nhttps://otis.example/messages?record=fictional-message%40r1&returnTo=%2Fcalendar%3Fdate%3D2026-11-05",
+    "Source message: Demo\\, only\\; tasking\\nhttps://otis.example/messages?record=fictional-message%40r1&returnTo=%2Fcalendar%3Fdate%3D2026-11-05"
   );
   expect(text).toContain("\\nOTIS calendar export. Verify against the source.\r\n");
   expect(text).not.toContain("Sent DTG:");
   expect(unfold(generate([{ ...base, sentDtg: "2026-11-04T17:00:00Z" }]))).toContain(
-    "Sent DTG: 2026-11-04T17:00:00Z\\n",
+    "Sent DTG: 2026-11-04T17:00:00Z\\n"
   );
 });
 
@@ -108,7 +108,7 @@ test("a series master passes its RRULE through as structured syntax, not escaped
   expect(text).toContain(`RRULE:${rule}\r\n`);
   expect(text.match(/^BEGIN:VEVENT$/gm)).toHaveLength(1);
   expect(() => generate([{ ...base, recurrenceRule: "FREQ=DAILY\r\nSUMMARY:injected" }])).toThrow(
-    "Invalid recurrence rule",
+    "Invalid recurrence rule"
   );
 });
 
@@ -132,8 +132,8 @@ test("ship and type selections intersect, multi-ship facts export once, and coun
   expect(filterCalendarIcsEvents(events, { from, to, types: new Set() }).events).toHaveLength(0);
   expect(
     filterCalendarIcsEvents(events, { from, to, ships: new Set(["unit:demo-b"]) }).events.map(
-      (event) => event.factId,
-    ),
+      (event) => event.factId
+    )
   ).toEqual(["a2"]);
 });
 
@@ -247,7 +247,7 @@ test("canonical adaptation exports bounded recurrence occurrences without duplic
         isOwnShip: false,
       },
     ],
-    "canonical",
+    "canonical"
   );
   const result = filterCalendarIcsEvents(events, { from, to });
   expect(result.events).toHaveLength(2);

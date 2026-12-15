@@ -262,58 +262,58 @@ for (const decision of ["accept", "reject"] as const) {
           <Calendar />
         </QueryClientProvider>
       </SessionContext.Provider>,
-      { route: "/calendar?date=2026-11-10&view=day" },
+      { route: "/calendar?date=2026-11-10&view=day" }
     );
     try {
       await waitFor(() =>
         expect(
-          view.getByRole("link", { name: "Communications window, source record" }),
-        ).toBeTruthy(),
+          view.getByRole("link", { name: "Communications window, source record" })
+        ).toBeTruthy()
       );
       await waitFor(() =>
-        expect(view.getByRole("button", { name: "Calculate and save proposal" })).toBeEnabled(),
+        expect(view.getByRole("button", { name: "Calculate and save proposal" })).toBeEnabled()
       );
       expect(view.getByRole("region", { name: "Message history and version review" })).toBeTruthy();
       expect(view.getByText(/Time changed:/).textContent).toContain(
-        "09:00–09:45 UTC → 2026-11-10 10:30–11:15 UTC",
+        "09:00–09:45 UTC → 2026-11-10 10:30–11:15 UTC"
       );
       const beforeSource = view.getByRole("link", { name: "Communications window, source record" });
       const sourceTitle = beforeSource.getAttribute("title");
       const sourceHref = beforeSource.getAttribute("href");
       expect(sourceTitle).toContain("10:30");
       expect(
-        view.getByRole("link", { name: "Local training, local plan" }).getAttribute("title"),
+        view.getByRole("link", { name: "Local training, local plan" }).getAttribute("title")
       ).toContain("10:45");
       expect(
-        view.getByRole("link", { name: "Local training, local plan" }).getAttribute("href"),
+        view.getByRole("link", { name: "Local training, local plan" }).getAttribute("href")
       ).toContain("#personnel-planning-heading");
       expect(
         within(view.getByRole("article", { name: "Local training" })).getByText(
-          "2026-11-10 10:45–11:15 UTC",
-        ),
+          "2026-11-10 10:45–11:15 UTC"
+        )
       ).toBeTruthy();
       fireEvent.click(view.getByRole("button", { name: "Calculate and save proposal" }));
       const label = decision === "accept" ? "Accept local training move" : "Reject proposal";
       await waitFor(() => expect(view.getByRole("button", { name: label })).toBeEnabled());
       fireEvent.click(view.getByRole("button", { name: label }));
       await waitFor(() =>
-        expect(view.getByRole("heading", { name: "Planning decision history" })).toBeTruthy(),
+        expect(view.getByRole("heading", { name: "Planning decision history" })).toBeTruthy()
       );
       const expected =
         decision === "accept" ? "2026-11-10 11:15–11:45 UTC" : "2026-11-10 10:45–11:15 UTC";
       expect(
-        within(view.getByRole("article", { name: "Local training" })).getByText(expected),
+        within(view.getByRole("article", { name: "Local training" })).getByText(expected)
       ).toBeTruthy();
       expect(
         within(view.getByRole("article", { name: "Communications window" })).getByText(
-          "2026-11-10 10:30–11:15 UTC",
-        ),
+          "2026-11-10 10:30–11:15 UTC"
+        )
       ).toBeTruthy();
       const afterSource = view.getByRole("link", { name: "Communications window, source record" });
       const localBlock = view.getByRole("link", { name: "Local training, local plan" });
       expect(localBlock.getAttribute("title")).toContain(decision === "accept" ? "11:45" : "10:45");
       expect(localBlock.getAttribute("title")).toContain(
-        "Local training plan — separately authored",
+        "Local training plan — separately authored"
       );
       expect(afterSource.getAttribute("title")).toBe(sourceTitle);
       expect(afterSource.getAttribute("href")).toBe(sourceHref);
@@ -338,7 +338,7 @@ for (const mode of ["day", "week", "month"] as const) {
     const state = planning();
     state.inputs!.events[1]!.interval = interval("11:15", "11:45");
     const fetch = spyOn(globalThis, "fetch").mockImplementation(async (input) =>
-      Response.json(String(input).endsWith("/planning/read") ? state : { messages: [], meta: {} }),
+      Response.json(String(input).endsWith("/planning/read") ? state : { messages: [], meta: {} })
     );
     const view = renderWithProviders(<Calendar />, {
       route: `/calendar?date=2026-11-10&view=${mode}`,
@@ -347,7 +347,7 @@ for (const mode of ["day", "week", "month"] as const) {
       const role = mode === "week" ? "button" : "link";
       const name = mode === "week" ? "Local training, event details" : "Local training, local plan";
       await waitFor(() =>
-        expect(view.getByRole(role, { name }).getAttribute("title")).toContain("11:45"),
+        expect(view.getByRole(role, { name }).getAttribute("title")).toContain("11:45")
       );
       expect(view.queryByRole("link", { name: "Local training, source record" })).toBeNull();
     } finally {

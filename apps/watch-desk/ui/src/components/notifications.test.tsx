@@ -60,7 +60,9 @@ test("notification action buttons retain a visible Tabler glyph, including disab
       if (unread) names.push("Mark as read: New message received");
       for (const name of names) {
         const button = view.getByRole("button", { name });
-        expect(button.querySelector('svg[aria-hidden="true"][stroke="currentColor"] path[d]')).toBeTruthy();
+        expect(
+          button.querySelector('svg[aria-hidden="true"][stroke="currentColor"] path[d]')
+        ).toBeTruthy();
       }
     } finally {
       view.unmount();
@@ -130,7 +132,9 @@ for (const dismiss of ["close", "escape", "outside", "toggle and reopen"] as con
     let saved = false;
     const fetch = spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       if (String(input).endsWith("/read")) {
-        await new Promise<void>((resolve) => { finishRead = resolve; });
+        await new Promise<void>((resolve) => {
+          finishRead = resolve;
+        });
         saved = true;
         return Response.json({ saved });
       }
@@ -154,7 +158,9 @@ for (const dismiss of ["close", "escape", "outside", "toggle and reopen"] as con
       }
       const expanded = String(dismiss === "toggle and reopen");
       expect(bell.getAttribute("aria-expanded")).toBe(expanded);
-      await act(async () => { finishRead!(); });
+      await act(async () => {
+        finishRead!();
+      });
       await waitFor(() => expect(bell.getAttribute("aria-label")).toBe("Notifications"));
       expect(view.getByLabelText("Current route").textContent).toBe("");
       expect(bell.getAttribute("aria-expanded")).toBe(expanded);

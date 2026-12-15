@@ -174,9 +174,7 @@ test("reader exposes an encoded similar link for a current source only", () => {
     <MessageReader message={create(MessageRecordSchema, { sourceMessageId: "sha256:x/y?z" })} />
   );
   const action = view.getByRole("link", { name: "Find similar messages" });
-  expect(action.getAttribute("href")).toBe(
-    "/messages?similarTo=sha256%3Ax%2Fy%3Fz"
-  );
+  expect(action.getAttribute("href")).toBe("/messages?similarTo=sha256%3Ax%2Fy%3Fz");
   expect(action.classList.contains("btn-outline")).toBe(true);
   expect(action.querySelector("svg[aria-hidden='true']")).toBeTruthy();
   view.unmount();

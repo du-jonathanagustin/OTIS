@@ -24,7 +24,7 @@ test("summary requests only the selected revision and never shows late results o
     view.rerender(<MessageSummary key="new" source="new" />);
     release(Response.json({ status: "ready", summary: { text: "Old response" } }));
     expect((await view.findByRole("link", { name: "Settings" })).getAttribute("href")).toBe(
-      "/account?settings=ai",
+      "/account?settings=ai"
     );
     expect(view.queryByText("Old response")).toBeNull();
   } finally {
@@ -44,8 +44,8 @@ test("failed generation can be retried and stored output is plain text with a tr
               model: "local-v1",
             },
           }
-        : { status: "failed" },
-    ),
+        : { status: "failed" }
+    )
   );
   try {
     const view = renderWithProviders(<MessageSummary source="sample" />);

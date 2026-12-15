@@ -105,7 +105,12 @@ export function MessageReader({ message }: { message: MessageRecord }) {
             ) : (
               <section aria-label="Raw message">
                 {message.rawText ? (
-                  <pre className="usmtf-raw" tabIndex={0} role="region" aria-label="Raw message text">
+                  <pre
+                    className="usmtf-raw"
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Raw message text"
+                  >
                     <code>{message.rawText}</code>
                   </pre>
                 ) : (

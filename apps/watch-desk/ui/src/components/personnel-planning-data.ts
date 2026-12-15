@@ -10,13 +10,13 @@ import type {
   PlanningProposal as Proposal,
   PlanningDecision as Decision,
   PlanningView as ResponseView,
-} from "../contracts.generated";
+} from "../gen/contracts";
 export type {
   PlanningInterval,
   PlanningEvent,
   PlanningInputs,
   PlanningAssessment,
-} from "../contracts.generated";
+} from "../gen/contracts";
 // Only expose the fields verified by the runtime guards below.
 export type PlanningProposal = Omit<Proposal, "inputs" | "assessment">;
 export type PlanningDecision = Omit<Decision, "rosterVersion" | "planVersion">;
@@ -56,7 +56,7 @@ function isInputs(value: unknown): value is PlanningInputs {
         typeof person.name === "string" &&
         (person.qualifications === null || strings(person.qualifications)) &&
         (person.availability === null ||
-          (Array.isArray(person.availability) && person.availability.every(isInterval))),
+          (Array.isArray(person.availability) && person.availability.every(isInterval)))
     ) &&
     Array.isArray(value.events) &&
     value.events.every(
@@ -72,7 +72,7 @@ function isInputs(value: unknown): value is PlanningInputs {
         typeof event.version === "string" &&
         typeof event.validated === "boolean" &&
         (event.bufferBeforeMinutes === null || count(event.bufferBeforeMinutes)) &&
-        (event.bufferAfterMinutes === null || count(event.bufferAfterMinutes)),
+        (event.bufferAfterMinutes === null || count(event.bufferAfterMinutes))
     ) &&
     typeof value.rules.eventId === "string" &&
     isInterval(value.rules.window) &&
@@ -99,7 +99,7 @@ function isAssessment(value: unknown): value is PlanningAssessment {
         strings(collision.eventIds) &&
         collision.eventIds.length === 2 &&
         isInterval(collision.overlap) &&
-        typeof collision.includesBuffer === "boolean",
+        typeof collision.includesBuffer === "boolean"
     ) &&
     (value.alternative === null || isInterval(value.alternative)) &&
     strings(value.explanation) &&
@@ -129,7 +129,7 @@ export function isPlanningView(value: unknown): value is PlanningView {
         ["pending", "accepted", "rejected"].includes(String(proposal.status)) &&
         isInterval(proposal.alternative) &&
         typeof proposal.createdAt === "string" &&
-        typeof proposal.actor === "string",
+        typeof proposal.actor === "string"
     ) &&
     Array.isArray(value.decisions) &&
     value.decisions.every(
@@ -140,7 +140,7 @@ export function isPlanningView(value: unknown): value is PlanningView {
         typeof decision.actor === "string" &&
         typeof decision.recordedAt === "string" &&
         typeof decision.inputVersion === "string" &&
-        typeof decision.reason === "string",
+        typeof decision.reason === "string"
     )
   );
 }

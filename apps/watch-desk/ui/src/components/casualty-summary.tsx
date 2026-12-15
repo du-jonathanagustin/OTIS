@@ -29,11 +29,13 @@ export function CasualtySummary({ message }: { message: MessageRecord }) {
       <div className="usmtf-set-fields">
         {labels.map(([label, key]) => {
           const field = value[key];
-          return typeof field === "string" && (
-            <dl key={key}>
-              <dt>{label}</dt>
-              <dd>{field}</dd>
-            </dl>
+          return (
+            typeof field === "string" && (
+              <dl key={key}>
+                <dt>{label}</dt>
+                <dd>{field}</dd>
+              </dl>
+            )
           );
         })}
       </div>

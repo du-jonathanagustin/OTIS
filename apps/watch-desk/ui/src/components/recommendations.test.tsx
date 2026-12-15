@@ -19,7 +19,7 @@ test("saving interests sends only the current account's topics and description",
     fireEvent.change(view.getByLabelText(/Describe what/), { target: { value: "Library" } });
     fireEvent.click(view.getByRole("button", { name: "Save interests" }));
     await waitFor(() =>
-      expect(requests).toEqual([{ tags: ["books", "meetings"], description: "Library" }]),
+      expect(requests).toEqual([{ tags: ["books", "meetings"], description: "Library" }])
     );
     expect(await view.findByText("Interests saved.")).toBeTruthy();
   } finally {
@@ -29,7 +29,7 @@ test("saving interests sends only the current account's topics and description",
 
 test("live recommendations are opt-in and link to the exact returned revision", async () => {
   const fetch = spyOn(globalThis, "fetch").mockResolvedValue(
-    Response.json({ items: [{ messageKey: "test@r2", title: "Book club" }] }),
+    Response.json({ items: [{ messageKey: "test@r2", title: "Book club" }] })
   );
   try {
     const view = renderWithProviders(<Recommendations />);
@@ -45,10 +45,10 @@ test("live recommendations are opt-in and link to the exact returned revision", 
         }}
       >
         <Recommendations />
-      </SessionContext.Provider>,
+      </SessionContext.Provider>
     );
     expect((await view.findByRole("link", { name: "Book club" })).getAttribute("href")).toBe(
-      "/messages?record=test%40r2",
+      "/messages?record=test%40r2"
     );
     view.rerender(<Recommendations />);
     expect(view.queryByText("Book club")).toBeNull();

@@ -1,3 +1,4 @@
+import { hasText, textOr } from "./text-value";
 import { useState } from "react";
 import {
   QueryClient,
@@ -6,7 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { BuilderDraft, BuilderSave } from "../contracts.generated";
+import type { BuilderDraft, BuilderSave } from "../gen/contracts";
 import type { MessageRecord } from "../gen/app/v1/models_pb";
 import { contractRequest } from "./contract-request";
 import { usePermission, useSession } from "./session";
@@ -21,7 +22,9 @@ export function MessageBuilder({ message }: { message?: MessageRecord }) {
   const allowed = usePermission("draft:write");
   const { session } = useSession();
   const [open, setOpen] = useState(false);
-  if (!allowed || !session?.user) return null;
+  if (!allowed || !session?.user) {
+    return null;
+  }
   return (
     <>
       <AppButton size="sm" variant="outline" onClick={() => setOpen(true)}>
@@ -53,7 +56,7 @@ function PrivateBuilder(props: Props) {
           },
           mutations: { retry: false, gcTime: 0 },
         },
-      }),
+      })
   );
   return (
     <QueryClientProvider client={client}>
@@ -78,9 +81,9 @@ function Editor({ message, onClose }: Props) {
     revision: 0,
     profile: profile.id,
     fields: profile.initial(
-      shared?.settings.outgoingCommand || shared?.settings.unitName || "",
+      textOr(shared?.settings.outgoingCommand, shared?.settings.unitName ?? ""),
       session?.user?.displayName ?? "",
-      message,
+      message
     ),
   }));
   const [draft, setDraft] = useState(initial);
@@ -96,9 +99,9 @@ function Editor({ message, onClose }: Props) {
     mutationFn: (change: BuilderSave) => contractRequest("POST /api/v1/message-drafts", change),
     onSuccess: (result, change) => {
       client.setQueryData([path], result);
-      setDraft(change.remove ? initial : result.items[0]!);
+      setDraft(change.remove === true ? initial : result.items[0]);
       setDirty(false);
-      setStatus(change.remove ? "Draft deleted." : "Private draft saved.");
+      setStatus(change.remove === true ? "Draft deleted." : "Private draft saved.");
     },
   });
   const fields = draft.fields;
@@ -116,7 +119,9 @@ function Editor({ message, onClose }: Props) {
       className="message-builder"
       title="Message builder"
       onClose={() => {
-        if (canLeave()) onClose();
+        if (canLeave()) {
+          onClose();
+        }
       }}
     >
       <fieldset className="grid gap-4 min-w-0" disabled={save.isPending}>
@@ -134,7 +139,9 @@ function Editor({ message, onClose }: Props) {
               value={draft.id}
               disabled={!shelf.data}
               onChange={(e) => {
-                if (!canLeave()) return;
+                if (!canLeave()) {
+                  return;
+                }
                 setDraft(shelf.data?.items.find((item) => item.id === e.target.value) ?? initial);
                 setDirty(false);
                 reset();
@@ -173,7 +180,7 @@ function Editor({ message, onClose }: Props) {
                       id,
                       className: "w-full",
                       value: fields[key],
-                      "aria-invalid": !!errors[key],
+                      "aria-invalid": !!hasText(errors[key]),
                       "aria-describedby": id + "-help",
                       "aria-required": required.has(key),
                       onChange: (event: { target: { value: string } }) => {
@@ -205,7 +212,10 @@ function Editor({ message, onClose }: Props) {
                         ) : (
                           <TextInput {...props} placeholder={meta.example} />
                         )}
-                        <small id={id + "-help"} className={errors[key] ? "text-error" : ""}>
+                        <small
+                          id={id + "-help"}
+                          className={hasText(errors[key]) ? "text-error" : ""}
+                        >
                           {errors[key] ?? ""}
                         </small>
                       </div>
@@ -222,7 +232,7 @@ function Editor({ message, onClose }: Props) {
             </pre>
             {!review && (
               <p className="text-sm">
-                {Object.keys(errors).length
+                {Object.keys(errors).length > 0
                   ? "Resolve the marked fields before final review."
                   : "Ready for final review."}
               </p>
@@ -237,13 +247,15 @@ function Editor({ message, onClose }: Props) {
               </AppButton>
               <AppButton
                 size="sm"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(preview);
-                    setStatus("Copied.");
-                  } catch {
-                    setStatus("Copy unavailable. Select the text or download it.");
-                  }
+                onClick={() => {
+                  void (async () => {
+                    try {
+                      await navigator.clipboard.writeText(preview);
+                      setStatus("Copied.");
+                    } catch {
+                      setStatus("Copy unavailable. Select the text or download it.");
+                    }
+                  })();
                 }}
               >
                 Copy text

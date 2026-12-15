@@ -3,8 +3,8 @@ import { useSettings } from "./settings-data";
 import { useSession } from "./session";
 import { sourceScopeKey } from "./source-data";
 import { contractRequest } from "./contract-request";
-import type { XnetNotice } from "../contracts.generated";
-export type { XnetNotice, XnetStatus as XnetMessageNotice } from "../contracts.generated";
+import type { XnetNotice } from "../gen/contracts";
+export type { XnetNotice, XnetStatus as XnetMessageNotice } from "../gen/contracts";
 import { commandName, useCommands } from "./command-roster";
 
 export type DeskNetwork = "LOW" | "HIGH" | "ALL";
@@ -43,7 +43,9 @@ export function useAcknowledgeXnet() {
 }
 export function xnetTime(value: string): string {
   const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) return "time unavailable";
+  if (!Number.isFinite(date.getTime())) {
+    return "time unavailable";
+  }
   return date.toISOString().slice(11, 16).replace(":", "") + "Z";
 }
 /** Roster display name for a ship ID when the app's command list knows it, else the raw ID. */

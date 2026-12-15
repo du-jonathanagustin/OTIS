@@ -51,7 +51,7 @@ export async function notificationRequest<T>(
 }
 export function useNotifications(identity: string) {
   const { session } = useSession();
-  const {deskNetwork} = useSettings();
+  const { deskNetwork } = useSettings();
   return useInfiniteQuery({
     queryKey: [
       "notifications",
@@ -74,7 +74,7 @@ export function useNotifications(identity: string) {
 }
 export function useNotificationMembers(identity: string, id?: number) {
   const { session } = useSession();
-  const {deskNetwork} = useSettings();
+  const { deskNetwork } = useSettings();
   return useInfiniteQuery({
     queryKey: [
       "notifications",

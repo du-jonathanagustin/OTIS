@@ -103,7 +103,7 @@ test("reader shows exact before/after sources and records only the current versi
     });
     const source = view.getByRole("link", { name: "Amendment source", hidden: true });
     expect(
-      new URL(source.getAttribute("href")!, "http://localhost").searchParams.get("record"),
+      new URL(source.getAttribute("href")!, "http://localhost").searchParams.get("record")
     ).toBe(amendment.source.messageKey);
     expect(view.getAllByText("Parsed facts remain unvalidated.").length).toBeGreaterThan(0);
     expect(view.getByText(/Earlier version/)).toBeTruthy();
@@ -111,7 +111,7 @@ test("reader shows exact before/after sources and records only the current versi
       fireEvent.click(view.getByRole("button", { name: "Reviewed this version" }));
     });
     await waitFor(() =>
-      expect(view.queryByText("Current version review required.") === null).toBe(true),
+      expect(view.queryByText("Current version review required.") === null).toBe(true)
     );
     await waitFor(() => expect(view.getByText("Reviewed this version")).toBeTruthy());
     expect(requests.find((request) => request.path === "/api/v1/work/review")?.body).toEqual({
@@ -123,7 +123,7 @@ test("reader shows exact before/after sources and records only the current versi
     expect(requests.some((request) => request.path.includes("preparation"))).toBe(false);
     expect(requests.filter((request) => request.path === "/api/v1/anchor/current").length).toBe(2);
     expect(
-      view.getByText(/does not complete the task, validate parsed facts, or send a message/),
+      view.getByText(/does not complete the task, validate parsed facts, or send a message/)
     ).toBeTruthy();
   } finally {
     view.unmount();
@@ -135,26 +135,26 @@ test("stale review is rejected visibly and refreshes the current event", async (
   const fetch = spyOn(globalThis, "fetch").mockImplementation(async (path) =>
     String(path) === "/api/v1/work/review"
       ? json({ code: "aborted", message: "Current version changed" }, 409)
-      : json(payload()),
+      : json(payload())
   );
   const view = renderWithProviders(<AnchorHistory messageKey={amendment.source.messageKey} />);
   try {
     await waitFor(() =>
-      expect(view.queryByText("Current version review required.")).not.toBeNull(),
+      expect(view.queryByText("Current version review required.")).not.toBeNull()
     );
     await act(async () => {
       fireEvent.click(view.getByRole("button", { name: "Reviewed this version" }));
     });
     await waitFor(() =>
       expect(view.queryByText(/Review was not recorded./)?.textContent).toContain(
-        "Review was not recorded. Current version changed",
-      ),
+        "Review was not recorded. Current version changed"
+      )
     );
     expect(
-      view.getByRole("button", { name: "Reviewed this version" }).hasAttribute("disabled"),
+      view.getByRole("button", { name: "Reviewed this version" }).hasAttribute("disabled")
     ).toBe(true);
     expect(
-      fetch.mock.calls.filter(([path]) => String(path) === "/api/v1/anchor/current").length,
+      fetch.mock.calls.filter(([path]) => String(path) === "/api/v1/anchor/current").length
     ).toBe(2);
   } finally {
     view.unmount();
@@ -176,7 +176,7 @@ test("a transient review failure can reload and retry the same current task vers
       fireEvent.click(view.getByText("Reviewed this version"));
     });
     await waitFor(() =>
-      expect(view.queryByText(/Review was not recorded. State storage unavailable/)).not.toBeNull(),
+      expect(view.queryByText(/Review was not recorded. State storage unavailable/)).not.toBeNull()
     );
     await act(async () => {
       fireEvent.click(view.getByText("Reload current version"));
@@ -256,7 +256,7 @@ test("cancellation retains review work and all source history without active sch
           eventVersion: 3,
         }),
       ]}
-    />,
+    />
   );
   expect(view.getByText("Event cancelled")).toBeTruthy();
   expect(view.getByText(/Removed from the active schedule/)).toBeTruthy();
@@ -280,7 +280,7 @@ test("unresolved lineage exposes ambiguity and provides no review action", () =>
           canReview: true,
         }),
       ]}
-    />,
+    />
   );
   expect(view.getByText("Current version unresolved")).toBeTruthy();
   expect(view.getByText(/No current instruction selected. conflicting branches/)).toBeTruthy();
@@ -302,7 +302,7 @@ test("future amendment keeps original current and displays effective time", () =
           reviewed: true,
         }),
       ]}
-    />,
+    />
   );
   expect(view.getByText("Next declared change takes effect 2026-11-10 08:00 UTC.")).toBeTruthy();
   expect(view.getByText("Future version", { exact: false })).toBeTruthy();
@@ -319,7 +319,7 @@ test("denied and malformed history fail closed", async () => {
     const view = renderWithProviders(<AnchorHistory messageKey={amendment.source.messageKey} />);
     try {
       await waitFor(() =>
-        expect(view.getByRole("alert").textContent).toContain("Message history unavailable"),
+        expect(view.getByRole("alert").textContent).toContain("Message history unavailable")
       );
       expect(view.queryByRole("button", { name: "Reviewed this version" })).toBeNull();
       expect(view.queryByText("Current event")).toBeNull();
@@ -338,7 +338,7 @@ test("review permission comes from server and source provenance renders as text"
   const view = renderWithProviders(
     <AnchorEvents
       items={[event({ current: unsafe, history: [original, unsafe], canReview: false })]}
-    />,
+    />
   );
   expect(view.getByText("Your account cannot record this review.")).toBeTruthy();
   expect(view.queryByRole("button", { name: "Reviewed this version" })).toBeNull();

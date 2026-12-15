@@ -20,7 +20,9 @@ export function MessageSummary({ source }: { source: string }) {
     mutationFn: () => read(true),
     onSuccess: (data) => client.setQueryData(queryKey, data),
   });
-  if (result.isPending) return <span role="status">Checking for a summary…</span>;
+  if (result.isPending) {
+    return <span role="status">Checking for a summary…</span>;
+  }
   if (result.isError || generate.isError) {
     return (
       <div role="alert">

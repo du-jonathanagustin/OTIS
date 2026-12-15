@@ -34,13 +34,22 @@ function object(value: unknown): value is Record<string, unknown> {
 }
 
 function ships(value: unknown): string | null {
-  if (value === undefined || value === null) return null;
-  if (value === "all") return value;
-  if (typeof value !== "string" || value.length > 32768) return INVALID_SHIPS;
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (value === "all") {
+    return value;
+  }
+  if (typeof value !== "string" || value.length > 32768) {
+    return INVALID_SHIPS;
+  }
   try {
     const parsed: unknown = JSON.parse(value);
-    if (Array.isArray(parsed) && parsed.length <= 64 &&
-        parsed.every((key) => typeof key === "string" && key.length <= 512)) {
+    if (
+      Array.isArray(parsed) &&
+      parsed.length <= 64 &&
+      parsed.every((key) => typeof key === "string" && key.length <= 512)
+    ) {
       return JSON.stringify([...new Set(parsed)].sort());
     }
   } catch {
@@ -51,15 +60,28 @@ function ships(value: unknown): string | null {
 
 function hourHeight(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) && value > 0 && value <= 4096
-    ? value : null;
+    ? value
+    : null;
 }
 
 function turnoverChoice(value: unknown): string {
-  if (value === "auto" || value === "session") return value;
-  if (typeof value !== "string" || value.length > 24 ||
-      !/^(?!0000)\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?Z$/.test(value)) return "auto";
+  if (value === "auto" || value === "session") {
+    return value;
+  }
+  if (
+    typeof value !== "string" ||
+    value.length > 24 ||
+    !/^(?!0000)\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?Z$/.test(value)
+  ) {
+    return "auto";
+  }
   const instant = Date.parse(value);
-  if (!Number.isFinite(instant) || new Date(instant).toISOString().slice(0, 10) !== value.slice(0, 10)) return "auto";
+  if (
+    !Number.isFinite(instant) ||
+    new Date(instant).toISOString().slice(0, 10) !== value.slice(0, 10)
+  ) {
+    return "auto";
+  }
   // Keep old pinned boundaries. The calendar reports expired windows explicitly.
   return value;
 }
@@ -100,28 +122,42 @@ export function createCalendarPreferenceStorage({
   const deadline = Number.isFinite(timeoutMs) ? Math.max(1, Math.min(timeoutMs, 2000)) : 2000;
 
   function disconnect(database: IDBDatabase) {
-    if (connection === database) connection = undefined;
+    if (connection === database) {
+      connection = undefined;
+    }
     database.close();
   }
 
   function database(): Promise<IDBDatabase> {
-    if (connection) return Promise.resolve(connection);
-    if (opening) return opening;
+    if (connection) {
+      return Promise.resolve(connection);
+    }
+    if (opening) {
+      return opening;
+    }
     const attempt = new Promise<IDBDatabase>((resolve, reject) => {
       let settled = false;
-      const timer = setTimeout(() => fail(new Error("Calendar preference storage timed out")), deadline);
+      const timer = setTimeout(
+        () => fail(new Error("Calendar preference storage timed out")),
+        deadline
+      );
       function fail(error: unknown) {
-        if (settled) return;
+        if (settled) {
+          return;
+        }
         settled = true;
         clearTimeout(timer);
-        reject(error);
+        reject(error instanceof Error ? error : new Error("Calendar storage unavailable"));
       }
       try {
         const indexedDB = factory();
-        if (!indexedDB) throw new Error("Calendar preference storage unavailable");
+        if (!indexedDB) {
+          throw new Error("Calendar preference storage unavailable");
+        }
         const request = indexedDB.open(DATABASE, 1);
         request.onblocked = () => fail(new Error("Calendar preference storage blocked"));
-        request.onerror = () => fail(request.error ?? new Error("Calendar preference storage unavailable"));
+        request.onerror = () =>
+          fail(request.error ?? new Error("Calendar preference storage unavailable"));
         request.onupgradeneeded = () => {
           try {
             if (settled) {
@@ -129,9 +165,15 @@ export function createCalendarPreferenceStorage({
               return;
             }
             const db = request.result;
-            if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+            if (!db.objectStoreNames.contains(STORE)) {
+              db.createObjectStore(STORE);
+            }
           } catch (error) {
-            try { request.transaction?.abort(); } catch { /* The upgrade may already be finished. */ }
+            try {
+              request.transaction?.abort();
+            } catch {
+              /* The upgrade may already be finished. */
+            }
             fail(error);
           }
         };
@@ -151,43 +193,67 @@ export function createCalendarPreferenceStorage({
       }
     });
     opening = attempt;
-    void attempt.then((db) => {
-      connection = db;
-      if (opening === attempt) opening = undefined;
-    }, () => {
-      if (opening === attempt) opening = undefined;
-    });
+    void attempt.then(
+      (db) => {
+        connection = db;
+        if (opening === attempt) {
+          opening = undefined;
+        }
+      },
+      () => {
+        if (opening === attempt) {
+          opening = undefined;
+        }
+      }
+    );
     return attempt;
   }
 
-  async function transaction<T>(mode: IDBTransactionMode, operate: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+  async function transaction<T>(
+    mode: IDBTransactionMode,
+    operate: (store: IDBObjectStore) => IDBRequest<T>
+  ): Promise<T> {
     const db = await database();
     return new Promise<T>((resolve, reject) => {
       let settled = false;
       let tx: IDBTransaction | undefined;
       let result: T;
-      const timer = setTimeout(() => fail(new Error("Calendar preference transaction timed out")), deadline);
+      const timer = setTimeout(
+        () => fail(new Error("Calendar preference transaction timed out")),
+        deadline
+      );
       function fail(error: unknown) {
-        if (settled) return;
+        if (settled) {
+          return;
+        }
         settled = true;
         clearTimeout(timer);
-        try { tx?.abort(); } catch { /* The transaction may already be finished. */ }
+        try {
+          tx?.abort();
+        } catch {
+          /* The transaction may already be finished. */
+        }
         disconnect(db);
-        reject(error);
+        reject(error instanceof Error ? error : new Error("Calendar storage unavailable"));
       }
       try {
         tx = db.transaction(STORE, mode);
         tx.onabort = () => fail(tx?.error ?? new Error("Calendar preference transaction aborted"));
         tx.onerror = () => fail(tx?.error ?? new Error("Calendar preference transaction failed"));
         tx.oncomplete = () => {
-          if (settled) return;
+          if (settled) {
+            return;
+          }
           settled = true;
           clearTimeout(timer);
           resolve(result);
         };
         const request = operate(tx.objectStore(STORE));
-        request.onsuccess = () => { result = request.result; };
-        request.onerror = () => fail(request.error ?? new Error("Calendar preference request failed"));
+        request.onsuccess = () => {
+          result = request.result;
+        };
+        request.onerror = () =>
+          fail(request.error ?? new Error("Calendar preference request failed"));
       } catch (error) {
         fail(error);
       }
@@ -206,7 +272,8 @@ export function createCalendarPreferenceStorage({
       await writes;
       const record: unknown = await transaction("readonly", (store) => store.get(scope));
       return object(record) && record.version === 1 && object(record.preferences)
-        ? sanitizeCalendarPreferences(record.preferences) : undefined;
+        ? sanitizeCalendarPreferences(record.preferences)
+        : undefined;
     },
     async write(scope, value) {
       assertScope(scope);

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { contractRequest } from "./contract-request";
 import { useSession } from "./session";
 import { sourceScopeKey } from "./source-data";
-import type { RecommendationsPreferences } from "../contracts.generated";
+import type { RecommendationsPreferences } from "../gen/contracts";
 
 export function InterestEditor() {
   const { session, refresh } = useSession();
@@ -102,7 +102,9 @@ export function Recommendations() {
     retry: false,
     gcTime: 0,
   });
-  if (!session?.interests) return null;
+  if (!session?.interests) {
+    return null;
+  }
   return (
     <section
       className="card border border-base-300 bg-base-100 p-4 gap-2"

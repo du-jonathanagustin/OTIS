@@ -109,7 +109,7 @@ test("authenticated session passes additive pinned boundary metadata to catch-up
   const view = renderWithProviders(
     <AuthGate>
       <Probe />
-    </AuthGate>,
+    </AuthGate>
   );
   try {
     await waitFor(() => expect(view.getByText(`${since} · last_seen`)).toBeTruthy());
@@ -128,7 +128,7 @@ test("a demo reset replaces the pinned boundary without a new sign-in", async ()
       mode: "local_demo",
       since,
       basis: "turnover",
-    }),
+    })
   );
   function Probe() {
     const value = useWatchSession();
@@ -147,7 +147,7 @@ test("a demo reset replaces the pinned boundary without a new sign-in", async ()
   const view = renderWithProviders(
     <AuthGate>
       <Probe />
-    </AuthGate>,
+    </AuthGate>
   );
   try {
     await waitFor(() => expect(view.getByText(`${since} · turnover`)).toBeTruthy());
@@ -177,7 +177,7 @@ test("pinned session groups additions, navigates to the event date, and records 
     rows = rows.map((row) =>
       row.messageKey !== null && keys.includes(row.messageKey)
         ? { ...row, reviewedAt: "2026-11-05T10:00:00Z" }
-        : row,
+        : row
     );
     return Response.json({ reviewedAt: "2026-11-05T10:00:00Z" });
   });
@@ -193,7 +193,7 @@ test("pinned session groups additions, navigates to the event date, and records 
         <Location />
       </WatchSessionContext.Provider>
     </QueryClientProvider>,
-    { route: "/calendar?date=2026-11-04&q=old" },
+    { route: "/calendar?date=2026-11-04&q=old" }
   );
   try {
     await waitFor(() => expect(view.getByRole("link", { name: "Fictional tasking" })).toBeTruthy());
@@ -203,13 +203,13 @@ test("pinned session groups additions, navigates to the event date, and records 
     expect(
       within(view.getByRole("region", { name: "New tasking" })).getByRole("link", {
         name: "Fictional tasking",
-      }),
+      })
     ).toBeTruthy();
     expect(view.getByRole("region", { name: "New tasking" }).textContent).toContain(
-      "1330Z crypto changeover · daily",
+      "1330Z crypto changeover · daily"
     );
     expect(view.getByRole("region", { name: "Catch-up needs review" }).textContent).toContain(
-      "Fictional unassigned",
+      "Fictional unassigned"
     );
     expect(view.getByRole("region", { name: "No sent time in source" })).toBeTruthy();
     expect(requests[0].body.since).toBeUndefined();
@@ -218,7 +218,7 @@ test("pinned session groups additions, navigates to the event date, and records 
       fireEvent.click(calendar);
     });
     await waitFor(() =>
-      expect(view.getByTestId("location").textContent).toContain("date=2026-11-05"),
+      expect(view.getByTestId("location").textContent).toContain("date=2026-11-05")
     );
     const params = new URLSearchParams(view.getByTestId("location").textContent!);
     expect(params.get("view")).toBe("day");
@@ -237,10 +237,10 @@ test("pinned session groups additions, navigates to the event date, and records 
       fireEvent.click(view.getByRole("checkbox", { name: "Reviewed: Fictional unassigned" }));
     });
     await waitFor(() =>
-      expect(view.getByRole("alert").textContent).toContain("Review unavailable"),
+      expect(view.getByRole("alert").textContent).toContain("Review unavailable")
     );
     expect(
-      view.getByRole("checkbox", { name: "Reviewed: Fictional unassigned" }),
+      view.getByRole("checkbox", { name: "Reviewed: Fictional unassigned" })
     ).not.toBeChecked();
     deny = false;
     await act(async () => {
@@ -277,13 +277,13 @@ test("session fallback basis is explicit and UTC picker remains an alternative",
           <WatchTurnoverPanel turnovers={["0000Z", "0800Z"]} now={now} returnTo="/calendar" />
         </WatchSessionContext.Provider>
       </QueryClientProvider>,
-      { route: "/calendar" },
+      { route: "/calendar" }
     );
     try {
       await waitFor(() =>
         expect(
-          view.getByText(basis === "turnover" ? "Since 0800Z turnover" : "Last 24 hours"),
-        ).toBeTruthy(),
+          view.getByText(basis === "turnover" ? "Since 0800Z turnover" : "Last 24 hours")
+        ).toBeTruthy()
       );
       await waitFor(() => expect(view.getByRole("button", { name: "Apply UTC" })).toBeTruthy());
       await act(async () => {
@@ -295,7 +295,7 @@ test("session fallback basis is explicit and UTC picker remains an alternative",
         fireEvent.click(view.getByRole("button", { name: "Apply UTC" }));
       });
       await waitFor(() =>
-        expect(requests.some((r) => r.since === "2026-11-05T09:00:00.000Z")).toBe(true),
+        expect(requests.some((r) => r.since === "2026-11-05T09:00:00.000Z")).toBe(true)
       );
     } finally {
       view.unmount();
@@ -313,7 +313,7 @@ test("calendar marks new messages in every view without changing title controls;
         ? "2026-12-01T00:00:00Z"
         : mode === "week"
           ? "2026-11-08T00:00:00Z"
-          : "2026-11-06T00:00:00Z",
+          : "2026-11-06T00:00:00Z"
     );
     const props = {
       messages: [create(MessageRecordSchema, { sourceMessageId: key })],
@@ -342,7 +342,7 @@ test("calendar marks new messages in every view without changing title controls;
       });
       expect(control.textContent).toBe("Fictional check");
       await waitFor(() =>
-        expect(control.closest(".rbc-event")).toHaveClass("calendar-catchup-focus"),
+        expect(control.closest(".rbc-event")).toHaveClass("calendar-catchup-focus")
       );
       view.rerender(<DayTimeline {...props} newMessageKeys={new Set()} />);
       expect(view.container.querySelector(".calendar-new-marker")).toBeNull();
@@ -352,7 +352,7 @@ test("calendar marks new messages in every view without changing title controls;
   }
   const bell = new URL(
     watchPanelHref("/calendar?date=2026-11-05&since=closed:auto"),
-    "http://localhost",
+    "http://localhost"
   );
   expect(bell.hash).toBe("#since-last-watch");
   expect(bell.searchParams.get("since")).toBe("auto");
@@ -408,14 +408,14 @@ test("standalone recurrences show the rule's times and panel times display to th
         />
       </WatchSessionContext.Provider>
     </QueryClientProvider>,
-    { route: "/calendar" },
+    { route: "/calendar" }
   );
   try {
     await waitFor(() =>
-      expect(view.getByRole("link", { name: "Fictional recurring" })).toBeTruthy(),
+      expect(view.getByRole("link", { name: "Fictional recurring" })).toBeTruthy()
     );
     const lines = [...view.container.querySelectorAll(".turnover-addition")].map((p) =>
-      p.textContent!.replace(/\s+/g, " ").trim(),
+      p.textContent!.replace(/\s+/g, " ").trim()
     );
     expect(lines.map((line) => line.split(" · ").slice(0, 2).join(" · "))).toEqual([
       "Adds communications check · 0800Z, 2000Z daily",
@@ -427,7 +427,7 @@ test("standalone recurrences show the rule's times and panel times display to th
     ]);
     expect(view.container.textContent).not.toContain("(time not set)");
     expect(view.container.querySelector(".turnover-addition span")?.getAttribute("title")).toBe(
-      "FREQ=DAILY;BYHOUR=8,20;BYMINUTE=0",
+      "FREQ=DAILY;BYHOUR=8,20;BYMINUTE=0"
     );
     // Minutes on screen, full precision in tooltips.
     const boundary = view.getByText("Since you were last here · 05 NOV 2026 1519Z");

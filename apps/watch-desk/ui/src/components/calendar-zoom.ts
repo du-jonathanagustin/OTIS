@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { CalendarView } from "./calendar-time";
-import { useCalendarPreference } from "./calendar-preferences";
+import { useCalendarPreference } from "./calendar-preference-context";
 
 // Zoom only the time grid. Source timestamps, date selection and slot precision
 // are unchanged. A plain wheel scrolls as usual; Ctrl/⌘+wheel (and trackpad pinch,

@@ -20,7 +20,18 @@ export interface MessageFilters {
 export function messageFilters(params: URLSearchParams): MessageFilters {
   return {
     ...Object.fromEntries(
-      ["casualtySerial", "casualtyUic", "casualtyCategory", "casualtyReportType", "movementAction", "movementActivity", "movementUnit", "movementLocation", "movementFromDate", "movementThroughDate"]
+      [
+        "casualtySerial",
+        "casualtyUic",
+        "casualtyCategory",
+        "casualtyReportType",
+        "movementAction",
+        "movementActivity",
+        "movementUnit",
+        "movementLocation",
+        "movementFromDate",
+        "movementThroughDate",
+      ]
         .filter((key) => params.has(key))
         .map((key) => [key, params.get(key) ?? ""])
     ),
@@ -46,10 +57,14 @@ export function messageSearchState(
   const fields = messageFilters(params);
   const from = fields.fromDate === "" ? undefined : dateStart(fields.fromDate, zone);
   const through = fields.throughDate === "" ? undefined : dateStart(fields.throughDate, zone);
-  const movementFrom = fields.movementFromDate === undefined || fields.movementFromDate === ""
-    ? undefined : dateStart(fields.movementFromDate, zone);
-  const movementThrough = fields.movementThroughDate === undefined || fields.movementThroughDate === ""
-    ? undefined : dateStart(fields.movementThroughDate, zone);
+  const movementFrom =
+    fields.movementFromDate === undefined || fields.movementFromDate === ""
+      ? undefined
+      : dateStart(fields.movementFromDate, zone);
+  const movementThrough =
+    fields.movementThroughDate === undefined || fields.movementThroughDate === ""
+      ? undefined
+      : dateStart(fields.movementThroughDate, zone);
   let error: string | undefined;
   if (
     (fields.fromDate !== "" && from === undefined) ||
@@ -59,11 +74,21 @@ export function messageSearchState(
     error = "Choose valid issue dates.";
   } else if (from !== undefined && through !== undefined && from > through) {
     error = "The issue-date end must be on or after its start.";
-  } else if ((fields.movementFromDate !== undefined && fields.movementFromDate !== "" && movementFrom === undefined) ||
-    (fields.movementThroughDate !== undefined && fields.movementThroughDate !== "" && movementThrough === undefined) ||
-    (movementThrough !== undefined && movementThrough + 86400000 > 253402300799999)) {
+  } else if (
+    (fields.movementFromDate !== undefined &&
+      fields.movementFromDate !== "" &&
+      movementFrom === undefined) ||
+    (fields.movementThroughDate !== undefined &&
+      fields.movementThroughDate !== "" &&
+      movementThrough === undefined) ||
+    (movementThrough !== undefined && movementThrough + 86400000 > 253402300799999)
+  ) {
     error = "Choose valid movement dates.";
-  } else if (movementFrom !== undefined && movementThrough !== undefined && movementFrom > movementThrough) {
+  } else if (
+    movementFrom !== undefined &&
+    movementThrough !== undefined &&
+    movementFrom > movementThrough
+  ) {
     error = "The movement-date end must be on or after its start.";
   }
   const selected = params.get("sort");
@@ -140,8 +165,10 @@ export function messageSearchState(
       fields.movementActivity ?? "",
       fields.movementUnit ?? "",
       fields.movementLocation ?? "",
-      fields.movementFromDate !== undefined && fields.movementFromDate !== "" ||
-      fields.movementThroughDate !== undefined && fields.movementThroughDate !== "" ? "movement-date" : "",
+      (fields.movementFromDate !== undefined && fields.movementFromDate !== "") ||
+      (fields.movementThroughDate !== undefined && fields.movementThroughDate !== "")
+        ? "movement-date"
+        : "",
       fields.fromDate !== "" || fields.throughDate !== "" ? "date" : "",
     ].filter((v) => v !== "").length,
   };

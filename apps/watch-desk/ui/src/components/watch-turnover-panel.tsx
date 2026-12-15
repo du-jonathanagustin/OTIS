@@ -1,3 +1,4 @@
+import { hasText, textOr } from "./text-value";
 import { CommandChips } from "./command-chips";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -13,7 +14,7 @@ import { addedEventInstant, showOnCalendar } from "./watch-calendar-link";
 import { useDisplayTime } from "./display-time";
 import { AppButton, TextInput } from "./ui";
 import { useCalendarParams } from "./calendar-params";
-import { useCalendarPreference } from "./calendar-preferences";
+import { useCalendarPreference } from "./calendar-preference-context";
 
 function BoundaryEditor({
   boundary,
@@ -78,25 +79,27 @@ function AddedEventLine({ event, commands }: { event: AddedEvent; commands: Comm
   const at = addedEventInstant(event);
   const clock = (value: string) => formatSinceUTC(Date.parse(value)).split(" ").slice(-1)[0];
   const recurrence = typeof event.recurrence === "object" ? event.recurrence : undefined;
-  const recurring = event.recurring || event.recurrence;
+  const recurring = event.recurring === true || Boolean(event.recurrence);
   // Without a single time, show the rule's own times of day, never an inferred one.
-  const times = at ? [] : recurrenceTimes(recurrence?.rule);
-  const standalone = !at && (event.kind === "recurring" || times.length > 0);
+  const times = hasText(at) ? [] : recurrenceTimes(recurrence?.rule);
+  const standalone = !hasText(at) && (event.kind === "recurring" || times.length > 0);
   const cadence = recurrenceCadence(recurrence?.rule);
   return (
     <p className="turnover-addition">
       Adds{" "}
-      {at ? (
+      {hasText(at) ? (
         <time dateTime={at} title={at}>
           {clock(at)}
-          {event.end && Number.isFinite(Date.parse(event.end)) ? `–${clock(event.end)}` : ""}{" "}
+          {hasText(event.end) && Number.isFinite(Date.parse(event.end))
+            ? `–${clock(event.end)}`
+            : ""}{" "}
         </time>
       ) : standalone ? (
         ""
       ) : (
         "(time not set) "
       )}
-      {event.title || "Scheduled event"}
+      {textOr(event.title, "Scheduled event")}
       {recurring ? (
         <>
           {" "}
@@ -135,7 +138,7 @@ function ChangeRow({
   return (
     <li className={reviewed ? "turnover-row turnover-reviewed" : "turnover-row"}>
       <div className="turnover-row-heading">
-        {row.messageKey ? (
+        {hasText(row.messageKey) ? (
           <Link
             className="turnover-source"
             to={`${messageHref(row.messageKey, returnTo)}&tab=lifecycle`}
@@ -148,7 +151,11 @@ function ChangeRow({
         {tracked && (
           <label
             className="turnover-reviewed-control"
-            title={reviewed ? `Reviewed ${formatSinceUTC(Date.parse(row.reviewedAt!))}` : undefined}
+            title={
+              reviewed && typeof row.reviewedAt === "string"
+                ? `Reviewed ${formatSinceUTC(Date.parse(row.reviewedAt))}`
+                : undefined
+            }
           >
             <input
               type="checkbox"
@@ -156,13 +163,15 @@ function ChangeRow({
               checked={reviewed}
               disabled={pending || reviewed}
               onChange={() => {
-                if (row.messageKey) review(row.messageKey);
+                if (hasText(row.messageKey)) {
+                  review(row.messageKey);
+                }
               }}
             />
             Reviewed
           </label>
         )}
-        {calendar && (
+        {hasText(calendar) && (
           <Link
             className="btn btn-sm turnover-calendar-link"
             to={calendar}
@@ -182,10 +191,12 @@ function ChangeRow({
             />
           ))}
           {row.addedEvents?.length === 0 && <p>No scheduled events in this message.</p>}
-          {row.eventsLimited && <p>Event list is limited; open the message for all tasking.</p>}
+          {row.eventsLimited === true && (
+            <p>Event list is limited; open the message for all tasking.</p>
+          )}
           <p>
-            {row.sender ? `${row.sender} · ` : ""}
-            {row.issuedAt ? (
+            {hasText(row.sender) ? `${row.sender} · ` : ""}
+            {hasText(row.issuedAt) ? (
               <>
                 Sent{" "}
                 <time dateTime={row.issuedAt} title={row.issuedAt}>
@@ -197,9 +208,9 @@ function ChangeRow({
             )}{" "}
             · <CommandChips ids={row.commandIds} commands={commands} />
           </p>
-          {!row.commandIds.length && <p>Ship assignment is not set.</p>}
+          {!(row.commandIds.length > 0) && <p>Ship assignment is not set.</p>}
           <small title={row.recordedAt ?? undefined}>
-            {row.recordedAt
+            {hasText(row.recordedAt)
               ? `Received ${formatMinuteUTC(Date.parse(row.recordedAt))}`
               : "Received time unavailable"}
           </small>
@@ -233,7 +244,7 @@ function StandalonePanel(props: PanelProps) {
       effectiveShips(params.get("ships"), {
         defaultShips: props.defaultShips ?? shared?.settings.defaultShips ?? [],
         commandIds: shared?.settings.commandIds ?? [],
-      }),
+      })
     ),
   });
   return <TurnoverContent {...props} catchup={catchup} />;
@@ -259,7 +270,8 @@ function TurnoverContent({
   const newTasking = items.filter((row) => !needsWatchReview(row));
   const needsReview = items.filter(needsWatchReview);
   const tracked =
-    model.tracked.length > 0 || (model.sessionAvailable && first && model.all.length === 0);
+    model.tracked.length > 0 ||
+    (model.sessionAvailable && first !== undefined && model.all.length === 0);
   const newCount = model.unreviewed.filter((row) => !needsWatchReview(row)).length;
   const needsCount = model.unreviewed.filter(needsWatchReview).length;
   const completeReviewData = model.tracked.length === model.all.length;
@@ -312,7 +324,7 @@ function TurnoverContent({
           <div className="turnover-head">
             {boundary !== undefined && (
               <p className="turnover-since" title={formatSinceUTC(boundary)}>
-                {first?.sinceClamped
+                {first?.sinceClamped === true
                   ? "Last 42 days · earlier activity outside the window"
                   : model.basis === "last_seen"
                     ? `Since you were last here · ${formatMinuteUTC(boundary)}`
@@ -351,7 +363,7 @@ function TurnoverContent({
                     disabled={
                       mark.isPending ||
                       query.isFetching ||
-                      !model.unreviewed.length ||
+                      !(model.unreviewed.length > 0) ||
                       !completeReviewData ||
                       !sharedWatermark ||
                       query.hasNextPage
@@ -431,7 +443,7 @@ function TurnoverContent({
               <div className="turnover-groups">
                 <section aria-label="New tasking">
                   <h3>New tasking</h3>
-                  {newTasking.length ? (
+                  {newTasking.length > 0 ? (
                     <ul>{newTasking.map(row)}</ul>
                   ) : (
                     <p>No new tasking for the selected ships.</p>
@@ -447,7 +459,7 @@ function TurnoverContent({
                       <ul>{unknown.map(row)}</ul>
                     </section>
                   )}
-                  {!needsReview.length && !unknown.length && !first.unknownLimited && (
+                  {!(needsReview.length > 0) && !(unknown.length > 0) && !first.unknownLimited && (
                     <p>No undated or unassigned messages in the returned records.</p>
                   )}
                 </section>

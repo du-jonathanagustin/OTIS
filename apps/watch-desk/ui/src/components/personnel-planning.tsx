@@ -8,7 +8,7 @@ export type { PlanningView, PlanningProposal } from "./personnel-planning-data";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import type { PlanningDecide } from "../contracts.generated";
+import type { PlanningDecide } from "../gen/contracts";
 import { contractRequest } from "./contract-request";
 import { useSession } from "./session";
 import { sourceScopeKey } from "./source-data";
@@ -59,12 +59,12 @@ function PlanningPanel({ returnTo }: { returnTo: string }) {
   const pendingProposals =
     data?.proposals.filter((proposal) => proposal.status === "pending") ?? [];
   const currentProposals = pendingProposals.filter(
-    (proposal) => proposal.inputVersion === data?.inputVersion,
+    (proposal) => proposal.inputVersion === data?.inputVersion
   );
   const pending = currentProposals.slice(-1).pop() ?? pendingProposals.slice(-1).pop();
   const pendingIsStale = pending !== undefined && pending.inputVersion !== data?.inputVersion;
   const otherStaleProposals = pendingProposals.filter(
-    (proposal) => proposal.id !== pending?.id && proposal.inputVersion !== data?.inputVersion,
+    (proposal) => proposal.id !== pending?.id && proposal.inputVersion !== data?.inputVersion
   );
   const assessment = data?.assessment;
   const inputs = data?.inputs;
@@ -101,14 +101,14 @@ function PlanningPanel({ returnTo }: { returnTo: string }) {
           ? "Decision saved. The local plan shown below reflects the persisted state."
           : operation === "propose"
             ? "Proposal saved for coordinator review."
-            : "Fictional personnel planning inputs prepared.",
+            : "Fictional personnel planning inputs prepared."
       );
       setReason("");
     } catch (failure) {
       setError(
         failure instanceof Error
           ? failure.message
-          : "Planning could not be saved. Recalculate and try again.",
+          : "Planning could not be saved. Recalculate and try again."
       );
       await result.refetch();
     } finally {

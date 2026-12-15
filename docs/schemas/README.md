@@ -95,7 +95,7 @@ python3 docs/tools/generate_contracts.py --check
 python3 -m unittest discover -s docs/tools
 ```
 
-The generator resolves local references and writes [TypeScript wire types](../../apps/watch-desk/ui/src/contracts.generated.ts)
+The generator resolves local references and writes [TypeScript wire types](../../apps/watch-desk/ui/src/gen/contracts.ts)
 and [Rust adapter structs](../../backend/crates/parse-command-server/src/contracts_generated.rs).
 Use `HttpOperations["POST /api/v1/summary"]["input"]` and the corresponding
 `output` type at a UI boundary. The canonical Connect JSON shapes are distinct

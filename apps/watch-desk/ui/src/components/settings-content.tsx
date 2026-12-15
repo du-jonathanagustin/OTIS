@@ -16,8 +16,11 @@ import { DeskPreference } from "./xnet-notices";
 import { WatchSuggestions } from "./watch-suggestions";
 import { DemoReset } from "./watch-demo-reset";
 /** Comma- or space-separated Zulu times, normalized to the stored ascending list. */
-export function parseTurnovers(text: string): string[] {
-  const values = text.split(/[\s,]+/).map((v) => v.trim().toUpperCase()).filter(Boolean);
+function parseTurnovers(text: string): string[] {
+  const values = text
+    .split(/[\s,]+/)
+    .map((v) => v.trim().toUpperCase())
+    .filter(Boolean);
   return [...new Set(values)].sort();
 }
 interface Options {
@@ -191,7 +194,8 @@ export function SettingsContent({
         </>
       )}
       {(tab === "preferences" || (!includePreferences && tab === "command")) && <DeskPreference />}
-      {(tab === "preferences" || (!includePreferences && tab === "command")) && roster.data?.assignmentEnabled === true && <DemoReset />}
+      {(tab === "preferences" || (!includePreferences && tab === "command")) &&
+        roster.data?.assignmentEnabled === true && <DemoReset />}
       {tab === "command" && (
         <form
           onSubmit={(e) => {
@@ -263,12 +267,28 @@ export function SettingsContent({
               <div className="settings-command-choices">
                 {[...new Set([...(options.data?.commands ?? []), ...form.commandIds])].map((id) => (
                   <label key={id}>
-                    <input type="checkbox" checked={form.commandIds.includes(id)} onChange={(e) =>
-                      update("commandIds", e.target.checked ? [...form.commandIds, id] : form.commandIds.filter((v) => v !== id))} />
-                    <span>{roster.data?.commands.find((command) => command.id === id)?.name ?? "Name unavailable"}{" "}<small>{id}</small></span>
+                    <input
+                      type="checkbox"
+                      checked={form.commandIds.includes(id)}
+                      onChange={(e) =>
+                        update(
+                          "commandIds",
+                          e.target.checked
+                            ? [...form.commandIds, id]
+                            : form.commandIds.filter((v) => v !== id)
+                        )
+                      }
+                    />
+                    <span>
+                      {roster.data?.commands.find((command) => command.id === id)?.name ??
+                        "Name unavailable"}{" "}
+                      <small>{id}</small>
+                    </span>
                   </label>
                 ))}
-                {!options.data?.commands.length && form.commandIds.length === 0 && <small>No commands available.</small>}
+                {!((options.data?.commands.length ?? 0) > 0) && form.commandIds.length === 0 && (
+                  <small>No commands available.</small>
+                )}
               </div>
             </div>
             <label>
@@ -309,24 +329,26 @@ export function SettingsContent({
             <div className="settings-default-ships" role="group" aria-label="Default visible ships">
               <span>Default visible ships</span>
               <div className="context-ship-options">
-                {[...(roster.data?.commands ?? []).map((c) => `unit:${c.id}`), UNASSIGNED].map((key) => (
-                  <label key={key}>
-                    <input
-                      type="checkbox"
-                      checked={form.defaultShips.includes(key)}
-                      onChange={(e) =>
-                        update(
-                          "defaultShips",
-                          (e.target.checked
-                            ? [...form.defaultShips, key]
-                            : form.defaultShips.filter((v) => v !== key)
-                          ).sort()
-                        )
-                      }
-                    />
-                    {commandName(key, roster.data?.commands ?? [])}
-                  </label>
-                ))}
+                {[...(roster.data?.commands ?? []).map((c) => `unit:${c.id}`), UNASSIGNED].map(
+                  (key) => (
+                    <label key={key}>
+                      <input
+                        type="checkbox"
+                        checked={form.defaultShips.includes(key)}
+                        onChange={(e) =>
+                          update(
+                            "defaultShips",
+                            (e.target.checked
+                              ? [...form.defaultShips, key]
+                              : form.defaultShips.filter((v) => v !== key)
+                            ).sort()
+                          )
+                        }
+                      />
+                      {commandName(key, roster.data?.commands ?? [])}
+                    </label>
+                  )
+                )}
               </div>
               <small>
                 {form.defaultShips.length === 0 ? "Not set: every ship is shown. " : ""}

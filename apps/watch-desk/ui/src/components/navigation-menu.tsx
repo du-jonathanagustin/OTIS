@@ -28,7 +28,11 @@ export function NavigationMenu() {
           <NavLink to={`/watch-settings?${new URLSearchParams({ returnTo })}`} onClick={close}>
             Watch settings
           </NavLink>
-          {planning && <NavLink to="/assigned-work" onClick={close}>Assigned work</NavLink>}
+          {planning && (
+            <NavLink to="/assigned-work" onClick={close}>
+              Assigned work
+            </NavLink>
+          )}
           {manageUsers && (
             <NavLink to="/users" onClick={close}>
               User management

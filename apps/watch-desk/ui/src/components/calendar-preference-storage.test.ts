@@ -9,26 +9,48 @@ import {
 test("calendar preferences contain only validated UI configuration and default every disclosure closed", () => {
   expect(sanitizeCalendarPreferences(null)).toEqual(DEFAULT_CALENDAR_PREFERENCES);
   const saved = sanitizeCalendarPreferences({
-    view: "month", interval: "30", shipLayout: "side", layout: "expanded",
+    view: "month",
+    interval: "30",
+    shipLayout: "side",
+    layout: "expanded",
     ships: '["unit:unknown","unassigned:","unit:unknown"]',
-    shipsOpen: true, reviewOpen: true, turnoverOpen: false,
-    dayHourHeight: 120, weekHourHeight: 64.5,
+    shipsOpen: true,
+    reviewOpen: true,
+    turnoverOpen: false,
+    dayHourHeight: 120,
+    weekHourHeight: 64.5,
     turnoverChoice: "2008-04-01T08:00:00.123Z",
-    date: "2008-04-01", query: "source text", rawMessage: "source text", token: "not-a-token",
+    date: "2008-04-01",
+    query: "source text",
+    rawMessage: "source text",
+    token: "not-a-token",
   });
   expect(saved).toEqual({
-    view: "month", interval: "30", shipLayout: "side", layout: "expanded",
+    view: "month",
+    interval: "30",
+    shipLayout: "side",
+    layout: "expanded",
     ships: '["unassigned:","unit:unknown"]',
-    shipsOpen: true, turnoverOpen: false,
-    dayHourHeight: 120, weekHourHeight: 64.5,
+    shipsOpen: true,
+    turnoverOpen: false,
+    dayHourHeight: 120,
+    weekHourHeight: 64.5,
     turnoverChoice: "2008-04-01T08:00:00.123Z",
   });
-  expect(sanitizeCalendarPreferences({
-    view: "agenda", interval: 30, shipLayout: "unknown", layout: "unknown",
-    shipsOpen: "true", reviewOpen: 1, turnoverOpen: {},
-    dayHourHeight: Number.NaN, weekHourHeight: Infinity,
-    turnoverChoice: "2026-02-30T08:00:00Z",
-  })).toEqual(DEFAULT_CALENDAR_PREFERENCES);
+  expect(
+    sanitizeCalendarPreferences({
+      view: "agenda",
+      interval: 30,
+      shipLayout: "unknown",
+      layout: "unknown",
+      shipsOpen: "true",
+      reviewOpen: 1,
+      turnoverOpen: {},
+      dayHourHeight: Number.NaN,
+      weekHourHeight: Infinity,
+      turnoverChoice: "2026-02-30T08:00:00Z",
+    })
+  ).toEqual(DEFAULT_CALENDAR_PREFERENCES);
   for (const value of [0, -1, 4097]) {
     expect(sanitizeCalendarPreferences({ dayHourHeight: value }).dayHourHeight).toBeNull();
   }
@@ -38,14 +60,28 @@ test("saved ship selection preserves Defaults, All, None and unknown IDs without
   for (const value of [null, "all", "[]", '["unit:unknown"]']) {
     expect(sanitizeCalendarPreferences({ ships: value }).ships).toBe(value);
   }
-  for (const value of ["broken", {}, ["unit:unknown"], "[1]", "x".repeat(32769), JSON.stringify(Array.from({ length: 65 }, (_, i) => `unit:${i}`))]) {
+  for (const value of [
+    "broken",
+    {},
+    ["unit:unknown"],
+    "[1]",
+    "x".repeat(32769),
+    JSON.stringify(Array.from({ length: 65 }, (_, i) => `unit:${i}`)),
+  ]) {
     expect(sanitizeCalendarPreferences({ ships: value }).ships).toBe('["invalid-selection:"]');
   }
 });
 
 function fakeRequest<T>() {
   let result: T;
-  const request = { onsuccess: null, onerror: null, get result() { return result; }, error: null } as unknown as IDBRequest<T>;
+  const request = {
+    onsuccess: null,
+    onerror: null,
+    get result() {
+      return result;
+    },
+    error: null,
+  } as unknown as IDBRequest<T>;
   return {
     request,
     succeed(value: T) {
@@ -66,7 +102,9 @@ function fakeDatabase() {
   let aborts = 0;
   const db = {
     onversionchange: null,
-    close() { closes += 1; },
+    close() {
+      closes += 1;
+    },
     objectStoreNames: { contains: () => true },
     transaction() {
       let aborted = false;
@@ -93,9 +131,14 @@ function fakeDatabase() {
             return pending.request;
           }
           return {
-            get(key: IDBValidKey) { return operation(() => records.get(key)); },
+            get(key: IDBValidKey) {
+              return operation(() => records.get(key));
+            },
             put(value: unknown, key: IDBValidKey) {
-              return operation(() => { records.set(key, value); return key; });
+              return operation(() => {
+                records.set(key, value);
+                return key;
+              });
             },
           };
         },
@@ -112,11 +155,23 @@ function fakeDatabase() {
     },
   } as unknown as IDBFactory;
   return {
-    records, commits, opens, db, factory,
-    get closes() { return closes; },
-    get aborts() { return aborts; },
-    holdOpen(value: boolean) { holdOpen = value; },
-    holdTransactions(value: boolean) { holdTransactions = value; },
+    records,
+    commits,
+    opens,
+    db,
+    factory,
+    get closes() {
+      return closes;
+    },
+    get aborts() {
+      return aborts;
+    },
+    holdOpen(value: boolean) {
+      holdOpen = value;
+    },
+    holdTransactions(value: boolean) {
+      holdTransactions = value;
+    },
   };
 }
 
@@ -129,7 +184,9 @@ test("IndexedDB settings stay scoped, are versioned, and serialize snapshots unt
   fake.holdTransactions(true);
   const preferences: CalendarPreferences = { ...DEFAULT_CALENDAR_PREFERENCES, view: "week" };
   let committed = false;
-  const first = storage.write("alice", preferences).then(() => { committed = true; });
+  const first = storage.write("alice", preferences).then(() => {
+    committed = true;
+  });
   const last = storage.write("alice", { ...preferences, shipsOpen: true });
   preferences.view = "day";
   await nextTask();
@@ -144,7 +201,10 @@ test("IndexedDB settings stay scoped, are versioned, and serialize snapshots unt
   fake.holdTransactions(false);
   expect(await storage.read("alice")).toMatchObject({ view: "week", shipsOpen: true });
   expect(await storage.read("bob")).toBeUndefined();
-  expect(fake.records.get("alice")).toEqual({ version: 1, preferences: { ...DEFAULT_CALENDAR_PREFERENCES, view: "week", shipsOpen: true } });
+  expect(fake.records.get("alice")).toEqual({
+    version: 1,
+    preferences: { ...DEFAULT_CALENDAR_PREFERENCES, view: "week", shipsOpen: true },
+  });
   fake.records.set("bob", { version: 2, preferences: { view: "month" } });
   expect(await storage.read("bob")).toBeUndefined();
   expect(fake.opens.length).toBe(1);
@@ -155,8 +215,16 @@ test("IndexedDB settings stay scoped, are versioned, and serialize snapshots unt
 });
 
 test("missing, denied and blocked browser storage reject without hanging and close late connections", async () => {
-  await expect(createCalendarPreferenceStorage({ factory: () => undefined }).read("alice")).rejects.toThrow("unavailable");
-  await expect(createCalendarPreferenceStorage({ factory: () => { throw new Error("denied"); } }).read("alice")).rejects.toThrow("denied");
+  await expect(
+    createCalendarPreferenceStorage({ factory: () => undefined }).read("alice")
+  ).rejects.toThrow("unavailable");
+  await expect(
+    createCalendarPreferenceStorage({
+      factory: () => {
+        throw new Error("denied");
+      },
+    }).read("alice")
+  ).rejects.toThrow("denied");
   const fake = fakeDatabase();
   fake.holdOpen(true);
   const storage = createCalendarPreferenceStorage({ factory: () => fake.factory });
@@ -180,7 +248,9 @@ test("open and transaction deadlines recover without allowing a late write", asy
   expect(fake.closes).toBe(1);
   fake.holdOpen(false);
   fake.holdTransactions(true);
-  await expect(storage.write("alice", { ...DEFAULT_CALENDAR_PREFERENCES, view: "month" })).rejects.toThrow("timed out");
+  await expect(
+    storage.write("alice", { ...DEFAULT_CALENDAR_PREFERENCES, view: "month" })
+  ).rejects.toThrow("timed out");
   expect(fake.aborts).toBe(1);
   fake.commits.shift()!();
   fake.holdTransactions(false);

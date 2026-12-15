@@ -51,12 +51,14 @@ test("admin account page includes shared management controls and honors a Users 
   };
   const view = renderWithProviders(
     <TransportProvider transport={transport}>
-      <SessionContext.Provider value={{
-        session: adminSession,
-        refresh: async () => {},
-        saveSettings: async () => {},
-        logout: async () => {},
-      }}>
+      <SessionContext.Provider
+        value={{
+          session: adminSession,
+          refresh: async () => {},
+          saveSettings: async () => {},
+          logout: async () => {},
+        }}
+      >
         <SettingsContext.Provider value={{ shared: sharedSettings, timezone: "UTC" }}>
           <Account />
         </SettingsContext.Provider>
@@ -65,7 +67,9 @@ test("admin account page includes shared management controls and honors a Users 
     { route: "/account?settings=users" }
   );
   try {
-    await waitFor(() => expect(view.getByRole("button", { name: "Users" })).toHaveAttribute("aria-pressed", "true"));
+    await waitFor(() =>
+      expect(view.getByRole("button", { name: "Users" })).toHaveAttribute("aria-pressed", "true")
+    );
     expect(view.getByRole("button", { name: "Command" })).toBeTruthy();
     expect(view.getByRole("button", { name: "AI" })).toBeTruthy();
     expect(view.getByRole("heading", { name: "Workspace settings" })).toBeTruthy();

@@ -1,3 +1,4 @@
+import { hasText } from "./text-value";
 import { useState } from "react";
 import { useChanges, type ChangeRequest, type WatchChange } from "./watch-changes";
 import { isoBoundary, latestTurnover, useWatchClock } from "./watch-boundary";
@@ -7,7 +8,7 @@ export function reviewKnown(row: WatchChange) {
   return row.messageKey !== null && row.reviewedAt !== undefined;
 }
 export function needsWatchReview(row: WatchChange) {
-  return !row.issuedAt || !row.commandIds.length;
+  return !hasText(row.issuedAt) || !(row.commandIds.length > 0);
 }
 export function useWatchCatchup({
   rawSince,
@@ -32,15 +33,17 @@ export function useWatchCatchup({
   const sessionChoice = choice === "session" && pinned !== undefined;
   const automatic = choice === "auto" || (choice === "session" && !pinned);
   const boundary = sessionChoice
-    ? pinned!.at
+    ? pinned.at
     : automatic
       ? latestTurnover(now, turnovers)
       : isoBoundary(choice);
   const invalid = !automatic && !sessionChoice && boundary === undefined;
-  const basis = sessionChoice ? pinned!.basis : automatic ? "turnover" : "explicit";
+  const basis = sessionChoice ? pinned.basis : automatic ? "turnover" : "explicit";
   const snapshotKey = JSON.stringify([session?.scope, session?.since, choice, filters]);
   const [snapshot, setSnapshot] = useState({ key: snapshotKey, until: now + 1 });
-  if (snapshot.key !== snapshotKey) setSnapshot({ key: snapshotKey, until: now + 1 });
+  if (snapshot.key !== snapshotKey) {
+    setSnapshot({ key: snapshotKey, until: now + 1 });
+  }
   const until = pinned ? (snapshot.key === snapshotKey ? snapshot.until : now + 1) : now + 1;
   const valid =
     boundary !== undefined &&
@@ -53,25 +56,27 @@ export function useWatchCatchup({
       until: new Date(until).toISOString(),
       filters,
     },
-    enabled && valid,
+    enabled && valid
   );
   const unavailable = !valid || query.isError;
   const pages = unavailable || query.isRefetching ? [] : (query.data?.pages ?? []);
-  const first = pages[0];
+  const first = pages.length > 0 ? pages[0] : undefined;
   const items = [
     ...new Map(
-      pages.flatMap((page) => page.items).map((row) => [row.messageKey ?? row.id, row]),
+      pages.flatMap((page) => page.items).map((row) => [row.messageKey ?? row.id, row])
     ).values(),
   ];
   const unknown = (first?.unknownTime ?? []).filter(
-    (row) => !items.some((item) => item.messageKey && item.messageKey === row.messageKey),
+    (row) => !items.some((item) => hasText(item.messageKey) && item.messageKey === row.messageKey)
   );
   const all = [...items, ...unknown];
   const tracked = all.filter(reviewKnown);
   const reviewed = tracked.filter((row) => row.reviewedAt !== null).length;
   const unreviewed = tracked.filter((row) => row.reviewedAt === null);
   const newMessageKeys = new Set(
-    items.filter((row) => row.reviewedAt === null && row.messageKey).map((row) => row.messageKey!),
+    items.flatMap((row) =>
+      row.reviewedAt === null && hasText(row.messageKey) ? [row.messageKey] : []
+    )
   );
   const open = rawSince !== null ? !closed : unreviewed.length > 0;
   return {
@@ -90,7 +95,7 @@ export function useWatchCatchup({
     newMessageKeys,
     now,
     until,
-    boundary: first?.sinceClamped ? Date.parse(first.since) : boundary,
+    boundary: first?.sinceClamped === true ? Date.parse(first.since) : boundary,
     basis,
     choice,
     invalid,
@@ -99,8 +104,11 @@ export function useWatchCatchup({
     returned: pages.reduce((n, page) => n + page.returnedNewCount, 0),
     hidden: pages.reduce((n, page) => n + page.hiddenCount, 0),
     refresh: () => {
-      if (pinned && snapshot.until !== now + 1) setSnapshot({ key: snapshotKey, until: now + 1 });
-      else void query.refetch();
+      if (pinned && snapshot.until !== now + 1) {
+        setSnapshot({ key: snapshotKey, until: now + 1 });
+      } else {
+        void query.refetch();
+      }
     },
   };
 }

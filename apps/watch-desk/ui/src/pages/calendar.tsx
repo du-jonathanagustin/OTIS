@@ -2,7 +2,8 @@ import "../components/planning.css";
 import { CalendarOutlook } from "../components/calendar-outlook";
 import { AppButton, Notice, TextInput } from "../components/ui";
 import { CalendarParamsProvider, useCalendarParams } from "../components/calendar-params";
-import { BrowserPreferenceScope, CalendarPreferencesProvider } from "../components/calendar-preferences";
+import { CalendarPreferencesProvider } from "../components/calendar-preferences";
+import { BrowserPreferenceScope } from "../components/calendar-preference-context";
 import { useSettings } from "../components/settings-data";
 import { XnetBanner } from "../components/xnet-notices";
 import { useContext, useState } from "react";
@@ -37,9 +38,13 @@ export const route: RouteMeta = { path: "/calendar", label: "Calendar", order: 0
 export default function Calendar() {
   const scope = useContext(BrowserPreferenceScope);
   const settings = useAccountSettings();
-  return <CalendarPreferencesProvider scope={scope} defaultView={settings.defaultCalendarView}>
-    <CalendarParamsProvider><CalendarPage /></CalendarParamsProvider>
-  </CalendarPreferencesProvider>;
+  return (
+    <CalendarPreferencesProvider scope={scope} defaultView={settings.defaultCalendarView}>
+      <CalendarParamsProvider>
+        <CalendarPage />
+      </CalendarParamsProvider>
+    </CalendarPreferencesProvider>
+  );
 }
 function CalendarPage() {
   const { shared } = useSettings();
@@ -61,28 +66,52 @@ function CalendarPage() {
   const to = month ? bounds.to : week ? weekly.to : civilHour(date, 24, zone);
   const query = params.get("q") ?? "";
   const debounced = useDebounced(query);
-  const ships = effectiveShips(params.get("ships"), { defaultShips: roster.data?.defaultShips ?? shared?.settings.defaultShips ?? [], commandIds: shared?.settings.commandIds ?? [] });
+  const ships = effectiveShips(params.get("ships"), {
+    defaultShips: roster.data?.defaultShips ?? shared?.settings.defaultShips ?? [],
+    commandIds: shared?.settings.commandIds ?? [],
+  });
   const dataset = params.get("dataset") === "legacy" ? "legacy" : "canonical";
   const showPlanning =
     useSession().session?.planningDemo === true &&
     dataset === "canonical" &&
-    (ships === null || ships === undefined || ships.has("unit:demo-meridian")) &&
+    (ships === undefined || ships.has("unit:demo-meridian")) &&
     from < Date.parse("2026-11-11T00:00:00Z") &&
     to > Date.parse("2026-11-10T00:00:00Z");
   const planning = usePlanning(showPlanning);
   const filters = selectedShipFilters(ships);
-  const noShips = ships !== undefined && (filters.noCommands === true ||
-    (!!roster.data && !roster.isError && ![...ships].some((key) => key === "unassigned:" || roster.data.commands.some((c) => key === `unit:${c.id}`))));
-  const result = useSource("timeline", {
-    dataset, query: debounced, mode: "hybrid",
-    from: new Date(from).toISOString(), to: new Date(to).toISOString(), filters,
-  }, !noShips);
-  const catchup = useWatchCatchup({ rawSince: params.get("since"), turnovers: roster.data?.turnoverUtc ?? shared?.settings.turnoverUtc, filters, enabled: dataset === "canonical" });
+  const noShips =
+    ships !== undefined &&
+    (filters.noCommands === true ||
+      (!!roster.data &&
+        !roster.isError &&
+        ![...ships].some(
+          (key) => key === "unassigned:" || roster.data.commands.some((c) => key === `unit:${c.id}`)
+        )));
+  const result = useSource(
+    "timeline",
+    {
+      dataset,
+      query: debounced,
+      mode: "hybrid",
+      from: new Date(from).toISOString(),
+      to: new Date(to).toISOString(),
+      filters,
+    },
+    !noShips
+  );
+  const catchup = useWatchCatchup({
+    rawSince: params.get("since"),
+    turnovers: roster.data?.turnoverUtc ?? shared?.settings.turnoverUtc,
+    filters,
+    enabled: dataset === "canonical",
+  });
   const awaitingSearch = query !== debounced;
   const visibleData = awaitingSearch ? undefined : result.data;
   const messages = visibleData?.messages ?? [];
-  const reviewItems = (visibleData?.meta.reviewItems ?? []).filter((item) =>
-    ships === undefined || commandKeys(item.placementIds ?? item.commandIds).some((key) => ships.has(key))
+  const reviewItems = (visibleData?.meta.reviewItems ?? []).filter(
+    (item) =>
+      ships === undefined ||
+      commandKeys(item.placementIds ?? item.commandIds).some((key) => ships.has(key))
   );
   const refreshing = !noShips && (result.isPending || result.isFetching || awaitingSearch);
   const hasSnapshot = visibleData !== undefined;
@@ -120,11 +149,19 @@ function CalendarPage() {
 
   function setParams(change: (next: URLSearchParams) => void, replace = false) {
     changeParams((next) => {
-      if (!next.has("date")) next.set("date", date);
-      if (!next.has("view")) next.set("view", view);
-      if (!next.has("interval")) next.set("interval", String(interval));
+      if (!next.has("date")) {
+        next.set("date", date);
+      }
+      if (!next.has("view")) {
+        next.set("view", view);
+      }
+      if (!next.has("interval")) {
+        next.set("interval", String(interval));
+      }
       next.delete("hours");
-      next.delete("focusMessage"); next.delete("focusAt"); next.delete("focusFact");
+      next.delete("focusMessage");
+      next.delete("focusAt");
+      next.delete("focusFact");
       change(next);
     }, replace);
   }
@@ -149,195 +186,235 @@ function CalendarPage() {
         selected={ships}
         pending={roster.isPending}
         error={roster.isError ? roster.error.message : undefined}
-        retry={() => { void roster.refetch(); }}
-        onChange={(selected) => setParams((next) => {
-          if (selected === undefined) next.set("ships", ALL_SHIPS);
-          else next.set("ships", JSON.stringify([...selected].sort()));
-        })}
+        retry={() => {
+          void roster.refetch();
+        }}
+        onChange={(selected) =>
+          setParams((next) => {
+            if (selected === undefined) {
+              next.set("ships", ALL_SHIPS);
+            } else {
+              next.set("ships", JSON.stringify([...selected].sort()));
+            }
+          })
+        }
         onReset={() => setParams((next) => next.delete("ships"))}
       />
       <div className="calendar-main">
-      <XnetBanner />
-      {dataset === "canonical" && <WatchTurnoverPanel
-        turnovers={roster.data?.turnoverUtc ?? shared?.settings.turnoverUtc}
-        catchup={catchup}
-        commands={roster.isError ? [] : roster.data?.commands}
-        returnTo={returnTo}
-      />}
-      <section className="calendar-controls" aria-label="Calendar controls">
-        <TextInput
-          className="schedule-search input-sm"
-          type="search"
-          aria-label="Search schedule"
-          title="Search schedule"
-          value={query}
-          placeholder="Search"
-          onChange={(event) => update("q", event.target.value)}
-        />
-        <CalendarOutlook
-          date={date}
-          selectedShips={ships}
-          commands={roster.isError ? [] : roster.data?.commands ?? []}
-          dataset={dataset}
-          returnTo={returnTo}
-        />
-        <div className="join" aria-label="Calendar view">
-          <AppButton
-            size="sm"
-            className="join-item"
-            aria-pressed={view === "day"}
-            onClick={() => update("view", "day")}
-          >
-            Day
-          </AppButton>
-          <AppButton
-            size="sm"
-            className="join-item"
-            aria-pressed={week}
-            onClick={() => update("view", "week")}
-          >
-            Week
-          </AppButton>
-          <AppButton
-            size="sm"
-            className="join-item"
-            aria-pressed={month}
-            onClick={() => update("view", "month")}
-          >
-            Month
-          </AppButton>
-        </div>
-        {view === "day" && (
-          <div className="join" aria-label="Day ship layout">
+        <XnetBanner />
+        {dataset === "canonical" && (
+          <WatchTurnoverPanel
+            turnovers={roster.data?.turnoverUtc ?? shared?.settings.turnoverUtc}
+            catchup={catchup}
+            commands={roster.isError ? [] : roster.data?.commands}
+            returnTo={returnTo}
+          />
+        )}
+        <section className="calendar-controls" aria-label="Calendar controls">
+          <TextInput
+            className="schedule-search input-sm"
+            type="search"
+            aria-label="Search schedule"
+            title="Search schedule"
+            value={query}
+            placeholder="Search"
+            onChange={(event) => update("q", event.target.value)}
+          />
+          <CalendarOutlook
+            date={date}
+            selectedShips={ships}
+            commands={roster.isError ? [] : (roster.data?.commands ?? [])}
+            dataset={dataset}
+            returnTo={returnTo}
+          />
+          <div className="join" aria-label="Calendar view">
             <AppButton
               size="sm"
               className="join-item"
-              aria-pressed={params.get("shipLayout") !== "side"}
-              onClick={() => update("shipLayout", "combined")}
+              aria-pressed={view === "day"}
+              onClick={() => update("view", "day")}
             >
-              Combined
+              Day
             </AppButton>
             <AppButton
               size="sm"
               className="join-item"
-              aria-pressed={params.get("shipLayout") === "side"}
-              onClick={() => update("shipLayout", "side")}
+              aria-pressed={week}
+              onClick={() => update("view", "week")}
             >
-              Side by side
+              Week
+            </AppButton>
+            <AppButton
+              size="sm"
+              className="join-item"
+              aria-pressed={month}
+              onClick={() => update("view", "month")}
+            >
+              Month
             </AppButton>
           </div>
-        )}
-        <AppButton size="sm" onClick={() => move(-1)} aria-label={`Previous ${view}`}>
-          <TbArrowLeft aria-hidden="true" /> Previous
-        </AppButton>
-        <AppButton size="sm" onClick={() => update("date", today)}>
-          Today
-        </AppButton>
-        <AppButton size="sm" onClick={() => move(1)} aria-label={`Next ${view}`}>
-          Next <TbArrowRight aria-hidden="true" />
-        </AppButton>
-        <TextInput
-          className="calendar-date input-sm"
-          type="date"
-          aria-label={zone === "UTC" ? "UTC date" : "Date"}
-          title={`Date (${zone})`}
-          value={date}
-          onChange={(event) => {
-            if (event.target.value) {
-              update("date", event.target.value);
-            }
-          }}
-        />
-        <AppButton
-          size="sm"
-          aria-label="Refresh calendar"
-          title={result.dataUpdatedAt > 0 ? `Last refreshed: ${new Date(result.dataUpdatedAt).toISOString()}` : "Refresh calendar"}
-          disabled={refreshing || noShips}
-          onClick={() => { void result.refetch(); if (showPlanning) void planning.refetch(); }}
-        >
-          <TbRefresh aria-hidden="true" />
-        </AppButton>
-      </section>
-      {refreshing && !hasSnapshot && <p role="status">Loading schedule…</p>}
-      {!noShips && result.isError && (
-        <Notice role="alert" tone="error">
-          {hasSnapshot ? "Refresh failed. Showing saved schedule." : "Calendar could not be loaded."} {result.error.message}
-          <AppButton size="sm" onClick={() => void result.refetch()}>
-            Retry
+          {view === "day" && (
+            <div className="join" aria-label="Day ship layout">
+              <AppButton
+                size="sm"
+                className="join-item"
+                aria-pressed={params.get("shipLayout") !== "side"}
+                onClick={() => update("shipLayout", "combined")}
+              >
+                Combined
+              </AppButton>
+              <AppButton
+                size="sm"
+                className="join-item"
+                aria-pressed={params.get("shipLayout") === "side"}
+                onClick={() => update("shipLayout", "side")}
+              >
+                Side by side
+              </AppButton>
+            </div>
+          )}
+          <AppButton size="sm" onClick={() => move(-1)} aria-label={`Previous ${view}`}>
+            <TbArrowLeft aria-hidden="true" /> Previous
           </AppButton>
-        </Notice>
-      )}
-      <div className={showPlanning ? "calendar-workspace has-workflow" : "contents"}>
-      <section
-        className={`timeline-section ${date === today ? "is-today" : ""}`}
-        aria-labelledby="schedule-heading"
-      >
-        {visibleData?.meta.windowLimited === true && (
-          <p className="calendar-result-limit" role="status">
-            Partial source results. Narrow the range or search; counts cover returned records only.
-          </p>
-        )}
-        <div className="timeline-toolbar">
-          <h2 id="schedule-heading">
-            {week
-              ? `${moment.tz(from, zone).format("DD MMM YYYY")} – ${moment.tz(to, zone).subtract(1, "day").format("DD MMM YYYY")}`
-              : new Date(midnight).toLocaleDateString("en-GB", {
-                  timeZone: zone,
-                  weekday: month ? undefined : "long",
-                  day: month ? undefined : "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
-            {date === today && <span className="revision">Today</span>}
-          </h2>
-        </div>
-        {noShips ? <p className="calendar-result-limit">No ships selected. Choose a ship or Unassigned.</p> : <DayTimeline localEvents={localEvents}
-          newMessageKeys={dataset === "canonical" ? catchup.newMessageKeys : undefined}
-          commands={roster.isError ? [] : roster.data?.commands}
-          shipLayout={params.get("shipLayout") === "side" ? "side" : "combined"}
-          selectedShips={ships}
-          ready={hasSnapshot}
-          messages={messages}
-          sourceItems={
-            dataset === "canonical"
-              ? visibleData?.meta.timelineItems ?? []
-              : undefined
-          }
-          from={from}
-          to={to}
-          interval={interval}
-          returnTo={returnTo}
-          view={view}
-          expanded={params.get("layout") === "expanded"}
-          startHour={0}
-          endHour={24}
-          onDay={(chosen) => setParams((next) => {
-            next.set("date", chosen);
-            next.set("view", "day");
-          })}
-        />}
-        {dataset === "canonical" && reviewItems.length > 0 && <details className="calendar-review-list">
-          <summary>Source candidates needing review ({reviewItems.length})</summary>
-          <ul>{reviewItems.map((item) => <li key={item.key}>
-            {item.movementAction && <span className="movement-action-badge">{item.movementAction}</span>}
-            <Link to={messageHref(item.messageKey, returnTo)}>{item.title}</Link>
-            <span className="movement-review-badge">Review</span>
-            <p>{reviewTime(item)}{item.unitMatchReview === true ? " · Ship name needs matching review" : ""}</p>
-          </li>)}</ul>
-        </details>}
-      </section>
-        {showPlanning && (
-          <aside
-            className="calendar-workflow-sidebar"
-            aria-label="Calendar changes and personnel planning"
+          <AppButton size="sm" onClick={() => update("date", today)}>
+            Today
+          </AppButton>
+          <AppButton size="sm" onClick={() => move(1)} aria-label={`Next ${view}`}>
+            Next <TbArrowRight aria-hidden="true" />
+          </AppButton>
+          <TextInput
+            className="calendar-date input-sm"
+            type="date"
+            aria-label={zone === "UTC" ? "UTC date" : "Date"}
+            title={`Date (${zone})`}
+            value={date}
+            onChange={(event) => {
+              if (event.target.value) {
+                update("date", event.target.value);
+              }
+            }}
+          />
+          <AppButton
+            size="sm"
+            aria-label="Refresh calendar"
+            title={
+              result.dataUpdatedAt > 0
+                ? `Last refreshed: ${new Date(result.dataUpdatedAt).toISOString()}`
+                : "Refresh calendar"
+            }
+            disabled={refreshing || noShips}
+            onClick={() => {
+              void result.refetch();
+              if (showPlanning) {
+                void planning.refetch();
+              }
+            }}
           >
-            {!result.isError && !result.isFetching && (
-              <AnchorEvents items={visibleData?.meta.currentEvents ?? []} />
-            )}
-            {showPlanning && <PersonnelPlanning returnTo={returnTo} />}
-          </aside>
+            <TbRefresh aria-hidden="true" />
+          </AppButton>
+        </section>
+        {refreshing && !hasSnapshot && <p role="status">Loading schedule…</p>}
+        {!noShips && result.isError && (
+          <Notice role="alert" tone="error">
+            {hasSnapshot
+              ? "Refresh failed. Showing saved schedule."
+              : "Calendar could not be loaded."}{" "}
+            {result.error.message}
+            <AppButton size="sm" onClick={() => void result.refetch()}>
+              Retry
+            </AppButton>
+          </Notice>
         )}
-      </div>
+        <div className={showPlanning ? "calendar-workspace has-workflow" : "contents"}>
+          <section
+            className={`timeline-section ${date === today ? "is-today" : ""}`}
+            aria-labelledby="schedule-heading"
+          >
+            {visibleData?.meta.windowLimited === true && (
+              <p className="calendar-result-limit" role="status">
+                Partial source results. Narrow the range or search; counts cover returned records
+                only.
+              </p>
+            )}
+            <div className="timeline-toolbar">
+              <h2 id="schedule-heading">
+                {week
+                  ? `${moment.tz(from, zone).format("DD MMM YYYY")} – ${moment.tz(to, zone).subtract(1, "day").format("DD MMM YYYY")}`
+                  : new Date(midnight).toLocaleDateString("en-GB", {
+                      timeZone: zone,
+                      weekday: month ? undefined : "long",
+                      day: month ? undefined : "numeric",
+                      month: "long",
+                      year: "numeric",
+                    })}
+                {date === today && <span className="revision">Today</span>}
+              </h2>
+            </div>
+            {noShips ? (
+              <p className="calendar-result-limit">
+                No ships selected. Choose a ship or Unassigned.
+              </p>
+            ) : (
+              <DayTimeline
+                localEvents={localEvents}
+                newMessageKeys={dataset === "canonical" ? catchup.newMessageKeys : undefined}
+                commands={roster.isError ? [] : roster.data?.commands}
+                shipLayout={params.get("shipLayout") === "side" ? "side" : "combined"}
+                selectedShips={ships}
+                ready={hasSnapshot}
+                messages={messages}
+                sourceItems={
+                  dataset === "canonical" ? (visibleData?.meta.timelineItems ?? []) : undefined
+                }
+                from={from}
+                to={to}
+                interval={interval}
+                returnTo={returnTo}
+                view={view}
+                expanded={params.get("layout") === "expanded"}
+                startHour={0}
+                endHour={24}
+                onDay={(chosen) =>
+                  setParams((next) => {
+                    next.set("date", chosen);
+                    next.set("view", "day");
+                  })
+                }
+              />
+            )}
+            {dataset === "canonical" && reviewItems.length > 0 && (
+              <details className="calendar-review-list">
+                <summary>Source candidates needing review ({reviewItems.length})</summary>
+                <ul>
+                  {reviewItems.map((item) => (
+                    <li key={item.key}>
+                      {item.movementAction && (
+                        <span className="movement-action-badge">{item.movementAction}</span>
+                      )}
+                      <Link to={messageHref(item.messageKey, returnTo)}>{item.title}</Link>
+                      <span className="movement-review-badge">Review</span>
+                      <p>
+                        {reviewTime(item)}
+                        {item.unitMatchReview === true ? " · Ship name needs matching review" : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </section>
+          {showPlanning && (
+            <aside
+              className="calendar-workflow-sidebar"
+              aria-label="Calendar changes and personnel planning"
+            >
+              {!result.isError && !result.isFetching && (
+                <AnchorEvents items={visibleData?.meta.currentEvents ?? []} />
+              )}
+              <PersonnelPlanning returnTo={returnTo} />
+            </aside>
+          )}
+        </div>
       </div>
     </div>
   );

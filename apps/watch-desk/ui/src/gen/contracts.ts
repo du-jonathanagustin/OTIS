@@ -5,30 +5,30 @@ export interface Settings {
   "version": 1 | 2;
   "shipName": string;
   "unitName": string;
-  "commandIds": Array<string>;
+  "commandIds": string[];
   "outgoingCommand": string;
   "actionAuthority": string;
   "defaultTimezone": "UTC";
   "ai": null | { "endpoint": string; "model": string; "secretRef": string; };
-  "turnoverUtc"?: Array<string>;
-  "defaultShips"?: Array<string>;
+  "turnoverUtc"?: string[];
+  "defaultShips"?: string[];
   "operationName"?: string;
   "groupCommand"?: string;
 }
 
 export interface AccountMessageScope {
   "allCommands": boolean;
-  "commandIds": Array<string>;
+  "commandIds": string[];
   "includeUnassigned": boolean;
-  "responsibilityIds"?: Array<string>;
+  "responsibilityIds"?: string[];
 }
 
 export interface AccountAssignmentInput {
   "shipName": string;
   "department": string;
   "watchStation": string;
-  "commandIds": Array<string>;
-  "responsibilityIds": Array<string>;
+  "commandIds": string[];
+  "responsibilityIds": string[];
   "includeUnassigned": boolean;
 }
 
@@ -36,8 +36,8 @@ export interface AccountAssignment {
   "shipName": string;
   "department": string;
   "watchStation": string;
-  "commandIds": Array<string>;
-  "responsibilityIds": Array<string>;
+  "commandIds": string[];
+  "responsibilityIds": string[];
   "includeUnassigned": boolean;
   "revision": number;
   "source": "admin" | "oidc";
@@ -73,7 +73,7 @@ export interface AccountProfile {
   "authenticated": true;
   "authMode": "oidc" | "local_demo";
   "loginUrl": string;
-  "permissions": Array<string>;
+  "permissions": string[];
   "user": AccountUser;
   "settings": AccountPreferences;
   "login": AccountLoginWindow | null;
@@ -84,7 +84,7 @@ export interface AccountProfile {
 }
 
 export interface AccountUsers {
-  "users": Array<AccountUser>;
+  "users": AccountUser[];
 }
 
 export interface AccountUserPatch {
@@ -98,14 +98,14 @@ export interface AccountUpdatedUser {
 export interface AccountResponsibilityInput {
   "name": string;
   "kind": "watch_role" | "department";
-  "messageTypes": Array<string>;
+  "messageTypes": string[];
 }
 
 export interface AccountResponsibility {
   "id": string;
   "name": string;
   "kind": "watch_role" | "department";
-  "messageTypes": Array<string>;
+  "messageTypes": string[];
 }
 
 export interface AccountResponsibilityResult {
@@ -113,8 +113,8 @@ export interface AccountResponsibilityResult {
 }
 
 export interface AccountResponsibilities {
-  "items": Array<AccountResponsibility>;
-  "messageTypes": Array<string>;
+  "items": AccountResponsibility[];
+  "messageTypes": string[];
   "messageTypesLimited": boolean;
   "observedTypesAvailable": boolean;
 }
@@ -130,11 +130,11 @@ export interface BriefingItem {
   "originator": string;
   "issuedAt": string | null;
   "availableAt": string;
-  "commandIds": Array<string>;
+  "commandIds": string[];
 }
 
 export interface BriefingResponse {
-  "items": Array<BriefingItem>;
+  "items": BriefingItem[];
   "since": string | null;
   "through": string;
   "firstLogin": boolean;
@@ -148,7 +148,7 @@ export interface BriefingResponse {
 }
 
 export interface BriefingCommandOptions {
-  "commandIds": Array<string>;
+  "commandIds": string[];
   "limited": boolean;
 }
 
@@ -162,9 +162,9 @@ export interface BriefingCommand {
 }
 
 export interface BriefingCommands {
-  "commands": Array<BriefingCommand>;
-  "defaultShips": Array<string>;
-  "turnoverUtc": Array<string>;
+  "commands": BriefingCommand[];
+  "defaultShips": string[];
+  "turnoverUtc": string[];
   "contextUpdatedBy": string | null;
   "source": string;
   "version": string;
@@ -177,7 +177,7 @@ export interface BriefingChangesRequest {
   "until"?: string;
   "before"?: number | null;
   "watermark"?: number | null;
-  "filters"?: { "commandIds"?: Array<string>; "unassignedOnly"?: boolean; "noCommands"?: boolean; };
+  "filters"?: { "commandIds"?: string[]; "unassignedOnly"?: boolean; "noCommands"?: boolean; };
 }
 
 export interface BriefingChange {
@@ -186,23 +186,23 @@ export interface BriefingChange {
   "receiptId": string | null;
   "sequence": number | null;
   "title": string;
-  "commandIds": Array<string>;
+  "commandIds": string[];
   "issuedAt": string | null;
   "recordedAt": string | null;
   "basis": string;
   "reviewedAt": string | null;
-  "addedEvents": Array<BriefingAddedEvent>;
+  "addedEvents": BriefingAddedEvent[];
   "eventsLimited": boolean;
 }
 
 export interface BriefingChanges {
-  "items": Array<BriefingChange>;
-  "unknownTime": Array<BriefingChange>;
+  "items": BriefingChange[];
+  "unknownTime": BriefingChange[];
   "unknownHiddenCount": number;
   "unknownLimited": boolean;
   "returnedNewCount": number;
   "hiddenCount": number;
-  "hiddenShipIds": Array<string>;
+  "hiddenShipIds": string[];
   "nextBefore": number | null;
   "watermark": number;
   "since": string;
@@ -216,7 +216,7 @@ export interface BriefingChanges {
 export interface BriefingAddedEvent {
   "factId": string | null;
   "title": string | null;
-  "commandIds": Array<string>;
+  "commandIds": string[];
   "kind": "recurring" | "point" | "interval" | "unresolved";
   "recurring": boolean;
   "recurrence"?: { "ruleFactId": string | null; "rule": string | null; "dtstart": string | null; "until": string | null; };
@@ -227,7 +227,7 @@ export interface BriefingAddedEvent {
 }
 
 export interface BriefingReview {
-  "messageKeys": Array<string>;
+  "messageKeys": string[];
   "reviewed"?: boolean;
 }
 
@@ -235,18 +235,18 @@ export interface BriefingReviewAll {
   "watermark": number;
   "since": string;
   "until": string;
-  "filters"?: { "commandIds"?: Array<string>; "unassignedOnly"?: boolean; "noCommands"?: boolean; };
+  "filters"?: { "commandIds"?: string[]; "unassignedOnly"?: boolean; "noCommands"?: boolean; };
 }
 
 export interface BriefingReviewsUpdated {
-  "messageKeys": Array<string>;
+  "messageKeys": string[];
   "reviewed": boolean;
   "reviewedAt": string | null;
   "watermark"?: number;
 }
 
 export interface BriefingResetWatch {
-  "lastSeenAt"?: "turnover" | string;
+  "lastSeenAt"?: string;
 }
 
 export interface BriefingWatchReset {
@@ -332,17 +332,17 @@ export const builderFields = {
 } as const;
 export function createBuilderFields(values: Partial<BuilderFields> = {}): BuilderFields {
   return {
-    "originator": values["originator"] ?? "",
-    "serial": values["serial"] ?? "",
-    "subject": values["subject"] ?? "",
-    "referenceType": values["referenceType"] ?? "",
-    "referenceOriginator": values["referenceOriginator"] ?? "",
-    "referenceDtg": values["referenceDtg"] ?? "",
-    "referenceSerial": values["referenceSerial"] ?? "",
-    "contact": values["contact"] ?? "",
-    "acknowledgement": values["acknowledgement"] ?? "",
-    "instructions": values["instructions"] ?? "",
-    "remarks": values["remarks"] ?? "",
+    "originator": values.originator ?? "",
+    "serial": values.serial ?? "",
+    "subject": values.subject ?? "",
+    "referenceType": values.referenceType ?? "",
+    "referenceOriginator": values.referenceOriginator ?? "",
+    "referenceDtg": values.referenceDtg ?? "",
+    "referenceSerial": values.referenceSerial ?? "",
+    "contact": values.contact ?? "",
+    "acknowledgement": values.acknowledgement ?? "",
+    "instructions": values.instructions ?? "",
+    "remarks": values.remarks ?? "",
   };
 }
 
@@ -354,7 +354,7 @@ export interface BuilderDraft {
 }
 
 export interface BuilderShelf {
-  "items": Array<BuilderDraft>;
+  "items": BuilderDraft[];
 }
 
 export interface BuilderSave {
@@ -407,7 +407,7 @@ export interface CommonIdentity {
   "username": string;
   "email": string;
   "role": string;
-  "groups": Array<string>;
+  "groups": string[];
 }
 
 export interface CommonSession {
@@ -433,7 +433,7 @@ export interface CommonReady {
 }
 
 export interface CommonRoles {
-  "roles": Array<{ "name": string; "username": string; "description": string; }>;
+  "roles": { "name": string; "username": string; "description": string; }[];
 }
 
 export interface CommonSourceStatus {
@@ -442,8 +442,8 @@ export interface CommonSourceStatus {
   "publicationReady": boolean;
   "modelReady": boolean;
   "observedAt": string;
-  "publication": Array<{ "doc_count": number; "key": Array<string>; "key_as_string": string; }>;
-  "embeddings": Array<{ "doc_count": number; "key": string; }>;
+  "publication": { "doc_count": number; "key": string[]; "key_as_string": string; }[];
+  "embeddings": { "doc_count": number; "key": string; }[];
 }
 
 export interface CommonSignedOut {
@@ -470,14 +470,14 @@ export type ConnectJsonGetIdentityRequest = Record<string, never>;
 export interface ConnectJsonGetIdentityResponse {
   "username"?: string;
   "email"?: string;
-  "groups"?: Array<string>;
+  "groups"?: string[];
   "role"?: string;
 }
 
 export type ConnectJsonListRolesRequest = Record<string, never>;
 
 export interface ConnectJsonListRolesResponse {
-  "roles"?: Array<ConnectJsonRoleInfo>;
+  "roles"?: ConnectJsonRoleInfo[];
 }
 
 export interface ConnectJsonRoleInfo {
@@ -486,11 +486,11 @@ export interface ConnectJsonRoleInfo {
 }
 
 export interface ConnectJsonRecipients {
-  "values"?: Array<string>;
+  "values"?: string[];
 }
 
 export interface ConnectJsonSourceLineReferences {
-  "lines"?: Array<number>;
+  "lines"?: number[];
 }
 
 export interface ConnectJsonMessageRecord {
@@ -503,9 +503,9 @@ export interface ConnectJsonMessageRecord {
   "receivedAt"?: string;
   "processingStatus"?: string;
   "provenance"?: string;
-  "events"?: Array<ConnectJsonExtractedEvent>;
-  "drafts"?: Array<ConnectJsonDraftAcknowledgement>;
-  "lifecycleEntries"?: Array<ConnectJsonMessageLifecycleEntry>;
+  "events"?: ConnectJsonExtractedEvent[];
+  "drafts"?: ConnectJsonDraftAcknowledgement[];
+  "lifecycleEntries"?: ConnectJsonMessageLifecycleEntry[];
   "structuredPayloadJson"?: string;
   "referenceAttribution"?: string;
 }
@@ -532,7 +532,7 @@ export interface ConnectJsonExtractedEvent {
   "reviewReason"?: string;
   "timeSourceLines"?: ConnectJsonSourceLineReferences;
   "locationSourceLines"?: ConnectJsonSourceLineReferences;
-  "revisions"?: Array<ConnectJsonEventRevision>;
+  "revisions"?: ConnectJsonEventRevision[];
 }
 
 export interface ConnectJsonEventRevision {
@@ -602,7 +602,7 @@ export interface ConnectJsonPreparationState {
 export type ConnectJsonReadSchedulesRequest = Record<string, never>;
 
 export interface ConnectJsonReadSchedulesResponse {
-  "messages"?: Array<ConnectJsonMessageRecord>;
+  "messages"?: ConnectJsonMessageRecord[];
   "retrievedAt"?: string;
   "source"?: string;
   "notice"?: string;
@@ -611,7 +611,7 @@ export interface ConnectJsonReadSchedulesResponse {
 export interface CustodyStatus {
   "receipts": Record<string, number>;
   "projections": number;
-  "cursors": Array<{ "uidvalidity": number; "last_scanned_uid": number; }>;
+  "cursors": { "uidvalidity": number; "last_scanned_uid": number; }[];
   "delivery": "opensearch";
 }
 
@@ -624,7 +624,7 @@ export interface CustodyReceiptExport {
   "server_received_at": string | null;
   "attempts": number;
   "code": string | null;
-  "events": Array<{ "at": string; "state": string; "code": string | null; "attempt"?: number; }>;
+  "events": ({ "at": string; "state": string; "code": string | null; "attempt"?: number; })[];
   "audit_state": string;
   "subject"?: string | null;
 }
@@ -638,24 +638,24 @@ export interface CustodyReceipt {
   "server_received_at": string | null;
   "attempts": number;
   "code": string | null;
-  "events": Array<{ "at": string; "state": string; "code": string | null; "attempt"?: number; }>;
+  "events": ({ "at": string; "state": string; "code": string | null; "attempt"?: number; })[];
   "audit_state": string;
   "subject"?: string | null;
   "raw": string | null;
-  "audit": Array<Record<string, unknown>>;
+  "audit": Record<string, unknown>[];
   "metadata"?: Record<string, unknown> | null;
   "arrival_network"?: "HIGH" | "LOW";
-  "source_envelope"?: { "precedence": "ROUTINE" | "PRIORITY" | "IMMEDIATE" | "FLASH" | null; "command_ids": Array<string>; };
+  "source_envelope"?: { "precedence": "ROUTINE" | "PRIORITY" | "IMMEDIATE" | "FLASH" | null; "command_ids": string[]; };
 }
 
 export interface CustodyProjection {
   "core": Message;
-  "audits": Array<AuditEvent>;
+  "audits": AuditEvent[];
   "first_receipt"?: string;
   "selected_received_at"?: string | null;
   "selected_subject"?: string | null;
   "subject_conflict"?: boolean;
-  "arrivals"?: { "HIGH"?: { "precedence": "ROUTINE" | "PRIORITY" | "IMMEDIATE" | "FLASH" | null; "command_ids": Array<string>; "received_at": string; }; "LOW"?: { "precedence": "ROUTINE" | "PRIORITY" | "IMMEDIATE" | "FLASH" | null; "command_ids": Array<string>; "received_at": string; }; };
+  "arrivals"?: { "HIGH"?: { "precedence": "ROUTINE" | "PRIORITY" | "IMMEDIATE" | "FLASH" | null; "command_ids": string[]; "received_at": string; }; "LOW"?: { "precedence": "ROUTINE" | "PRIORITY" | "IMMEDIATE" | "FLASH" | null; "command_ids": string[]; "received_at": string; }; };
 }
 
 export interface CustodyPublication {
@@ -663,22 +663,22 @@ export interface CustodyPublication {
   "checksum": string;
   "document": Record<string, unknown>;
   "id": string;
-  "events": Array<{ "at": string; "state": string; "code": string | null; "attempt"?: number; }>;
+  "events": ({ "at": string; "state": string; "code": string | null; "attempt"?: number; })[];
   "in_flight": boolean;
   "last_error"?: string | null;
   "published_at": string | null;
 }
 
 export interface CustodyAvailability {
-  "entries": Array<{ "messageKey": string; "sequence": number; "core": Record<string, unknown>; "availableAt": string; }>;
+  "entries": { "messageKey": string; "sequence": number; "core": Record<string, unknown>; "availableAt": string; }[];
   "next": number;
 }
 
 export interface DemoCatalog {
   "provenance": string;
   "version": string;
-  "commands": Array<{ "id": string; "name": string; "shortLabel": string; "group": string; "colorIndex": number; "isOwnShip": boolean; }>;
-  "fixtures": Array<{ "file": string; "bodyHashes": Array<string>; "commandIds": Array<string>; "recurrence"?: string | null; "baselineSecurity"?: boolean; }>;
+  "commands": { "id": string; "name": string; "shortLabel": string; "group": string; "colorIndex": number; "isOwnShip": boolean; }[];
+  "fixtures": ({ "file": string; "bodyHashes": string[]; "commandIds": string[]; "recurrence"?: string | null; "baselineSecurity"?: boolean; })[];
 }
 
 export interface IntakeConfig {
@@ -706,31 +706,31 @@ export interface IntakeConfig {
   "subject_policy": "latest_received";
   "mime": { "max_depth": number; "max_parts": number; "max_header_bytes": number; "max_headers": number; "max_decoded_bytes": number; };
   "parser": { "scan": { "max_source_bytes": number; "max_records": number; "max_set_bytes": number; "max_fields_per_record": number; "max_total_fields": number; }; "output": { "max_core_items": number; "max_core_bytes": number; "max_audit_entries": number; "max_audit_bytes": number; "max_audit_depth": number; "max_audit_nodes": number; }; "max_subject_bytes": number; };
-  "enabled_types": Array<string>;
+  "enabled_types": string[];
   "opensearch_url"?: string;
   "custody_index"?: string;
   "tls_ca"?: string | null;
   "demo_fixture_assignments"?: boolean;
-  "sourceRouting"?: { "policyId": string; "commandIds": Array<string>; } | null;
+  "sourceRouting"?: { "policyId": string; "commandIds": string[]; } | null;
   "arrival_network"?: "HIGH" | "LOW";
-  "demo_command_ids"?: Array<string>;
+  "demo_command_ids"?: string[];
 }
 
 export interface MessagesFilters {
-  "commandIds"?: Array<string>;
-  "messageTypes"?: Array<string>;
-  "originators"?: Array<string>;
-  "classifications"?: Array<string>;
-  "casualtySerials"?: Array<string>;
-  "casualtyUics"?: Array<string>;
-  "casualtyCategories"?: Array<string>;
-  "casualtyReportTypes"?: Array<string>;
-  "casualtyEics"?: Array<string>;
-  "casualtyIdentifiers"?: Array<string>;
-  "movementActions"?: Array<string>;
-  "movementActivities"?: Array<string>;
-  "movementUnits"?: Array<string>;
-  "movementLocations"?: Array<string>;
+  "commandIds"?: string[];
+  "messageTypes"?: string[];
+  "originators"?: string[];
+  "classifications"?: string[];
+  "casualtySerials"?: string[];
+  "casualtyUics"?: string[];
+  "casualtyCategories"?: string[];
+  "casualtyReportTypes"?: string[];
+  "casualtyEics"?: string[];
+  "casualtyIdentifiers"?: string[];
+  "movementActions"?: string[];
+  "movementActivities"?: string[];
+  "movementUnits"?: string[];
+  "movementLocations"?: string[];
   "issuedFrom"?: string | null;
   "issuedTo"?: string | null;
   "movementFrom"?: string | null;
@@ -755,9 +755,9 @@ export interface MessagesRead {
 
 export interface MessagesScope {
   "allCommands": boolean;
-  "commandIds": Array<string>;
+  "commandIds": string[];
   "includeUnassigned": boolean;
-  "messageTypes": Array<string> | null;
+  "messageTypes": string[] | null;
   "matchNone": boolean;
 }
 
@@ -776,7 +776,7 @@ export interface MessagesMetadata {
   "dataset"?: "canonical" | "legacy";
   "stationContext"?: MessagesStationContext;
   "effectiveScope"?: MessagesScope;
-  "filterOptions"?: { "messageTypes": Array<string>; "originators": Array<string>; };
+  "filterOptions"?: { "messageTypes": string[]; "originators": string[]; };
   "page"?: number;
   "pageSize"?: number;
   "totalRecords"?: number;
@@ -790,11 +790,11 @@ export interface MessagesMetadata {
   "messageKey"?: string;
   "requestedMode"?: "keyword" | "hybrid" | "semantic";
   "similarTo"?: { "messageKey": string; "subject": string; } | null;
-  "matchedExcerpts"?: Record<string, Array<MessagesExcerpt>>;
+  "matchedExcerpts"?: Record<string, MessagesExcerpt[]>;
   "messageHeaders"?: Record<string, Record<string, unknown>>;
   "windowLimited"?: boolean;
-  "timelineItems"?: Array<Record<string, unknown>>;
-  "reviewItems"?: Array<Record<string, unknown>>;
+  "timelineItems"?: Record<string, unknown>[];
+  "reviewItems"?: Record<string, unknown>[];
   "from"?: string;
   "to"?: string;
   "snapshotAt"?: string;
@@ -803,12 +803,12 @@ export interface MessagesMetadata {
   "candidateLimit"?: number;
   "staleHitsDropped"?: number;
   "tookMs"?: number;
-  "arrivalNetworks"?: Record<string, Array<"HIGH" | "LOW">>;
-  "currentEvents"?: Array<PlanningEventView>;
+  "arrivalNetworks"?: Record<string, ("HIGH" | "LOW")[]>;
+  "currentEvents"?: PlanningEventView[];
 }
 
 export interface MessagesResults {
-  "messages": Array<ConnectJsonMessageRecord>;
+  "messages": ConnectJsonMessageRecord[];
   "meta": MessagesMetadata;
   "source": string;
   "notice": string;
@@ -817,7 +817,7 @@ export interface MessagesResults {
 
 export interface MessagesEvidence {
   "messageKey": string;
-  "records": Array<AuditEvent>;
+  "records": AuditEvent[];
   "retrievedAt": string;
   "state": "available";
 }
@@ -871,14 +871,14 @@ export interface NotificationsItem {
 
 export interface NotificationsList {
   "catchingUp": boolean;
-  "items": Array<NotificationsItem>;
+  "items": NotificationsItem[];
   "nextBefore": number | null;
   "unread": number;
   "watermark": number;
 }
 
 export interface NotificationsMembers {
-  "items": Array<NotificationsMember>;
+  "items": NotificationsMember[];
   "nextBefore": number | null;
 }
 
@@ -890,16 +890,16 @@ export interface PlanningInterval {
 export interface PlanningPerson {
   "id": string;
   "name": string;
-  "qualifications": Array<string> | null;
-  "availability": Array<PlanningInterval> | null;
+  "qualifications": string[] | null;
+  "availability": PlanningInterval[] | null;
 }
 
 export interface PlanningEvent {
   "id": string;
   "title": string;
   "interval": PlanningInterval | null;
-  "personIds": Array<string>;
-  "requiredQualifications": Array<string> | null;
+  "personIds": string[];
+  "requiredQualifications": string[] | null;
   "fixed": boolean;
   "sourceRef": string;
   "version": string;
@@ -917,8 +917,8 @@ export interface PlanningMoveRules {
 }
 
 export interface PlanningInputs {
-  "people": Array<PlanningPerson>;
-  "events": Array<PlanningEvent>;
+  "people": PlanningPerson[];
+  "events": PlanningEvent[];
   "rules": PlanningMoveRules;
   "rosterObservedAt": string;
   "rosterValidUntil": string;
@@ -937,9 +937,9 @@ export interface PlanningCollision {
 export interface PlanningAssessment {
   "status": "clear" | "feasible" | "no_feasible_slot" | "incomplete";
   "provisional": boolean;
-  "collisions": Array<PlanningCollision>;
+  "collisions": PlanningCollision[];
   "alternative": PlanningInterval | null;
-  "explanation": Array<string>;
+  "explanation": string[];
   "checkedStarts": number;
 }
 
@@ -988,25 +988,25 @@ export interface PlanningCurrentEvent {
   "current": PlanningDeclaredVersion | null;
   "original": PlanningDeclaredVersion | null;
   "previous": PlanningDeclaredVersion | null;
-  "history": Array<PlanningDeclaredVersion>;
+  "history": PlanningDeclaredVersion[];
   "nextEffectiveAt": string | null;
-  "problems": Array<PlanningProblem>;
+  "problems": PlanningProblem[];
 }
 
 export interface PlanningEvidence {
   "sourceExcerpt": string;
   "sourceStatus": string;
   "factStatus": string;
-  "reviewFlags": Array<string>;
-  "sourceContacts": Array<Record<string, unknown>>;
+  "reviewFlags": string[];
+  "sourceContacts": Record<string, unknown>[];
   "sourceType": string;
-  "commandIds": Array<string>;
+  "commandIds": string[];
   "declaredBy": string;
   "recordedAt": string;
 }
 
 export interface PlanningEventHistory {
-  "versions": Array<PlanningDeclaredVersion>;
+  "versions": PlanningDeclaredVersion[];
   "evidence": Record<string, PlanningEvidence>;
   "originalAction": string;
   "reviewDueAt": string | null;
@@ -1070,13 +1070,13 @@ export interface PlanningTask {
   "start": string | null;
   "end": string | null;
   "sourceExcerpt": string;
-  "sourceContacts": Array<Record<string, unknown>>;
+  "sourceContacts": Record<string, unknown>[];
   "sourceStatus": string;
   "factStatus": string;
-  "reviewFlags": Array<string>;
+  "reviewFlags": string[];
   "progress": string;
-  "reviews": Array<PlanningReview>;
-  "history": Array<PlanningTaskDecision>;
+  "reviews": PlanningReview[];
+  "history": PlanningTaskDecision[];
 }
 
 export interface PlanningWorkflow {
@@ -1085,7 +1085,7 @@ export interface PlanningWorkflow {
   "scenarioNow": string;
   "version": number;
   "tasks": Record<string, PlanningTask>;
-  "extensions": { "lineage"?: PlanningLineage; "planning"?: PlanningSavedPlan; "clockHistory"?: Array<{ "actor": string; "recordedAt": string; "before": string; "after": string; "inputVersion": number; }>; };
+  "extensions": { "lineage"?: PlanningLineage; "planning"?: PlanningSavedPlan; "clockHistory"?: { "actor": string; "recordedAt": string; "before": string; "after": string; "inputVersion": number; }[]; };
 }
 
 export type PlanningStatus = "active" | "cancelled" | "pending" | "unresolved";
@@ -1103,7 +1103,7 @@ export interface PlanningSetup {
   "version": number;
 }
 
-export type PlanningBindings = Array<PlanningBinding>;
+export type PlanningBindings = PlanningBinding[];
 
 export interface PlanningEventView {
   "logicalEventId": string;
@@ -1112,16 +1112,16 @@ export interface PlanningEventView {
   "current": PlanningDeclaredVersion | null;
   "original": PlanningDeclaredVersion | null;
   "previous": PlanningDeclaredVersion | null;
-  "history": Array<PlanningDeclaredVersion>;
+  "history": PlanningDeclaredVersion[];
   "nextEffectiveAt": string | null;
-  "problems": Array<PlanningProblem>;
+  "problems": PlanningProblem[];
   "evidence": Record<string, PlanningEvidence>;
   "canReview": boolean;
   "taskId"?: string | null;
   "taskVersion"?: number | null;
   "eventVersion"?: number | null;
   "reviewed"?: boolean;
-  "reviews"?: Array<PlanningReview>;
+  "reviews"?: PlanningReview[];
   "responsibilityName"?: string;
   "ownerName"?: string | null;
 }
@@ -1146,13 +1146,13 @@ export interface PlanningTaskView {
   "start": string | null;
   "end": string | null;
   "sourceExcerpt": string;
-  "sourceContacts": Array<Record<string, unknown>>;
+  "sourceContacts": Record<string, unknown>[];
   "sourceStatus": string;
   "factStatus": string;
-  "reviewFlags": Array<string>;
+  "reviewFlags": string[];
   "progress": string;
-  "reviews": Array<PlanningReview>;
-  "history": Array<PlanningTaskDecision>;
+  "reviews": PlanningReview[];
+  "history": PlanningTaskDecision[];
   "reviewed": boolean;
   "canAct": boolean;
   "overdue": boolean;
@@ -1172,8 +1172,8 @@ export interface PlanningQueue {
   "scenarioId": string;
   "scenarioNow": string;
   "version": number;
-  "items": Array<PlanningTaskView>;
-  "pendingSources": Array<string>;
+  "items": PlanningTaskView[];
+  "pendingSources": string[];
 }
 
 export interface PlanningCurrent {
@@ -1182,7 +1182,7 @@ export interface PlanningCurrent {
   "scenarioId": string;
   "scenarioNow": string;
   "version": number;
-  "items": Array<PlanningEventView>;
+  "items": PlanningEventView[];
   "complete": boolean;
   "coverage": string;
 }
@@ -1198,8 +1198,8 @@ export interface PlanningView {
   "inputs": PlanningInputs | null;
   "inputVersion": string | null;
   "datasetBasis": string;
-  "proposals": Array<PlanningProposal>;
-  "decisions": Array<PlanningDecision>;
+  "proposals": PlanningProposal[];
+  "decisions": PlanningDecision[];
 }
 
 export interface PlanningClock {
@@ -1274,7 +1274,7 @@ export interface PlanningDecide {
 
 export interface PlanningRoster {
   "expectedVersion": number;
-  "people": Array<PlanningPerson>;
+  "people": PlanningPerson[];
   "rosterObservedAt": string;
   "rosterValidUntil": string;
 }
@@ -1283,15 +1283,15 @@ export interface PlanningSavedPlan {
   "version": number;
   "rosterVersion": number;
   "planVersion": number;
-  "people": Array<PlanningPerson>;
+  "people": PlanningPerson[];
   "rosterObservedAt": string;
   "rosterValidUntil": string;
   "localEvent": PlanningEvent;
   "rules": PlanningMoveRules;
   "coverage": PlanningInterval;
   "scheduleComplete": boolean;
-  "proposals": Array<PlanningProposal>;
-  "decisions": Array<PlanningDecision>;
+  "proposals": PlanningProposal[];
+  "decisions": PlanningDecision[];
 }
 
 export interface Preparation {
@@ -1311,7 +1311,7 @@ export interface Preparation {
 }
 
 export interface RecommendationsPreferences {
-  "tags": Array<string>;
+  "tags": string[];
   "description": string;
 }
 
@@ -1321,13 +1321,13 @@ export interface RecommendationsMatch {
 }
 
 export interface RecommendationsResults {
-  "items": Array<RecommendationsMatch>;
+  "items": RecommendationsMatch[];
 }
 
 export interface RecommendationsStored {
   "preferences": RecommendationsPreferences;
   "model": string;
-  "embedding": Array<number>;
+  "embedding": number[];
 }
 
 export interface SearchDeployment {
@@ -1338,7 +1338,7 @@ export interface SearchDeployment {
   "alias": string;
   "ingest_pipeline": string;
   "search_pipeline": string;
-  "templates": Array<string>;
+  "templates": string[];
 }
 
 export interface SearchModel {
@@ -1356,13 +1356,13 @@ export interface SettingsApiSnapshot {
 }
 
 export interface SettingsApiOptions {
-  "commands": Array<string>;
-  "aiEndpoints": Array<string>;
-  "secretRefs": Array<string>;
+  "commands": string[];
+  "aiEndpoints": string[];
+  "secretRefs": string[];
 }
 
 export interface SettingsApiSuggestions {
-  "suggestions": Array<WatchContextSuggestion>;
+  "suggestions": WatchContextSuggestion[];
   "revision": string;
   "limited": boolean;
   "state": string;
@@ -1383,7 +1383,7 @@ export interface SettingsApiUsersRequest {
 }
 
 export interface SettingsApiUsers {
-  "users": Array<{ "id": string; "username": string; "email": string; "role": string; "enabled": boolean; "lastLogin": string | null; "revision": string; }>;
+  "users": ({ "id": string; "username": string; "email": string; "role": string; "enabled": boolean; "lastLogin": string | null; "revision": string; })[];
   "nextAfter": string | null;
 }
 
@@ -1404,7 +1404,7 @@ export interface StateRecord {
   "source"?: string;
   "category"?: string;
   "state"?: string;
-  "flags"?: Array<string>;
+  "flags"?: string[];
   "order"?: number;
   "expires"?: number;
   "available"?: number;
@@ -1443,7 +1443,7 @@ export interface SummaryInferenceInput {
 }
 
 export interface SummaryInferenceOutput {
-  "choices": Array<{ "message": { "content": string; }; "finish_reason"?: string | null; }>;
+  "choices": ({ "message": { "content": string; }; "finish_reason"?: string | null; })[];
 }
 
 export interface UdsProfile {
@@ -1458,7 +1458,7 @@ export interface UdsProfile {
   "embeddedZarf": string;
   "domain": string;
   "warning": string;
-  "requiredCorePackages": Array<string>;
+  "requiredCorePackages": string[];
   "validationDockerBudget": { "cpu": number; "memoryGiB": number; "freeDiskGiB": number; };
   "capacityValidated": boolean;
 }
@@ -1493,8 +1493,8 @@ export interface WatchContextCitation {
 export interface WatchContextSuggestion {
   "id": string;
   "field": string;
-  "values": Array<string>;
-  "sources": Array<WatchContextCitation>;
+  "values": string[];
+  "sources": WatchContextCitation[];
 }
 
 export interface WatchContextGet {
@@ -1503,9 +1503,9 @@ export interface WatchContextGet {
 
 export interface WatchContextUpdate {
   "field"?: "ownShipId" | "shipName" | "operationName" | "groupCommand" | "defaultShips" | "turnoverUtc";
-  "values"?: Array<string>;
+  "values"?: string[];
   "confirmHideUnassigned"?: boolean;
-  "changes"?: Array<{ "field": "ownShipId" | "shipName" | "operationName" | "groupCommand" | "defaultShips" | "turnoverUtc"; "values": Array<string>; "confirmHideUnassigned"?: boolean; }>;
+  "changes"?: ({ "field": "ownShipId" | "shipName" | "operationName" | "groupCommand" | "defaultShips" | "turnoverUtc"; "values": string[]; "confirmHideUnassigned"?: boolean; })[];
   "includeSuggestions"?: boolean;
   "suggestionId"?: string;
   "dismiss"?: boolean;
@@ -1516,14 +1516,14 @@ export interface WatchContextContext {
   "shipName": string;
   "operationName": string;
   "groupCommand": string;
-  "defaultShips": Array<string>;
-  "turnoverUtc": Array<string>;
+  "defaultShips": string[];
+  "turnoverUtc": string[];
 }
 
 export interface WatchContextConfirmation {
   "actor": string;
   "recordedAt": string;
-  "sources": Array<WatchContextCitation>;
+  "sources": WatchContextCitation[];
   "confirmedHideUnassigned": boolean;
 }
 
@@ -1533,7 +1533,7 @@ export interface WatchContextResponse {
   "updatedBy": string | null;
   "updatedAt": string | null;
   "canEdit": boolean;
-  "suggestions": Array<WatchContextSuggestion>;
+  "suggestions": WatchContextSuggestion[];
   "suggestionState": "not_requested" | "available" | "unavailable";
   "suggestionsLimited": boolean;
   "suggestionScope": string;
@@ -1578,15 +1578,15 @@ export interface XnetStatus {
   "sentAt": string;
   "clearedAt": string | null;
   "version": number;
-  "acknowledgements": Array<{ "username": string; "at": string; "version": number; }>;
+  "acknowledgements": { "username": string; "at": string; "version": number; }[];
 }
 
 export interface XnetNotices {
-  "items": Array<XnetNotice>;
+  "items": XnetNotice[];
 }
 
 export interface XnetHistory {
-  "items": Array<XnetStatus>;
+  "items": XnetStatus[];
 }
 
 export interface XnetWaiting {
@@ -1605,7 +1605,7 @@ export interface XnetEpisode {
 }
 
 export interface XnetShipLog {
-  "episodes": Array<XnetEpisode>;
+  "episodes": XnetEpisode[];
 }
 
 export interface XnetCopy {
@@ -1621,7 +1621,7 @@ export type Passage = IcdPassage;
 export interface IcdSecurity {
   "policy": string;
   "classification": "UNCLASSIFIED" | "CONFIDENTIAL" | "SECRET" | "TOP SECRET" | null;
-  "release_to": Array<string>;
+  "release_to": string[];
   "status": "unvalidated" | "validated" | "conflict";
 }
 
@@ -1664,7 +1664,7 @@ export interface IcdActivity {
   "id": string;
   "type": string;
   "status": "inferred" | "validated" | "unresolved";
-  "participants"?: Array<string>;
+  "participants"?: string[];
   "scope"?: string;
   "at"?: string;
   "time"?: string;
@@ -1684,8 +1684,8 @@ export interface IcdActivity {
   "responsible_party"?: string;
   "task_type"?: string;
   "description"?: string;
-  "circuits"?: Array<string>;
-  "delivery"?: Array<string>;
+  "circuits"?: string[];
+  "delivery"?: string[];
   "start_at"?: string;
   "start_time"?: string;
   "start_label"?: string;
@@ -1709,7 +1709,7 @@ export interface IcdContact {
   "name": string;
   "position": string;
   "unit": string;
-  "channels": Array<IcdContactChannel>;
+  "channels": IcdContactChannel[];
   "role"?: string;
   "location"?: string;
   "scope"?: string;
@@ -1724,18 +1724,18 @@ export interface IcdMessage {
   "issued_at": string | null;
   "expires_at": string | null;
   "security": IcdSecurity;
-  "command_ids": Array<string>;
+  "command_ids": string[];
   "status": "ready" | "needs_review" | "partial";
-  "periods": Array<IcdPeriod>;
-  "frequencies": Array<IcdFrequency>;
-  "activities": Array<IcdActivity>;
-  "contacts": Array<IcdContact>;
-  "review_flags"?: Array<string>;
+  "periods": IcdPeriod[];
+  "frequencies": IcdFrequency[];
+  "activities": IcdActivity[];
+  "contacts": IcdContact[];
+  "review_flags"?: string[];
   "subject": string | null;
-  "locations"?: Array<IcdLocation>;
+  "locations"?: IcdLocation[];
   "casualty"?: IcdCasualty;
-  "recurrences"?: Array<IcdRecurrence>;
-  "movements"?: Array<IcdMovement>;
+  "recurrences"?: IcdRecurrence[];
+  "movements"?: IcdMovement[];
 }
 
 export interface IcdPassage {
@@ -1748,14 +1748,14 @@ export interface IcdPassage {
   "issued_at": string | null;
   "expires_at": string | null;
   "security": IcdSecurity;
-  "command_ids": Array<string>;
-  "mentioned_units": Array<string>;
+  "command_ids": string[];
+  "mentioned_units": string[];
   "text": string;
   "embedding_status": "pending" | "ready" | "failed";
-  "embedding"?: Array<number>;
+  "embedding"?: number[];
   "subject": string | null;
   "casualty"?: IcdCasualtySearch;
-  "movements"?: Array<IcdMovementSearch>;
+  "movements"?: IcdMovementSearch[];
 }
 
 export interface IcdAuditEvent {
@@ -1801,7 +1801,7 @@ export interface IcdCasualtyTechnicalData {
   "allowance_list": string;
   "component_id"?: string;
   "job_control_number"?: string;
-  "publications"?: Array<IcdCasualtyPublication>;
+  "publications"?: IcdCasualtyPublication[];
 }
 
 export interface IcdCasualtyPublication {
@@ -1872,14 +1872,14 @@ export interface IcdCasualty {
   "repair_requirement_status"?: string;
   "report_type": "INITIAL" | "UPDATE" | "CORRECT" | "CANCEL";
   "correction"?: IcdCasualtyCorrection;
-  "assistance"?: Array<IcdCasualtyAssistance>;
-  "technical_data"?: Array<IcdCasualtyTechnicalData>;
-  "parts"?: Array<IcdCasualtyPart>;
-  "requisitions"?: Array<IcdCasualtyRequisition>;
-  "receipts"?: Array<IcdCasualtyReceipt>;
-  "narratives"?: Array<IcdCasualtyNarrative>;
-  "casualty_identifiers"?: Array<string>;
-  "identifiers"?: Array<string>;
+  "assistance"?: IcdCasualtyAssistance[];
+  "technical_data"?: IcdCasualtyTechnicalData[];
+  "parts"?: IcdCasualtyPart[];
+  "requisitions"?: IcdCasualtyRequisition[];
+  "receipts"?: IcdCasualtyReceipt[];
+  "narratives"?: IcdCasualtyNarrative[];
+  "casualty_identifiers"?: string[];
+  "identifiers"?: string[];
 }
 
 export interface IcdCasualtySearch {
@@ -1888,7 +1888,7 @@ export interface IcdCasualtySearch {
   "eic": string;
   "category": string;
   "report_type": "INITIAL" | "UPDATE" | "CORRECT" | "CANCEL";
-  "identifiers": Array<string>;
+  "identifiers": string[];
 }
 
 export interface IcdRecurrence {
@@ -1899,7 +1899,7 @@ export interface IcdRecurrence {
   "dtstart"?: string;
   "until"?: string;
   "count"?: number;
-  "exdates"?: Array<string>;
+  "exdates"?: string[];
   "scope"?: string;
   "status": "inferred" | "validated" | "unresolved";
 }
@@ -1914,7 +1914,7 @@ export interface IcdMovement {
   "effective_status"?: "missing_year" | "missing_month_and_year" | "unresolved";
   "location"?: string;
   "task_org"?: string;
-  "unit_names"?: Array<string>;
+  "unit_names"?: string[];
   "operational_control_authority"?: string;
   "operational_command"?: string;
   "tactical_control_authority"?: string;
@@ -1926,7 +1926,7 @@ export interface IcdMovement {
   "sail_departure_at"?: string;
   "sail_departure_label"?: string;
   "sail_departure_status"?: "missing_year" | "missing_month_and_year" | "unresolved";
-  "references"?: Array<string>;
+  "references"?: string[];
   "cancellation"?: string;
   "cancelled_type"?: string;
   "cancelled_originator"?: string;
@@ -1939,7 +1939,7 @@ export interface IcdMovementSearch {
   "kind": "activity" | "cancellation";
   "action"?: "REQUEST" | "INTEND" | "ORDER" | "APPROVE" | "REPORT";
   "activity"?: "ANCHOR" | "ARRIVE" | "CHOP" | "DETACH" | "JOIN" | "MODIN" | "MODOUT" | "DEPART" | "MOOR" | "OPCMD" | "OTR" | "TRANSIT" | "MODLOC" | "RNDZV" | "NAVPIM";
-  "unit_names"?: Array<string>;
+  "unit_names"?: string[];
   "location"?: string;
   "effective_at"?: string;
   "sail_arrival_at"?: string;

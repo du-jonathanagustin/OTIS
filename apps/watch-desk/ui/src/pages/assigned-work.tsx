@@ -20,7 +20,7 @@ function TaskCard({ task, coordinate }: { task: WorkTask; coordinate: boolean })
       review.actor === session?.user?.id &&
       review.eventVersion === task.eventVersion &&
       review.source.messageKey === task.source.messageKey &&
-      review.source.factId === task.source.factId,
+      review.source.factId === task.source.factId
   );
   const [reason, setReason] = useState("");
   const [owner, setOwner] = useState(task.ownerId ?? "");
@@ -237,7 +237,7 @@ function Queue() {
         filter === "all" ||
         (filter === "unassigned" && task.ownerId === null) ||
         (filter === "overdue" && task.overdue) ||
-        (filter === "unknown" && task.dueAt === null),
+        (filter === "unknown" && task.dueAt === null)
     ) ?? [];
   return (
     <div className="p-4 sm:p-6 space-y-5">

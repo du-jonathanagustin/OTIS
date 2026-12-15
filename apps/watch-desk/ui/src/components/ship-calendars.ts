@@ -51,16 +51,25 @@ export function effectiveShips(
   value: string | null,
   settings?: { defaultShips: string[]; commandIds: string[] }
 ): Set<string> | undefined {
-  if (value !== null) return readShips(value);
-  if (settings?.defaultShips.length) return new Set(settings.defaultShips);
-  if (settings?.commandIds.length) return new Set(settings.commandIds.map((id) => `unit:${id}`));
+  if (value !== null) {
+    return readShips(value);
+  }
+  if (settings && settings.defaultShips.length > 0) {
+    return new Set(settings.defaultShips);
+  }
+  if (settings && settings.commandIds.length > 0) {
+    return new Set(settings.commandIds.map((id) => `unit:${id}`));
+  }
   return undefined;
 }
 /** Shared by timeline and custody reads; explicit empty/invalid URLs never broaden. */
 export function selectedShipFilters(ships?: Set<string>) {
-  return ships ? {
-    commandIds: [...ships].filter((v) => v.startsWith("unit:")).map((v) => v.slice(5)),
-    unassignedOnly: ships.has(UNASSIGNED),
-    noCommands: ships.size === 0 || [...ships].some((v) => !v.startsWith("unit:") && v !== UNASSIGNED),
-  } : {};
+  return ships
+    ? {
+        commandIds: [...ships].filter((v) => v.startsWith("unit:")).map((v) => v.slice(5)),
+        unassignedOnly: ships.has(UNASSIGNED),
+        noCommands:
+          ships.size === 0 || [...ships].some((v) => !v.startsWith("unit:") && v !== UNASSIGNED),
+      }
+    : {};
 }

@@ -34,7 +34,7 @@ import {
 export function Notifications() {
   const identity = useIdentity();
   const { session } = useSession();
-  const desk=useDeskNetwork();
+  const desk = useDeskNetwork();
   if (identity.isLoading || !identity.username) {
     return null;
   }
@@ -44,7 +44,7 @@ export function Notifications() {
     session?.user?.id,
     sourceScopeKey(session),
   ]);
-  return <NotificationPanel key={JSON.stringify([key,desk])} identity={key} />;
+  return <NotificationPanel key={JSON.stringify([key, desk])} identity={key} />;
 }
 export function NotificationPanel({ identity }: { identity: string }) {
   const { zone } = useDisplayTime();
@@ -103,7 +103,9 @@ export function NotificationPanel({ identity }: { identity: string }) {
       }
       // A dismissed panel (even if reopened) no longer owns this navigation.
       // The read itself still completes and refreshes the unread count.
-      if (!openedFrom || heading.current !== openedFrom) return;
+      if (!openedFrom || heading.current !== openedFrom) {
+        return;
+      }
     }
     if (item.kind === "traffic" && item.count === 1 && item.messageKey) {
       void navigate(messageHref(item.messageKey, returnTo));
@@ -217,7 +219,13 @@ export function NotificationPanel({ identity }: { identity: string }) {
               </AppButton>
             </div>
           </div>
-          <Link className="notification-catchup-link" to={watchPanelHref(returnTo)} onClick={() => setOpen(false)}>Since last watch</Link>
+          <Link
+            className="notification-catchup-link"
+            to={watchPanelHref(returnTo)}
+            onClick={() => setOpen(false)}
+          >
+            Since last watch
+          </Link>
           {mark.isError && (
             <Notice role="alert" className="notification-error" tone="error">
               Couldn't mark as read.{" "}
@@ -233,7 +241,14 @@ export function NotificationPanel({ identity }: { identity: string }) {
           )}
           <div className="notification-scroll">
             {!detail && <XnetNoticeList items={xnetItems} />}
-            {network !== "HIGH" && xnet.isError && <Notice tone="error" role="alert">Cross-network notices unavailable. <AppButton size="sm" onClick={() => void xnet.refetch()}>Retry notices</AppButton></Notice>}
+            {network !== "HIGH" && xnet.isError && (
+              <Notice tone="error" role="alert">
+                Cross-network notices unavailable.{" "}
+                <AppButton size="sm" onClick={() => void xnet.refetch()}>
+                  Retry notices
+                </AppButton>
+              </Notice>
+            )}
             {feed.isError ? (
               <Notice role="alert" className="notification-empty" tone="error">
                 Unable to load notifications{" "}
@@ -325,7 +340,11 @@ export function NotificationPanel({ identity }: { identity: string }) {
               </div>
             ) : items.length === 0 ? (
               <p className="notification-empty">
-                {first?.catchingUp === true ? "Updating…" : xnetItems.length ? "No other notifications" : "You're up to date"}
+                {first?.catchingUp === true
+                  ? "Updating…"
+                  : xnetItems.length > 0
+                    ? "No other notifications"
+                    : "You're up to date"}
               </p>
             ) : (
               <>

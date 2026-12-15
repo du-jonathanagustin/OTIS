@@ -10,7 +10,13 @@ import { WatchContextHeader } from "../components/watch-context-header";
 import type { ContextResponse, ContextUpdate } from "../components/watch-context";
 import Settings from "./watch-settings";
 
-function setup(role = "admin", denyWrites = false, missingSources = false, demo = true, indexedCommands: string[] = []) {
+function setup(
+  role = "admin",
+  denyWrites = false,
+  missingSources = false,
+  demo = true,
+  indexedCommands: string[] = []
+) {
   const source = {
     messageKey: `sha256:${"a".repeat(64)}@fictional-r1`,
     auditId: "fictional-audit",
@@ -149,7 +155,9 @@ function setup(role = "admin", denyWrites = false, missingSources = false, demo 
 }
 
 test("demo-off header and Settings do not imply a fictional own ship", async () => {
-  const { view, client, optionReads, close } = setup("viewer", false, false, false, ["INDEXED COMMAND"]);
+  const { view, client, optionReads, close } = setup("viewer", false, false, false, [
+    "INDEXED COMMAND",
+  ]);
   try {
     await waitFor(() =>
       expect(
@@ -315,9 +323,11 @@ test("user is read-only, missing citation arrays do not crash, and revoked write
   }
 });
 
-
 test("admin selects indexed own ship and defaults without a demo roster", async () => {
-  const { view, requests, optionReads, close } = setup("admin", false, false, false, ["USS EXAMPLE", "CTF 77"]);
+  const { view, requests, optionReads, close } = setup("admin", false, false, false, [
+    "USS EXAMPLE",
+    "CTF 77",
+  ]);
   try {
     await waitFor(() => expect(view.getByRole("option", { name: "USS EXAMPLE" })).toBeTruthy());
     expect(view.getByLabelText("Own ship")).not.toBeDisabled();
@@ -327,10 +337,12 @@ test("admin selects indexed own ship and defaults without a demo roster", async 
     });
     await act(async () => fireEvent.click(view.getByRole("button", { name: "Save settings" })));
     await waitFor(() => expect(requests).toHaveLength(1));
-    expect(requests[0]).toEqual({ changes: [
-      { field: "ownShipId", values: ["USS EXAMPLE"] },
-      { field: "defaultShips", values: ["unassigned:", "unit:USS EXAMPLE"] },
-    ] });
+    expect(requests[0]).toEqual({
+      changes: [
+        { field: "ownShipId", values: ["USS EXAMPLE"] },
+        { field: "defaultShips", values: ["unassigned:", "unit:USS EXAMPLE"] },
+      ],
+    });
     expect(optionReads).toEqual(["/api/v1/settings/options"]);
     await waitFor(() => expect(view.getByLabelText("Own ship")).toHaveValue("USS EXAMPLE"));
     expect(view.queryByRole("option", { name: "USS Meridian" })).toBeNull();

@@ -202,19 +202,25 @@ export default function Account() {
         {message && <p role="status">{message}</p>}
         {error && <p role="alert">{error}</p>}
       </form>
-      <div id="interests"><InterestEditor key={user.id} /></div>
+      <div id="interests">
+        <InterestEditor key={user.id} />
+      </div>
       <section
         className="card border border-base-300 bg-base-100 p-6 gap-4"
         aria-labelledby="appearance-heading"
       >
-        <h2 id="appearance-heading" className="text-lg font-semibold">Appearance</h2>
+        <h2 id="appearance-heading" className="text-lg font-semibold">
+          Appearance
+        </h2>
         <AppearancePreferences />
       </section>
       <section
         className="card border border-base-300 bg-base-100 p-6 gap-4"
         aria-labelledby="workspace-settings-heading"
       >
-        <h2 id="workspace-settings-heading" className="text-lg font-semibold">Workspace settings</h2>
+        <h2 id="workspace-settings-heading" className="text-lg font-semibold">
+          Workspace settings
+        </h2>
         <p className="text-sm text-bc-muted">
           {user.role === "admin"
             ? "Manage shared command, AI, and user settings."

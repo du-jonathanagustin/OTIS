@@ -1,3 +1,4 @@
+import { hasText } from "./text-value";
 import { contractRequest } from "./contract-request";
 import { settingsRequest, useSettings } from "./settings-data";
 import { useMutation } from "@tanstack/react-query";
@@ -20,7 +21,9 @@ import "./xnet.css";
 
 export function DeskNetworkLabel() {
   const desk = useDeskNetwork();
-  if (!desk) return null;
+  if (!desk) {
+    return null;
+  }
   return (
     <p className="xnet-view-note">
       Desk: {desk === "ALL" ? "ALL networks (fictional)" : `${desk} (fictional)`}. This filters the
@@ -48,17 +51,17 @@ function XnetNoticeItems({ items }: { items: XnetNotice[] }) {
           return (
             <li
               key={notice.id}
-              className={`xnet-notice ${prominent && !notice.clearedAt ? "xnet-prominent" : "xnet-quiet"}`}
+              className={`xnet-notice ${prominent && !hasText(notice.clearedAt) ? "xnet-prominent" : "xnet-quiet"}`}
             >
               <strong>
-                {notice.clearedAt
+                {hasText(notice.clearedAt)
                   ? `HIGH (fictional) traffic notice for ${ship} · ${notice.payload.count} messages · ${notice.payload.highestPrecedence}`
                   : xnetTitle(notice, ship)}
               </strong>
               <span title={notice.payload.latestWaitingAt}>
                 Latest waiting {xnetTime(notice.payload.latestWaitingAt)}
               </span>
-              {notice.clearedAt ? (
+              {hasText(notice.clearedAt) ? (
                 <span>
                   cleared{" "}
                   <time dateTime={notice.clearedAt} title={notice.clearedAt}>
@@ -67,7 +70,7 @@ function XnetNoticeItems({ items }: { items: XnetNotice[] }) {
                 </span>
               ) : (
                 <>
-                  {notice.acknowledgedAt && (
+                  {hasText(notice.acknowledgedAt) && (
                     <span>
                       Acknowledged by you at {xnetTime(notice.acknowledgedAt)}
                       {notice.unread ? " · new traffic since acknowledgement" : ""}
@@ -96,7 +99,9 @@ export function XnetBanner() {
   const desk = useDeskNetwork();
   const feed = useXnetNotices();
   const items = feed.data?.items ?? [];
-  if (!desk) return null;
+  if (!desk) {
+    return null;
+  }
   return (
     <section className="xnet-banner" aria-label="Fictional desk network">
       <DeskNetworkLabel />
@@ -112,8 +117,8 @@ export function XnetBanner() {
           <Notice role="status">Loading cross-network notices…</Notice>
         ) : (
           <>
-            <XnetNoticeList items={items.filter((n) => !n.clearedAt)} />
-            {items.some((n) => n.clearedAt) && (
+            <XnetNoticeList items={items.filter((n) => !hasText(n.clearedAt))} />
+            {items.some((n) => hasText(n.clearedAt)) && (
               <details>
                 <summary>Cleared traffic notice history</summary>
                 <XnetNoticeList items={items.filter((n) => n.clearedAt !== null)} />
@@ -141,20 +146,26 @@ export function XnetMessageStatus({
   const scope = useDeskScope();
   const eligible = high && !!desk && desk !== "LOW";
   useEffect(() => {
-    if (!eligible) return;
+    if (!eligible) {
+      return;
+    }
     const controller = new AbortController();
     let active = true;
     setFailure(false);
     void contractRequest(
       "POST /api/v1/xnet/opened",
       { key: messageKey },
-      { signal: controller.signal },
+      { signal: controller.signal }
     )
       .then(() => {
-        if (active) void client.invalidateQueries({ queryKey: ["xnet"] });
+        if (active) {
+          void client.invalidateQueries({ queryKey: ["xnet"] });
+        }
       })
       .catch(() => {
-        if (active) setFailure(true);
+        if (active) {
+          setFailure(true);
+        }
       });
     return () => {
       active = false;
@@ -171,12 +182,14 @@ export function XnetMessageStatus({
     refetchInterval: 5000,
     refetchIntervalInBackground: false,
   });
-  if (!desk) return null;
+  if (!desk) {
+    return null;
+  }
   return (
     <div className="xnet-message-status">
       <p>
         Arrival:{" "}
-        {networks.length
+        {networks.length > 0
           ? networks.map((n) => `${n} (fictional)`).join(" · ")
           : "network not recorded"}
       </p>
@@ -208,15 +221,15 @@ function XnetMessageNoticeLine({ notice }: { notice: XnetMessageNotice }) {
   return (
     <p>
       Notice sent to LOW desk at {xnetTime(notice.sentAt)} for {shipName(notice.shipId)} ·{" "}
-      {notice.acknowledgements.length
+      {notice.acknowledgements.length > 0
         ? notice.acknowledgements
             .map(
               (ack) =>
-                `acknowledged by ${ack.username} at ${xnetTime(ack.at)}${ack.version < notice.version ? " (before latest traffic)" : ""}`,
+                `acknowledged by ${ack.username} at ${xnetTime(ack.at)}${ack.version < notice.version ? " (before latest traffic)" : ""}`
             )
             .join(" · ")
         : "not yet acknowledged"}
-      {notice.clearedAt && ` · cleared ${xnetTime(notice.clearedAt)}`}
+      {hasText(notice.clearedAt) && ` · cleared ${xnetTime(notice.clearedAt)}`}
     </p>
   );
 }
@@ -230,12 +243,14 @@ export function DeskPreference() {
     onSuccess: async () => {
       await Promise.all(
         ["settings", "parse-command-source", "notifications", "xnet"].map((key) =>
-          client.invalidateQueries({ queryKey: [key] }),
-        ),
+          client.invalidateQueries({ queryKey: [key] })
+        )
       );
     },
   });
-  if (!deskNetwork) return null;
+  if (!deskNetwork) {
+    return null;
+  }
   return (
     <section aria-label="Fictional desk preferences">
       <label>

@@ -100,7 +100,7 @@ function taskShape(value: unknown): boolean {
       "factStatus",
     ].every((key) => typeof value[key] === "string") &&
     ["ownerId", "ownerName", "personId", "dueAt", "start", "end"].every((key) =>
-      nullableText(value[key]),
+      nullableText(value[key])
     ) &&
     ["canAct", "reviewed", "overdue"].every((key) => typeof value[key] === "boolean") &&
     typeof value.version === "number" &&
@@ -117,8 +117,8 @@ function taskShape(value: unknown): boolean {
           (contact) =>
             record(contact) &&
             ["name", "position", "unit"].every(
-              (key) => contact[key] === undefined || typeof contact[key] === "string",
-            ),
+              (key) => contact[key] === undefined || typeof contact[key] === "string"
+            )
         ))) &&
     Array.isArray(value.reviews) &&
     value.reviews.every(
@@ -127,13 +127,13 @@ function taskShape(value: unknown): boolean {
         source(review.source) &&
         typeof review.actor === "string" &&
         typeof review.eventVersion === "number" &&
-        typeof review.recordedAt === "string",
+        typeof review.recordedAt === "string"
     ) &&
     Array.isArray(value.history) &&
     value.history.every(
       (entry) =>
         record(entry) &&
-        ["actor", "recordedAt", "action", "reason"].every((key) => typeof entry[key] === "string"),
+        ["actor", "recordedAt", "action", "reason"].every((key) => typeof entry[key] === "string")
     )
   );
 }
@@ -172,8 +172,8 @@ export function useWorkMutation() {
     onSettled: () =>
       Promise.all(
         ["assigned-work", "anchor-current", "parse-command-source", "pb4t"].map((key) =>
-          client.invalidateQueries({ queryKey: [key] }),
-        ),
+          client.invalidateQueries({ queryKey: [key] })
+        )
       ),
   });
 }

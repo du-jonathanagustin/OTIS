@@ -336,8 +336,10 @@ export default function Settings() {
     retry: false,
     queryFn: async () => {
       const reply = await settingsRequest<{ commands: unknown }>("options");
-      if (!Array.isArray(reply.commands) ||
-          !reply.commands.every((value: unknown) => typeof value === "string" && value.length > 0)) {
+      if (
+        !Array.isArray(reply.commands) ||
+        !reply.commands.every((value: unknown) => typeof value === "string" && value.length > 0)
+      ) {
         throw new Error("Command options unavailable.");
       }
       return reply.commands as string[];
@@ -358,8 +360,8 @@ export default function Settings() {
       }
     }
   }
-  const rosterUnavailable = (roster.isError || roster.data === undefined) &&
-    !(context.canEdit && options.isSuccess);
+  const rosterUnavailable =
+    (roster.isError || roster.data === undefined) && !(context.canEdit && options.isSuccess);
   const update = useUpdateContext();
   const [params] = useSearchParams();
   const returnTo = calendarReturn(params.get("returnTo"));
@@ -410,9 +412,7 @@ export default function Settings() {
               ? `Last update: ${data.updatedBy} · ${data.updatedAt}`
               : `Unconfirmed ${data.demoRoster === true ? "demo defaults" : "defaults"} · ${data.defaultsSource}`}
           </p>
-          {rosterUnavailable && roster.isError && (
-            <p role="alert">Command options unavailable.</p>
-          )}
+          {rosterUnavailable && roster.isError && <p role="alert">Command options unavailable.</p>}
           {context.canEdit && options.isError && !rosterUnavailable && (
             <p role="alert">Indexed command options unavailable.</p>
           )}

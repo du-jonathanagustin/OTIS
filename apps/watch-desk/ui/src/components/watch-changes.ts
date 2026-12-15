@@ -2,11 +2,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-q
 import { useSession } from "./session";
 import { sourceScopeKey, isSourceObject } from "./source-data";
 import { contractRequest } from "./contract-request";
-import type {
-  BriefingReview,
-  BriefingReviewAll,
-  BriefingChangesRequest,
-} from "../contracts.generated";
+import type { BriefingReview, BriefingReviewAll, BriefingChangesRequest } from "../gen/contracts";
 import { useWatchSession } from "./watch-session";
 
 export interface AddedEvent {
@@ -68,7 +64,7 @@ export type ChangeRequest = Pick<BriefingChangesRequest, "since" | "before" | "w
   Required<Pick<BriefingChangesRequest, "until" | "filters">>;
 export async function readChanges(
   request: ChangeRequest,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<ChangePage> {
   const payload = await contractRequest("POST /api/v1/changes/list", request, { signal });
   const result = payload as unknown as ChangePage;
@@ -89,7 +85,7 @@ export async function readChanges(
     ) ||
     result.items.some(
       (row) =>
-        row.issuedAt === null || row.issuedAt === "" || !Number.isFinite(Date.parse(row.issuedAt)),
+        row.issuedAt === null || row.issuedAt === "" || !Number.isFinite(Date.parse(row.issuedAt))
     )
   ) {
     throw new Error("Turnover response is invalid");
@@ -103,11 +99,9 @@ export async function readChanges(
         (!Array.isArray(row.addedEvents) ||
           row.addedEvents.length > 20 ||
           row.addedEvents.some(
-            (event) =>
-              !event ||
-              (event.title !== undefined &&
-                event.title !== null &&
-                typeof event.title !== "string"),
+            (event: AddedEvent | null) =>
+              event === null ||
+              (event.title !== undefined && event.title !== null && typeof event.title !== "string")
           )))
     ) {
       throw new Error("Turnover response is invalid");
@@ -147,9 +141,10 @@ export function useReviewChanges() {
     mutationFn: async (request: BriefingReview | BriefingReviewAll) => {
       if (
         "messageKeys" in request &&
-        (!request.messageKeys.length || request.messageKeys.length > 200)
-      )
+        (!(request.messageKeys.length > 0) || request.messageKeys.length > 200)
+      ) {
         throw new Error("Choose up to 200 messages.");
+      }
       return "watermark" in request
         ? contractRequest("POST /api/v1/changes/review-all", request)
         : contractRequest("POST /api/v1/changes/review", request);

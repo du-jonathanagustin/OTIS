@@ -66,7 +66,7 @@ function mount(selectedShips: Set<string> | undefined = new Set(["unit:demo-tern
         dataset="canonical"
         returnTo="/calendar?date=2026-11-05"
       />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
   return {
     view,
@@ -97,7 +97,7 @@ test("panel prefills ships, filters types, downloads a calendar, and explains an
   const revoke = spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
   const downloads: { filename: string; href: string }[] = [];
   const click = spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
-    this: HTMLAnchorElement,
+    this: HTMLAnchorElement
   ) {
     downloads.push({ filename: this.download, href: this.href });
   });
@@ -112,7 +112,7 @@ test("panel prefills ships, filters types, downloads a calendar, and explains an
     expect(dialog.getByRole("checkbox", { name: "USNS Tern" })).toBeChecked();
     expect(dialog.getByRole("checkbox", { name: "USS Halyard" })).not.toBeChecked();
     expect(
-      dialog.getByRole("checkbox", { name: "Unassigned / needs applicability review" }),
+      dialog.getByRole("checkbox", { name: "Unassigned / needs applicability review" })
     ).not.toBeChecked();
     expect(dialog.getByLabelText("From (UTC)")).toHaveValue("2026-11-05");
     expect(dialog.getByLabelText("Through (UTC)")).toHaveValue("2026-11-12");
@@ -123,7 +123,7 @@ test("panel prefills ships, filters types, downloads a calendar, and explains an
     });
     expect(dialog.getByText("1 without a time, not included")).toBeTruthy();
     expect(dialog.getByText("05 NOV 2026 0800Z").getAttribute("datetime")).toBe(
-      "2026-11-05T08:00:00.000Z",
+      "2026-11-05T08:00:00.000Z"
     );
     expect(dialog.getByText("06 NOV 2026 2000Z")).toBeTruthy();
     expect(dialog.queryByText("2026-11-05 08:00 UTC")).toBeNull();
@@ -152,14 +152,14 @@ test("panel prefills ships, filters types, downloads a calendar, and explains an
     await waitFor(() =>
       expect(
         dialog.getByText(
-          "Direct sync is not configured on this deployment. Use Download .ics to import.",
-        ),
-      ).toBeTruthy(),
+          "Direct sync is not configured on this deployment. Use Download .ics to import."
+        )
+      ).toBeTruthy()
     );
     expect(syncBodies).toHaveLength(1);
     expect(Object.keys(syncBodies[0])).toEqual(["ics"]);
     expect(
-      syncBodies[0].ics.replace(/\r\n /g, "").replace(/DTSTAMP:[^\r]+/, "DTSTAMP:ignored"),
+      syncBodies[0].ics.replace(/\r\n /g, "").replace(/DTSTAMP:[^\r]+/, "DTSTAMP:ignored")
     ).toBe(content.replace(/DTSTAMP:[^\r]+/, "DTSTAMP:ignored"));
     expect(requests).toHaveLength(1);
     fireEvent.click(dialog.getByRole("button", { name: "Clear", exact: true }));
@@ -177,8 +177,8 @@ test("panel prefills ships, filters types, downloads a calendar, and explains an
     expect(reopened.getByRole("checkbox", { name: "crypto changeover" })).toBeChecked();
     expect(
       reopened.queryByText(
-        "Direct sync is not configured on this deployment. Use Download .ics to import.",
-      ),
+        "Direct sync is not configured on this deployment. Use Download .ics to import."
+      )
     ).toBeNull();
   } finally {
     close();
@@ -216,14 +216,14 @@ test("date edits read the new UTC window, invalid ranges block export, partial r
     fireEvent.change(dialog.getByLabelText("Through (UTC)"), { target: { value: "2026-11-07" } });
     expect(dialog.getByRole("button", { name: "Download .ics" })).toBeDisabled();
     await waitFor(() =>
-      expect(dialog.getByRole("alert").textContent).toContain("Synthetic read failure"),
+      expect(dialog.getByRole("alert").textContent).toContain("Synthetic read failure")
     );
     expect(dialog.queryByRole("region", { name: "Export preview" })).toBeNull();
     expect(dialog.getByRole("button", { name: "Download .ics" })).toBeDisabled();
     fail = false;
     fireEvent.click(dialog.getByRole("button", { name: "Retry" }));
     await waitFor(() =>
-      expect(dialog.getByRole("button", { name: "Download .ics" })).not.toBeDisabled(),
+      expect(dialog.getByRole("button", { name: "Download .ics" })).not.toBeDisabled()
     );
     await act(async () => {
       fireEvent(view.getByRole("dialog"), new Event("cancel", { cancelable: true }));
@@ -274,8 +274,8 @@ test("sync sends only the filtered ICS with same-origin credentials and reports 
     });
     await waitFor(() =>
       expect(
-        dialog.getByText("Synced 2 events to the mailbox calendar (1 new, 1 updated)"),
-      ).toBeTruthy(),
+        dialog.getByText("Synced 2 events to the mailbox calendar (1 new, 1 updated)")
+      ).toBeTruthy()
     );
     expect(dialog.getByRole("button", { name: "Sync demo calendar" })).not.toBeDisabled();
     expect(dialog.getByRole("checkbox", { name: "USNS Tern" })).not.toBeDisabled();
@@ -294,7 +294,7 @@ test("sync errors and invalid replies show a Notice without claiming success, an
       if (failure === "invalid") return Response.json({ synced: 2, created: 9, updated: 0 });
       return Response.json(
         { code: "calendar_unavailable", message: "Mailbox calendar unavailable; retry safely." },
-        { status: 502 },
+        { status: 502 }
       );
     });
     const { view, close } = mount();
@@ -302,7 +302,7 @@ test("sync errors and invalid replies show a Notice without claiming success, an
       fireEvent.click(view.getByRole("button", { name: "Export calendar" }));
       const dialog = within(view.getByRole("dialog"));
       await waitFor(() =>
-        expect(dialog.getByText("2 events from 1 messages selected")).toBeTruthy(),
+        expect(dialog.getByText("2 events from 1 messages selected")).toBeTruthy()
       );
       fireEvent.click(dialog.getByRole("button", { name: "Sync demo calendar" }));
       await waitFor(() => expect(dialog.getByRole("alert")).toBeTruthy());
@@ -330,15 +330,15 @@ test("an explicitly empty sidebar stays empty and opening with all ships checks 
           dataset="canonical"
           returnTo="/calendar"
         />
-      </QueryClientProvider>,
+      </QueryClientProvider>
     );
     try {
       fireEvent.click(view.getByRole("button", { name: "Export calendar" }));
       const dialog = within(view.getByRole("dialog"));
       await waitFor(() =>
         expect(
-          dialog.getByText(`${selected ? 0 : 3} events from ${selected ? 0 : 1} messages selected`),
-        ).toBeTruthy(),
+          dialog.getByText(`${selected ? 0 : 3} events from ${selected ? 0 : 1} messages selected`)
+        ).toBeTruthy()
       );
       const input = dialog.getByRole("checkbox", { name: "USNS Tern" }) as HTMLInputElement;
       expect(input.checked).toBe(selected === undefined);

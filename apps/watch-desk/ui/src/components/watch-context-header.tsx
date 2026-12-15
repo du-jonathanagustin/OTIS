@@ -1,3 +1,4 @@
+import { hasText } from "./text-value";
 import { Link, useLocation } from "react-router-dom";
 import { calendarReturn } from "./calendar-links";
 import { useCommands } from "./command-roster";
@@ -17,10 +18,18 @@ export function WatchContextHeader() {
   if (shared) {
     const settings = shared.settings;
     const own = ownShip(settings);
-    const ship = settings.shipName || (own && (roster.data?.commands.find((c) => c.id === own)?.name ?? own)) || "Own ship not set";
-    return <small><Link to={href} title="Watch settings">
-      {ship} · {settings.operationName || "Operation not set"}{settings.groupCommand ? ` · ${settings.groupCommand}` : ""}
-    </Link></small>;
+    const resolved = hasText(own)
+      ? (roster.data?.commands.find((c) => c.id === own)?.name ?? own)
+      : "";
+    const ship = settings.shipName || resolved || "Own ship not set";
+    return (
+      <small>
+        <Link to={href} title="Watch settings">
+          {ship} · {settings.operationName || "Operation not set"}
+          {settings.groupCommand ? ` · ${settings.groupCommand}` : ""}
+        </Link>
+      </small>
+    );
   }
   if (context.isError) {
     return (

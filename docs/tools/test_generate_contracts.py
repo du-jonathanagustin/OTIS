@@ -24,6 +24,11 @@ class ContractsTest(unittest.TestCase):
             gen.ts(pair, "")
         self.assertEqual(gen.ts(dict(pair, minItems=2, maxItems=2), ""), "[string, number]")
 
+    def test_array_items_keep_their_union_and_redundant_literals_collapse(self):
+        tags = {"type": "array", "items": {"enum": ["a", "b"]}}
+        self.assertEqual(gen.ts(tags, ""), '("a" | "b")[]')
+        self.assertEqual(gen.ts({"anyOf": [{"const": "x"}, {"type": "string"}]}, ""), "string")
+
     def test_adapters_have_consistent_names(self):
         generated = gen.typescript()
         for resource, (name, schema) in gen.TYPES.items():

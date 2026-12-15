@@ -45,49 +45,48 @@ test("authentication gate accepts only a current server session", async () => {
 });
 
 for (const change of ["account", "source permissions"]) {
-test(`${change} changes on focus remount private state`, async () => {
-  let scope = "a".repeat(64);
-  const fetch = spyOn(globalThis, "fetch").mockImplementation(
-    async () =>
-      new Response(
-        JSON.stringify({
-          scope: change === "account" ? scope : "a".repeat(64),
-          accessScope: change === "account" ? undefined : scope,
-          mode: "oidc",
-          expiresAt: Math.floor(Date.now() / 1000) + 120,
-          sessionExpiresAt: Math.floor(Date.now() / 1000) + 900,
-        })
-      )
-  );
-  function PrivateDraft() {
-    const [draft, setDraft] = useState("");
-    return (
-      <input
-        aria-label="Private draft"
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-      />
+  test(`${change} changes on focus remount private state`, async () => {
+    let scope = "a".repeat(64);
+    const fetch = spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(
+          JSON.stringify({
+            scope: change === "account" ? scope : "a".repeat(64),
+            accessScope: change === "account" ? undefined : scope,
+            mode: "oidc",
+            expiresAt: Math.floor(Date.now() / 1000) + 120,
+            sessionExpiresAt: Math.floor(Date.now() / 1000) + 900,
+          })
+        )
     );
-  }
-  const view = renderWithProviders(
-    <AuthGate>
-      <PrivateDraft />
-    </AuthGate>
-  );
-  try {
-    const draft = await view.findByLabelText("Private draft");
-    fireEvent.change(draft, { target: { value: "First user's draft" } });
-    scope = "b".repeat(64);
-    fireEvent(window, new Event("focus"));
-    await waitFor(() =>
-      expect((view.getByLabelText("Private draft") as HTMLInputElement).value).toBe("")
+    function PrivateDraft() {
+      const [draft, setDraft] = useState("");
+      return (
+        <input
+          aria-label="Private draft"
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+      );
+    }
+    const view = renderWithProviders(
+      <AuthGate>
+        <PrivateDraft />
+      </AuthGate>
     );
-  } finally {
-    view.unmount();
-    fetch.mockRestore();
-  }
-});
-
+    try {
+      const draft = await view.findByLabelText("Private draft");
+      fireEvent.change(draft, { target: { value: "First user's draft" } });
+      scope = "b".repeat(64);
+      fireEvent(window, new Event("focus"));
+      await waitFor(() =>
+        expect((view.getByLabelText("Private draft") as HTMLInputElement).value).toBe("")
+      );
+    } finally {
+      view.unmount();
+      fetch.mockRestore();
+    }
+  });
 }
 
 test("portalled drafts hide during revalidation and resume only for the same account", async () => {

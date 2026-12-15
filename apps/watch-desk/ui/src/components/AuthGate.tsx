@@ -3,8 +3,13 @@ import { beginSessionAccess } from "./session-access";
 import { SessionVisibility } from "./session-visibility";
 import otisIcon from "../assets/otis/otis-logo.png";
 import { AppButton } from "./ui";
-import { BrowserPreferenceScope } from "./calendar-preferences";
-import { WatchSessionContext, WatchSessionUpdateContext, type WatchPin, type WatchSession } from "./watch-session";
+import { BrowserPreferenceScope } from "./calendar-preference-context";
+import {
+  WatchSessionContext,
+  WatchSessionUpdateContext,
+  type WatchPin,
+  type WatchSession,
+} from "./watch-session";
 interface Session extends WatchSession {
   scope: string;
   accessScope?: string;
@@ -22,7 +27,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const access = useRef<ReturnType<typeof beginSessionAccess> | null>(null);
   const busy = useRef<ReturnType<typeof beginSessionAccess> | null>(null);
   const expiry = useRef<number | null>(null);
-  const updateWatch = useCallback((pin: WatchPin) => setSession((current) => (current ? { ...current, ...pin } : current)), []);
+  const updateWatch = useCallback(
+    (pin: WatchPin) => setSession((current) => (current ? { ...current, ...pin } : current)),
+    []
+  );
   const check = useCallback(async (renew = false, obscure = false) => {
     const currentAccess = access.current;
     if (currentAccess === null || busy.current === currentAccess) {
@@ -61,7 +69,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
       if (
         typeof value.scope !== "string" ||
         value.scope.length !== 64 ||
-        (value.accessScope !== undefined && (typeof value.accessScope !== "string" || !/^[a-f0-9]{64}$/.test(value.accessScope))) ||
+        (value.accessScope !== undefined &&
+          (typeof value.accessScope !== "string" || !/^[a-f0-9]{64}$/.test(value.accessScope))) ||
         !(
           value.expiresAt === null ||
           (typeof value.expiresAt === "number" && value.expiresAt > Date.now() / 1000)

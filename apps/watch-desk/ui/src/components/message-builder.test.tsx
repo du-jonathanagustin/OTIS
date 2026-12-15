@@ -1,18 +1,18 @@
 import { expect, spyOn, test } from "bun:test";
 import { fireEvent, waitFor } from "@testing-library/react";
-import type { BuilderDraft, BuilderFields, BuilderSave } from "../contracts.generated";
+import type { BuilderDraft, BuilderFields, BuilderSave } from "../gen/contracts";
 import { renderWithProviders } from "../test-utils/render";
 import { MessageBuilder } from "./message-builder";
 import { genadmin } from "./builder-format";
 
 const sample = Object.fromEntries(
-  Object.entries(genadmin.fields).map(([key, field]) => [key, field.example]),
+  Object.entries(genadmin.fields).map(([key, field]) => [key, field.example])
 ) as BuilderFields;
 
 test("the complete schema example matches the Rust scanner fixture", async () => {
   const file = new URL(
     "../../../../../backend/crates/parse-command-parser-api/tests/fixtures/genadmin.txt",
-    import.meta.url,
+    import.meta.url
   );
   expect(genadmin.validate(sample)).toEqual({});
   const expected = `MSGID/GENADMIN/LIBRARY/001//
@@ -59,7 +59,7 @@ test("save and reopen an incomplete draft, complete it and review the export", a
       fireEvent.change(view.getByLabelText(label), { target: { value } });
     click("New message");
     await waitFor(() =>
-      expect(view.getByLabelText("Private drafts").hasAttribute("disabled")).toBe(false),
+      expect(view.getByLabelText("Private drafts").hasAttribute("disabled")).toBe(false)
     );
     change("Subject", sample.subject);
     expect(view.getByRole("button", { name: "Final review" }).hasAttribute("disabled")).toBe(true);

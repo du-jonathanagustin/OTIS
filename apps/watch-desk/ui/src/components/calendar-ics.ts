@@ -1,3 +1,4 @@
+import { hasText, textOr } from "./text-value";
 import type { MessageRecord } from "../gen/app/v1/models_pb";
 import type { Command } from "./command-roster";
 import type { Dataset, SourceMeta } from "./source-data";
@@ -39,7 +40,9 @@ export interface IcsFilter {
 /** Inclusive UTC dates, bounded to the existing timeline API's 42-day window. */
 export function calendarExportRange(first: string, last: string) {
   function day(value: string) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+      return NaN;
+    }
     const ms = Date.parse(`${value}T00:00:00Z`);
     return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === value ? ms : NaN;
   }
@@ -59,7 +62,7 @@ export function calendarIcsEvents(
   messages: readonly MessageRecord[],
   meta: SourceMeta,
   commands: readonly Command[],
-  dataset: Dataset,
+  dataset: Dataset
 ): CalendarIcsEvent[] {
   const parents = new Map(messages.map((message) => [message.sourceMessageId, message]));
   const names = new Map(commands.map((command) => [`unit:${command.id}`, command.name]));
@@ -72,7 +75,7 @@ export function calendarIcsEvents(
   });
   const source = (messageKey: string) => ({
     messageKey,
-    messageTitle: parents.get(messageKey)?.subject?.trim() || "Untitled message",
+    messageTitle: textOr(parents.get(messageKey)?.subject?.trim(), "Untitled message"),
     sentDtg: meta.messageHeaders?.[messageKey]?.issuedAt,
   });
   if (dataset === "legacy") {
@@ -80,7 +83,9 @@ export function calendarIcsEvents(
       message.events.map((event) => {
         const title = event.title.trim() || "Untitled event";
         const timestamp = (value: typeof event.startAt) => {
-          if (!value) return undefined;
+          if (!value) {
+            return undefined;
+          }
           const ms = Number(value.seconds) * 1000 + value.nanos / 1_000_000;
           return Number.isFinite(ms) && !Number.isNaN(new Date(ms).getTime())
             ? new Date(ms).toISOString()
@@ -88,7 +93,7 @@ export function calendarIcsEvents(
         };
         return {
           ...source(message.sourceMessageId),
-          factId: event.sourceEventId || String(event.id),
+          factId: textOr(event.sourceEventId, String(event.id)),
           title,
           eventType: title,
           ships: [{ key: shipKey(event.unit), name: shipName(event.unit) }],
@@ -96,7 +101,7 @@ export function calendarIcsEvents(
           start: timestamp(event.startAt),
           end: timestamp(event.endAt),
         };
-      }),
+      })
     );
   }
   // Canonical timeline items are authoritative. Protobuf activities can also contain
@@ -104,12 +109,13 @@ export function calendarIcsEvents(
   return [...(meta.timelineItems ?? []), ...(meta.reviewItems ?? [])].map((item) => {
     const title = item.title.trim() || "Untitled event";
     const placements = item.placementIds ?? item.commandIds;
-    const keys = placements?.length
-      ? [...new Set(placements)].map((id) => `unit:${id}`)
-      : [UNASSIGNED];
+    const keys =
+      (placements?.length ?? 0) > 0
+        ? [...new Set(placements)].map((id) => `unit:${id}`)
+        : [UNASSIGNED];
     return {
       ...source(item.messageKey),
-      factId: item.factId || item.key,
+      factId: textOr(item.factId, item.key),
       title,
       eventType: title,
       ships: keys.map(ship),
@@ -124,7 +130,7 @@ export function calendarIcsEvents(
 
 function instant(value?: string) {
   // An unzoned clock or date must never be interpreted using the browser's timezone.
-  return value && /(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? Date.parse(value) : NaN;
+  return hasText(value) && /(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? Date.parse(value) : NaN;
 }
 
 export function filterCalendarIcsEvents(events: readonly CalendarIcsEvent[], filter: IcsFilter) {
@@ -133,13 +139,20 @@ export function filterCalendarIcsEvents(events: readonly CalendarIcsEvent[], fil
   let skippedUntimed = 0;
   for (const event of events) {
     const identity = JSON.stringify([event.messageKey, event.factId]);
-    if (seen.has(identity)) continue;
+    if (seen.has(identity)) {
+      continue;
+    }
     seen.add(identity);
     const selectedShips = filter.ships;
-    if (selectedShips && !event.ships.some((ship) => selectedShips.has(ship.key))) continue;
-    if (filter.types && !filter.types.has(event.eventType)) continue;
+    if (selectedShips && !event.ships.some((ship) => selectedShips.has(ship.key))) {
+      continue;
+    }
+    if (filter.types && !filter.types.has(event.eventType)) {
+      continue;
+    }
     const startMs = instant(event.start);
-    const endMs = event.kind === "point" && !event.end ? startMs + HALF_HOUR : instant(event.end);
+    const endMs =
+      event.kind === "point" && !hasText(event.end) ? startMs + HALF_HOUR : instant(event.end);
     if (
       event.kind === "unresolved" ||
       !Number.isFinite(startMs) ||
@@ -154,16 +167,18 @@ export function filterCalendarIcsEvents(events: readonly CalendarIcsEvent[], fil
     if (
       startMs >= filter.to ||
       (event.kind === "point" ? startMs < filter.from : endMs <= filter.from)
-    )
+    ) {
       continue;
+    }
     included.push({ ...event, startMs, endMs });
   }
-  included.sort(
-    (a, b) =>
-      a.startMs - b.startMs ||
-      a.messageKey.localeCompare(b.messageKey) ||
-      a.factId.localeCompare(b.factId),
-  );
+  included.sort((a, b) => {
+    if (a.startMs !== b.startMs) {
+      return a.startMs - b.startMs;
+    }
+    const byMessage = a.messageKey.localeCompare(b.messageKey);
+    return byMessage !== 0 ? byMessage : a.factId.localeCompare(b.factId);
+  });
   return {
     events: included,
     messageCount: new Set(included.map((event) => event.messageKey)).size,
@@ -211,7 +226,7 @@ export function calendarIcsUid(event: Pick<CalendarIcsEvent, "messageKey" | "fac
 
 export function generateCalendarIcs(
   events: readonly TimedIcsEvent[],
-  options: { now: Date; origin: string; returnTo: string },
+  options: { now: Date; origin: string; returnTo: string }
 ) {
   const lines = [
     "BEGIN:VCALENDAR",
@@ -222,7 +237,7 @@ export function generateCalendarIcs(
   for (const event of events) {
     const description = [
       `Source message: ${event.messageTitle}`,
-      ...(event.sentDtg ? [`Sent DTG: ${event.sentDtg}`] : []),
+      ...(hasText(event.sentDtg) ? [`Sent DTG: ${event.sentDtg}`] : []),
       `${options.origin}${messageHref(event.messageKey, options.returnTo)}`,
       "OTIS calendar export. Verify against the source.",
     ].join("\n");
@@ -231,19 +246,20 @@ export function generateCalendarIcs(
       `UID:${calendarIcsUid(event)}`,
       `DTSTAMP:${formatIcsUtc(options.now)}`,
       `DTSTART:${formatIcsUtc(event.startMs)}`,
-      `DTEND:${formatIcsUtc(event.endMs)}`,
+      `DTEND:${formatIcsUtc(event.endMs)}`
     );
-    if (event.recurrenceRule) {
+    if (hasText(event.recurrenceRule)) {
       // RRULE is structured syntax, not TEXT. Reject content-line injection.
-      if (!/^[A-Z0-9=;,+-]+$/.test(event.recurrenceRule))
+      if (!/^[A-Z0-9=;,+-]+$/.test(event.recurrenceRule)) {
         throw new Error("Invalid recurrence rule");
+      }
       lines.push(`RRULE:${event.recurrenceRule}`);
     }
     lines.push(
       `SUMMARY:${escapeIcsText(`${event.title} · ${event.ships.map((ship) => ship.name).join(", ")}`)}`,
       `CATEGORIES:${[...new Set([...event.ships.map((ship) => ship.name), event.eventType])].map(escapeIcsText).join(",")}`,
       `DESCRIPTION:${escapeIcsText(description)}`,
-      "END:VEVENT",
+      "END:VEVENT"
     );
   }
   lines.push("END:VCALENDAR");

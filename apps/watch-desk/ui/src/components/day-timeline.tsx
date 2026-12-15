@@ -1,3 +1,4 @@
+import { hasText } from "./text-value";
 import { CommandChips } from "./command-chips";
 import { AppButton } from "./ui";
 import { clone, create } from "@bufbuild/protobuf";
@@ -39,15 +40,22 @@ import { CalendarAccessibility } from "./calendar-accessibility";
 import { useCalendarZoom } from "./calendar-zoom";
 import { calendarLanes, useCalendarMeasurements } from "./calendar-layout";
 import { inShipColumns, shipResources, type ShipResource } from "./calendar-resources";
-import { calendarGridWidth, openingScrollTime, useOpeningScroll, useCalendarOverflow } from "./calendar-viewport";
+import {
+  calendarGridWidth,
+  openingScrollTime,
+  useOpeningScroll,
+  useCalendarOverflow,
+} from "./calendar-viewport";
 import { useCalendarFocus } from "./calendar-focus";
 
 // Date and view come from the URL, and selection navigates to the reader.
 // Use react-big-calendar's controlled implementation directly. Its optional
 // uncontrollable 7 wrapper still creates elements with legacy JSX metadata.
-const Calendar = (CalendarWrapper as typeof CalendarWrapper & {
-  ControlledComponent: typeof CalendarWrapper;
-}).ControlledComponent;
+const Calendar = (
+  CalendarWrapper as typeof CalendarWrapper & {
+    ControlledComponent: typeof CalendarWrapper;
+  }
+).ControlledComponent;
 
 export interface LocalCalendarEvent {
   id: string;
@@ -105,7 +113,7 @@ function sourceType(message: MessageRecord) {
   return typeof value === "string" ? value : undefined;
 }
 function eventKey(row: ScheduleEntry) {
-  return `${row.message?.sourceMessageId ?? "local-plan"}#${row.event.sourceEventId ?? String(row.event.id)}${row.resourceId ? `:${row.resourceId}` : ""}`;
+  return `${row.message?.sourceMessageId ?? "local-plan"}#${row.event.sourceEventId ?? String(row.event.id)}${hasText(row.resourceId) ? `:${row.resourceId}` : ""}`;
 }
 function EventContent({ event: row }: EventProps<ScheduleEntry>) {
   const { format: utc } = useDisplayTime();
@@ -115,14 +123,22 @@ function EventContent({ event: row }: EventProps<ScheduleEntry>) {
     row.message === null ? "Local training plan — separately authored" : undefined,
     row.sourceType,
     row.movementAction ? `MOVEREP action: ${row.movementAction}` : undefined,
-    row.isNew ? "New since last watch · not reviewed" : undefined,
-    row.recurrence ? `${row.recurrence.description}\nRule: ${row.recurrence.rule}\nOccurrence: ${row.recurrence.occurrenceId}\nAudited rule fact: ${row.recurrence.ruleFactId}` : undefined,
+    row.isNew === true ? "New since last watch · not reviewed" : undefined,
+    row.recurrence
+      ? `${row.recurrence.description}\nRule: ${row.recurrence.rule}\nOccurrence: ${row.recurrence.occurrenceId}\nAudited rule fact: ${row.recurrence.ruleFactId}`
+      : undefined,
     row.point === true
       ? `Point: ${utc(row.event.startAt)}`
       : `Start: ${utc(row.event.startAt)}\nEnd: ${utc(row.event.endAt)}`,
-    `Applicability: ${commandKeys(row.commandIds).map((key) => commandName(key, row.commands)).join(", ")}`,
-    row.placementIds ? `Calendar placement: ${commandKeys(row.placementIds).map((key) => commandName(key, row.commands)).join(", ")}` : undefined,
-    row.unitMatchReview ? "Ship name needs matching review" : undefined,
+    `Applicability: ${commandKeys(row.commandIds)
+      .map((key) => commandName(key, row.commands))
+      .join(", ")}`,
+    row.placementIds
+      ? `Calendar placement: ${commandKeys(row.placementIds)
+          .map((key) => commandName(key, row.commands))
+          .join(", ")}`
+      : undefined,
+    row.unitMatchReview === true ? "Ship name needs matching review" : undefined,
     (row.event.location ?? "") !== "" ? `Location: ${row.event.location}` : undefined,
     row.reviewRequired === true ? "Requires review" : undefined,
     row.event.isRevised ? "Revised" : undefined,
@@ -133,10 +149,16 @@ function EventContent({ event: row }: EventProps<ScheduleEntry>) {
     .join("\n");
   const content = (
     <>
-      {row.recurrence && <span aria-hidden="true" title="Recurring source fact">↻</span>}
+      {row.recurrence && (
+        <span aria-hidden="true" title="Recurring source fact">
+          ↻
+        </span>
+      )}
       <OptaskIcon type={row.sourceType} />
       {row.movementAction && <span className="movement-action-badge">{row.movementAction}</span>}
-      {row.sourceType === "MOVEREP" && row.reviewRequired && <span className="movement-review-badge">Review</span>}
+      {row.sourceType === "MOVEREP" && row.reviewRequired === true && (
+        <span className="movement-review-badge">Review</span>
+      )}
       <span className="calendar-event-title">{row.title}</span>
     </>
   );
@@ -164,8 +186,17 @@ function EventContent({ event: row }: EventProps<ScheduleEntry>) {
   );
   return (
     <div className="calendar-event-copy">
-      {row.resourceId === undefined && !(row.sourceType === "MOVEREP" && row.reviewRequired && !row.commandIds?.length) && <CommandChips ids={row.commandIds} commands={row.commands} />}
-      {row.isNew && <span className="calendar-new-marker" title="Unreviewed message since last watch">new</span>}
+      {row.resourceId === undefined &&
+        !(
+          row.sourceType === "MOVEREP" &&
+          row.reviewRequired === true &&
+          !((row.commandIds?.length ?? 0) > 0)
+        ) && <CommandChips ids={row.commandIds} commands={row.commands} />}
+      {row.isNew === true && (
+        <span className="calendar-new-marker" title="Unreviewed message since last watch">
+          new
+        </span>
+      )}
       {target}
     </div>
   );
@@ -214,7 +245,12 @@ export function DayTimeline({
   const sessionVisible = useContext(SessionVisibility);
   const lastFocused = useRef<HTMLElement | null>(null);
   const calendarRoot = useRef<HTMLDivElement>(null);
-  useCalendarZoom(calendarRoot, view, interval, `${from}:${to}:${shipLayout}:${JSON.stringify(selectedShips ? [...selectedShips] : null)}`);
+  useCalendarZoom(
+    calendarRoot,
+    view,
+    interval,
+    `${from}:${to}:${shipLayout}:${JSON.stringify(selectedShips ? [...selectedShips] : null)}`
+  );
   const measurements = useCalendarMeasurements(calendarRoot);
   const [weekPanel, setWeekPanel] = useState<
     { page: "index"; focusKey?: string } | { page: "details"; key: string } | null
@@ -282,7 +318,9 @@ export function DayTimeline({
               return [];
             }
             const existing = message.events.find((event) => event.sourceEventId === item.factId);
-            const event = existing ? clone(ExtractedEventSchema, existing) : create(ExtractedEventSchema);
+            const event = existing
+              ? clone(ExtractedEventSchema, existing)
+              : create(ExtractedEventSchema);
             event.title = item.title;
             event.sourceEventId = item.factId ?? item.key;
             event.startAt = timestampFromDate(new Date(start));
@@ -313,7 +351,11 @@ export function DayTimeline({
             ];
           })
           .sort((a, b) => +a.start - +b.start)
-  ).filter((row) => selectedShips === undefined || commandKeys(row.placementIds ?? row.commandIds).some((key) => selectedShips.has(key)));
+  ).filter(
+    (row) =>
+      selectedShips === undefined ||
+      commandKeys(row.placementIds ?? row.commandIds).some((key) => selectedShips.has(key))
+  );
   for (const local of localEvents) {
     const start = Date.parse(local.start);
     const end = Date.parse(local.end);
@@ -327,7 +369,9 @@ export function DayTimeline({
       continue;
     }
     rows.push({
-      message: null, commands, commandIds:[local.unit],
+      message: null,
+      commands,
+      commandIds: [local.unit],
       event: create(ExtractedEventSchema, {
         sourceEventId: local.id,
         title: local.title,
@@ -347,13 +391,14 @@ export function DayTimeline({
   rows.sort((a, b) => +a.start - +b.start);
   // Resolve the selection against this snapshot, even if a refresh reordered the rows.
   const showIndex = weekPanel?.page === "index";
-  const selected = weekPanel?.page === "details"
-    ? rows.find((row) => eventKey(row) === weekPanel.key)
-    : undefined;
+  const selected =
+    weekPanel?.page === "details" ? rows.find((row) => eventKey(row) === weekPanel.key) : undefined;
   const hasWeekRows = view === "week" && rows.length > 0;
   const canShowPanel = hasWeekRows && (showIndex || selected !== undefined);
   useLayoutEffect(() => {
-    if (!weekPanel) return;
+    if (!weekPanel) {
+      return;
+    }
     const panel = dialog.current;
     if (!panel || !canShowPanel) {
       panel?.close();
@@ -361,16 +406,26 @@ export function DayTimeline({
       return;
     }
     // Revalidating the session temporarily hides the desk and clears browser focus.
-    if (!sessionVisible) return;
+    if (!sessionVisible) {
+      return;
+    }
     if (panel.open && lastFocused.current && panel.contains(lastFocused.current)) {
       lastFocused.current.focus();
       return;
     }
-    if (!panel.open) panel.showModal();
+    if (!panel.open) {
+      panel.showModal();
+    }
     if (weekPanel.page === "index") {
       const choices = panel.querySelectorAll<HTMLButtonElement>(".week-details-row");
-      const previous = Array.from(choices).find((choice) => choice.dataset.choice === weekPanel.focusKey);
-      (previous ?? choices[0])?.focus();
+      const previous = Array.from(choices).find(
+        (choice) => choice.dataset.choice === weekPanel.focusKey
+      );
+      if (previous) {
+        previous.focus();
+      } else if (choices.length > 0) {
+        choices[0].focus();
+      }
     } else {
       panel.querySelector<HTMLElement>(".week-details-source")?.focus();
     }
@@ -379,18 +434,45 @@ export function DayTimeline({
   const resources = shipResources(commands, rows, selectedShips);
   const displayed = side ? inShipColumns(rows, resources) : rows;
   const minimumHeight = (row: ScheduleEntry) => measurements.titles.get(eventKey(row)) ?? 40;
-  const laneGroups = side ? resources.map((r) => displayed.filter((row) => row.resourceId === r.id)) : [rows];
-  const columns = Math.max(1, ...laneGroups.flatMap((group) => calendarLanes(
-    group.map((row) => ({
-      event: row,
-      top: Math.max(from, +row.start),
-      height: Math.max(+row.end - Math.max(from, +row.start), (minimumHeight(row) / measurements.height) * 86400000),
-    }))
-  ).map((row) => row.columns)));
-  const dayLanes = windows.map((window) => Math.max(1, ...calendarLanes(rows
-    .filter((row) => +row.start < window.to && (row.point ? +row.start >= window.from : +row.end > window.from))
-    .map((row) => ({ event: row, top: Math.max(window.from, +row.start), height: Math.max(Math.min(window.to, +row.end) - Math.max(window.from, +row.start), minimumHeight(row) / measurements.height * (window.to - window.from)) }))
-  ).map((row) => row.columns)));
+  const laneGroups = side
+    ? resources.map((r) => displayed.filter((row) => row.resourceId === r.id))
+    : [rows];
+  const columns = Math.max(
+    1,
+    ...laneGroups.flatMap((group) =>
+      calendarLanes(
+        group.map((row) => ({
+          event: row,
+          top: Math.max(from, +row.start),
+          height: Math.max(
+            +row.end - Math.max(from, +row.start),
+            (minimumHeight(row) / measurements.height) * 86400000
+          ),
+        }))
+      ).map((row) => row.columns)
+    )
+  );
+  const dayLanes = windows.map((window) =>
+    Math.max(
+      1,
+      ...calendarLanes(
+        rows
+          .filter(
+            (row) =>
+              +row.start < window.to &&
+              (row.point === true ? +row.start >= window.from : +row.end > window.from)
+          )
+          .map((row) => ({
+            event: row,
+            top: Math.max(window.from, +row.start),
+            height: Math.max(
+              Math.min(window.to, +row.end) - Math.max(window.from, +row.start),
+              (minimumHeight(row) / measurements.height) * (window.to - window.from)
+            ),
+          }))
+      ).map((row) => row.columns)
+    )
+  );
   const gridWidth = calendarGridWidth(view, side, resources.length, columns, expanded, dayLanes);
   const overflow = useCalendarOverflow(calendarRoot, gridWidth);
   const layout: DayLayoutFunction<ScheduleEntry> = ({ events, slotMetrics }) => {
@@ -421,25 +503,65 @@ export function DayTimeline({
   const midnight = civilHour(day, 0, zone);
   const axisStart = civilHour(day, startHour ?? 0, zone);
   const axisEnd = civilHour(day, endHour ?? 24, zone);
-  const opening = openingScrollTime(from, to, displayed.map((row) => +row.start), Date.now(), view, zone);
+  const opening = openingScrollTime(
+    from,
+    to,
+    displayed.map((row) => +row.start),
+    Date.now(),
+    view,
+    zone
+  );
   const focusParams = new URLSearchParams(returnTo.split("?")[1] ?? "");
   const focusKey = `${view}:${from}:${to}:${interval}:${shipLayout}:${focusParams.get("q")}:${focusParams.get("dataset")}:${JSON.stringify(selectedShips ? [...selectedShips].sort() : null)}`;
-  const focused = displayed.find((row) => row.message?.sourceMessageId === focusParams.get("focusMessage") &&
-    +row.start === Date.parse(focusParams.get("focusAt") ?? "") &&
-    (!focusParams.get("focusFact") || row.event.sourceEventId === focusParams.get("focusFact") || row.sourceFactId === focusParams.get("focusFact")));
-  const highlighted = useCalendarFocus(calendarRoot, focused ? eventKey(focused) : undefined, ready);
+  const focused = displayed.find(
+    (row) =>
+      row.message?.sourceMessageId === focusParams.get("focusMessage") &&
+      +row.start === Date.parse(focusParams.get("focusAt") ?? "") &&
+      (!hasText(focusParams.get("focusFact")) ||
+        row.event.sourceEventId === focusParams.get("focusFact") ||
+        row.sourceFactId === focusParams.get("focusFact"))
+  );
+  const highlighted = useCalendarFocus(
+    calendarRoot,
+    focused ? eventKey(focused) : undefined,
+    ready
+  );
   // Turnover disclosure/UTC edits are not schedule navigation and must not reset scrolling.
-  useOpeningScroll(calendarRoot, focusKey, ready && view !== "month", (opening - axisStart) / (axisEnd - axisStart));
+  useOpeningScroll(
+    calendarRoot,
+    focusKey,
+    ready && view !== "month",
+    (opening - axisStart) / (axisEnd - axisStart)
+  );
   if (side && resources.length === 0) {
-    return <p className="calendar-result-limit">No valid ship calendars selected. Choose a ship or Unassigned.</p>;
+    return (
+      <p className="calendar-result-limit">
+        No valid ship calendars selected. Choose a ship or Unassigned.
+      </p>
+    );
   }
   return (
     <>
-      {view !== "month" && overflow && <div className="calendar-overflow">
-        Readable lanes extend beyond this view. Scroll horizontally for more {side ? "ships" : "days"}.
-        <button className="btn btn-xs" aria-label="Scroll calendar left" onClick={() => calendarRoot.current?.scrollBy({ left: -320, behavior: "smooth" })}><TbArrowLeft aria-hidden="true" /></button>
-        <button className="btn btn-xs" aria-label="Scroll calendar right" onClick={() => calendarRoot.current?.scrollBy({ left: 320, behavior: "smooth" })}><TbArrowRight aria-hidden="true" /></button>
-      </div>}
+      {view !== "month" && overflow && (
+        <div className="calendar-overflow">
+          Readable lanes extend beyond this view. Scroll horizontally for more{" "}
+          {side ? "ships" : "days"}.
+          <button
+            className="btn btn-xs"
+            aria-label="Scroll calendar left"
+            onClick={() => calendarRoot.current?.scrollBy({ left: -320, behavior: "smooth" })}
+          >
+            <TbArrowLeft aria-hidden="true" />
+          </button>
+          <button
+            className="btn btn-xs"
+            aria-label="Scroll calendar right"
+            onClick={() => calendarRoot.current?.scrollBy({ left: 320, behavior: "smooth" })}
+          >
+            <TbArrowRight aria-hidden="true" />
+          </button>
+        </div>
+      )}
       <div
         ref={calendarRoot}
         style={
@@ -501,8 +623,12 @@ export function DayTimeline({
               getNow={() => new Date()}
               tooltipAccessor={() => ""}
               dayPropGetter={(date) => {
-                if (view !== "week" || expanded) return {};
-                const index = windows.findIndex((window) => civilDate(new Date(window.from), zone) === civilDate(date, zone));
+                if (view !== "week" || expanded) {
+                  return {};
+                }
+                const index = windows.findIndex(
+                  (window) => civilDate(new Date(window.from), zone) === civilDate(date, zone)
+                );
                 return { style: { minWidth: `${Math.max(1, dayLanes[index] ?? 1) * 128}px` } };
               }}
               eventPropGetter={(row) => ({
@@ -514,7 +640,10 @@ export function DayTimeline({
                   .filter(Boolean)
                   .join(" "),
                 style: {
-                  "--ship-color": commandColor(row.resourceId ?? commandKeys(row.placementIds ?? row.commandIds)[0], commands),
+                  "--ship-color": commandColor(
+                    row.resourceId ?? commandKeys(row.placementIds ?? row.commandIds)[0],
+                    commands
+                  ),
                   borderLeft: `5px solid ${row.event.isRevised ? "var(--color-warning)" : commandColor(row.resourceId ?? commandKeys(row.placementIds ?? row.commandIds)[0], commands)}`,
                 } as CSSProperties,
               })}
@@ -532,10 +661,15 @@ export function DayTimeline({
               components={{
                 eventWrapper: SourceEventWrapper,
                 event: EventContent,
-                resourceHeader: ({ resource }) => <span className="resource-ship-chip" title={resource?.name}
-                  style={{ backgroundColor: commandColor(resource?.id ?? "unassigned:", commands) }}>
-                  {resource?.id === "unassigned:" ? "Unassigned" : resource?.title}
-                </span>,
+                resourceHeader: ({ resource }) => (
+                  <span
+                    className="resource-ship-chip"
+                    title={resource.name}
+                    style={{ backgroundColor: commandColor(resource.id, commands) }}
+                  >
+                    {resource.id === "unassigned:" ? "Unassigned" : resource.title}
+                  </span>
+                ),
                 // Public 1.20 hook; @types 1.16 predates it. Suppress a retained
                 // indicator when changing to a window that excludes the real now.
                 ...{
@@ -568,13 +702,16 @@ export function DayTimeline({
             aria-label={`Browse ${rows.length} ${rows.length === 1 ? "event" : "events"} in window`}
             onClick={() => setWeekPanel({ page: "index" })}
           >
-            <TbList aria-hidden="true" />Events in window <span className="week-index-count">{rows.length}</span>
+            <TbList aria-hidden="true" />
+            Events in window <span className="week-index-count">{rows.length}</span>
           </AppButton>
           <dialog
             ref={dialog}
             className="modal"
             aria-labelledby="week-detail-heading"
-            onFocusCapture={(event) => { lastFocused.current = event.target; }}
+            onFocusCapture={(event) => {
+              lastFocused.current = event.target;
+            }}
             onClose={() => {
               lastFocused.current = null;
               setWeekPanel(null);
@@ -624,15 +761,21 @@ export function DayTimeline({
                       >
                         <span className="week-details-row-title">{row.title}</span>
                         <span className="week-details-row-meta">
-                          <time dateTime={row.start.toISOString()}>{format(row.event.startAt)}</time>
+                          <time dateTime={row.start.toISOString()}>
+                            {format(row.event.startAt)}
+                          </time>
                           <CommandChips ids={row.commandIds} commands={commands} />
                           {row.event.isRevised && <span>Revised</span>}
                         </span>
-                        {(row.message?.subject?.trim() || row.message?.sender?.trim()) && (
-                          <span className="week-details-origin">
-                            {[row.message?.sender?.trim(), row.message?.subject?.trim()].filter(Boolean).join(" · ")}
-                          </span>
-                        )}
+                        {row.message &&
+                          (hasText(row.message.subject?.trim()) ||
+                            hasText(row.message.sender?.trim())) && (
+                            <span className="week-details-origin">
+                              {[row.message.sender?.trim(), row.message.subject?.trim()]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          )}
                       </AppButton>
                     </li>
                   ))}

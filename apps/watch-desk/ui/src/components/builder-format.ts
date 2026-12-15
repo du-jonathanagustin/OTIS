@@ -3,7 +3,7 @@ import {
   createBuilderFields,
   type BuilderDraft,
   type BuilderFields,
-} from "../contracts.generated";
+} from "../gen/contracts";
 import { validDTG } from "./preparation-format";
 import type { MessageRecord } from "../gen/app/v1/models_pb";
 import { acknowledgementDefaults } from "./acknowledgement-format";
@@ -25,7 +25,9 @@ function initial(office: string, contact: string, message?: MessageRecord): Buil
 
 function required(fields: BuilderFields) {
   const names = new Set<Name>(["originator", "serial", "subject", "acknowledgement", "remarks"]);
-  if (fields.acknowledgement === "YES") names.add("instructions");
+  if (fields.acknowledgement === "YES") {
+    names.add("instructions");
+  }
   if (
     fields.referenceType ||
     fields.referenceOriginator ||
@@ -42,7 +44,9 @@ function required(fields: BuilderFields) {
 function validate(fields: BuilderFields): Errors {
   const errors: Errors = {};
   for (const key of required(fields)) {
-    if (!fields[key].trim()) errors[key] = "Required";
+    if (!fields[key].trim()) {
+      errors[key] = "Required";
+    }
   }
   if (fields.acknowledgement && !["YES", "NO"].includes(fields.acknowledgement)) {
     errors.acknowledgement = "Choose YES or NO.";
@@ -70,10 +74,12 @@ function preview(f: BuilderFields) {
   const lines = [`MSGID/GENADMIN/${f.originator}/${f.serial}//`, `SUBJ/${f.subject}//`];
   if (f.referenceType || f.referenceOriginator || f.referenceDtg || f.referenceSerial) {
     lines.push(
-      `REF/A/${f.referenceType}/${f.referenceOriginator}/${f.referenceDtg}/${f.referenceSerial || "-"}//`,
+      `REF/A/${f.referenceType}/${f.referenceOriginator}/${f.referenceDtg}/${f.referenceSerial || "-"}//`
     );
   }
-  if (f.contact) lines.push(`POC/${f.contact}//`);
+  if (f.contact) {
+    lines.push(`POC/${f.contact}//`);
+  }
   lines.push(`AKNLDG/${f.acknowledgement}${f.instructions ? "/INST:" + f.instructions : ""}//`);
   lines.push(`RMKS/${f.remarks}//`);
   return lines.join("\n") + "\n";

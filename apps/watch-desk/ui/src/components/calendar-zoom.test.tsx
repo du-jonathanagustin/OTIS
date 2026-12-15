@@ -3,11 +3,11 @@ import { waitFor } from "@testing-library/react";
 import { useCallback, useRef } from "react";
 import { renderWithProviders } from "../test-utils/render";
 import type { CalendarView } from "./calendar-time";
+import { CalendarPreferencesProvider } from "./calendar-preferences";
 import {
-  CalendarPreferencesProvider,
   DEFAULT_CALENDAR_PREFERENCES,
   type CalendarPreferences,
-} from "./calendar-preferences";
+} from "./calendar-preference-context";
 import type { CalendarPreferenceStorage } from "./calendar-preference-storage";
 import { useCalendarZoom } from "./calendar-zoom";
 import { DayTimeline } from "./day-timeline";
@@ -199,7 +199,10 @@ test("zoom commits after wheel input settles without changing the anchored grid"
   expect(renders).toBe(initialRenders);
   await waitFor(() => expect(writes.at(-1)?.dayHourHeight).toBeCloseTo(next, 6));
   expect(writes).toHaveLength(initialWrites + 1);
-  expect(Number.parseFloat(root.style.getPropertyValue("--calendar-slot-height"))).toBeCloseTo(next, 6);
+  expect(Number.parseFloat(root.style.getPropertyValue("--calendar-slot-height"))).toBeCloseTo(
+    next,
+    6
+  );
   expect((scroller.scrollTop + 120) / scroller.scrollHeight).toBeCloseTo(anchor, 6);
 });
 
@@ -261,6 +264,8 @@ test("leaving the calendar flushes a pending scale and the next visit restores i
   const restored = renderWithProviders(pane(true));
   await waitFor(() => {
     const grid = restored.container.querySelector<HTMLElement>(".zoom-test-grid");
-    expect(Number.parseFloat(grid?.style.getPropertyValue("--calendar-slot-height") ?? "")).toBeCloseTo(next, 6);
+    expect(
+      Number.parseFloat(grid?.style.getPropertyValue("--calendar-slot-height") ?? "")
+    ).toBeCloseTo(next, 6);
   });
 });

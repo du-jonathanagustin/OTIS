@@ -49,8 +49,8 @@ function AnchorEvent({
   const invalidate = () =>
     Promise.all(
       ["assigned-work", "priority-work", "parse-command-source", "anchor-current", "pb4t"].map(
-        (key) => client.invalidateQueries({ queryKey: [key] }),
-      ),
+        (key) => client.invalidateQueries({ queryKey: [key] })
+      )
     );
   const review = useMutation({
     mutationFn: async () => {
@@ -61,7 +61,7 @@ function AnchorEvent({
         item.versionToken === null
       ) {
         throw new Error(
-          "Current version is unavailable. Refresh the event before recording review.",
+          "Current version is unavailable. Refresh the event before recording review."
         );
       }
       return contractRequest("POST /api/v1/work/review", {

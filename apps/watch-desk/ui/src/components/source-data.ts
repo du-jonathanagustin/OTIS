@@ -199,8 +199,11 @@ export async function readSource(operation: string, request: SourceRequest, sign
   });
   const payload = await readJson(response);
   const { meta, ...data } = payload;
-  if (isSourceObject(meta) && meta.currentEvents !== undefined &&
-    (!Array.isArray(meta.currentEvents) || !meta.currentEvents.every(isCurrentEvent))) {
+  if (
+    isSourceObject(meta) &&
+    "currentEvents" in meta &&
+    (!Array.isArray(meta.currentEvents) || !meta.currentEvents.every(isCurrentEvent))
+  ) {
     throw new Error("Current event results could not be verified. Please retry.");
   }
   if (
@@ -230,7 +233,7 @@ export async function readJson(response: Response) {
 export function useSource(operation: string, request: SourceRequest, enabled = true) {
   const settings = useAccountSettings();
   const { session } = useSession();
-  const {deskNetwork} = useSettings();
+  const { deskNetwork } = useSettings();
   const result = useQuery({
     queryKey: [
       "parse-command-source",

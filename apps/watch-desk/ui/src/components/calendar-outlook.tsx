@@ -5,7 +5,7 @@ import { AppButton, Notice, TextInput } from "./ui";
 import { readJson, useSource, type Dataset } from "./source-data";
 import { sessionFetch } from "./session-access";
 import { UNASSIGNED } from "./ship-calendars";
-import type { HttpOperations } from "../contracts.generated";
+import type { HttpOperations } from "../gen/contracts";
 import { useSession } from "./session";
 import {
   calendarExportEnd,
@@ -58,7 +58,7 @@ export function CalendarOutlook(props: OutlookProps) {
 function OutlookPanel({ date, selectedShips, commands, dataset, returnTo }: OutlookProps) {
   const demo = useSession().session?.authMode === "local_demo";
   const [ships, setShips] = useState<Set<string> | undefined>(() =>
-    selectedShips === undefined ? undefined : new Set(selectedShips),
+    selectedShips === undefined ? undefined : new Set(selectedShips)
   );
   const [types, setTypes] = useState<Set<string> | undefined>();
   const [first, setFirst] = useState(date);
@@ -80,26 +80,36 @@ function OutlookPanel({ date, selectedShips, commands, dataset, returnTo }: Outl
         ? { from: new Date(range.from).toISOString(), to: new Date(range.to).toISOString() }
         : {}),
     },
-    !!range,
+    !!range
   );
   const events = calendarIcsEvents(
     result.data?.messages ?? [],
     result.data?.meta ?? {},
     commands,
-    dataset,
+    dataset
   );
   const shipOptions = new Map(commands.map((command) => [`unit:${command.id}`, command.name]));
   shipOptions.set(UNASSIGNED, "Unassigned / needs applicability review");
-  for (const event of events) for (const ship of event.ships) shipOptions.set(ship.key, ship.name);
-  for (const key of ships ?? [])
-    if (!shipOptions.has(key)) shipOptions.set(key, key.startsWith("unit:") ? key.slice(5) : key);
+  for (const event of events) {
+    for (const ship of event.ships) {
+      shipOptions.set(ship.key, ship.name);
+    }
+  }
+  for (const key of ships ?? []) {
+    if (!shipOptions.has(key)) {
+      shipOptions.set(key, key.startsWith("unit:") ? key.slice(5) : key);
+    }
+  }
   const typeOptions = [...new Set(events.map((event) => event.eventType))].sort();
   const preview = range ? filterCalendarIcsEvents(events, { ...range, ships, types }) : undefined;
   const ready = !!range && !!result.data && !result.isFetching && !result.isError;
   function toggleType(type: string) {
     const next = new Set(types ?? typeOptions);
-    if (next.has(type)) next.delete(type);
-    else next.add(type);
+    if (next.has(type)) {
+      next.delete(type);
+    } else {
+      next.add(type);
+    }
     setTypes(next);
   }
   function calendarText() {
@@ -110,15 +120,24 @@ function OutlookPanel({ date, selectedShips, commands, dataset, returnTo }: Outl
     });
   }
   async function sync() {
-    if (!ready || !preview?.events.length || preview.events.length > 500 || syncing) return;
+    if (
+      !ready ||
+      !preview ||
+      preview.events.length === 0 ||
+      preview.events.length > 500 ||
+      syncing
+    ) {
+      return;
+    }
     setSyncing(true);
     setSyncNotice(undefined);
     try {
       const body = JSON.stringify({
         ics: calendarText(),
       } satisfies HttpOperations["POST /api/v1/calendar/outlook-sync"]["input"]);
-      if (new TextEncoder().encode(body).length > 128 * 1024)
+      if (new TextEncoder().encode(body).length > 128 * 1024) {
         throw new Error("Choose fewer events to stay within the 128 KiB sync limit.");
+      }
       const response = await sessionFetch("/api/v1/calendar/outlook-sync", {
         method: "POST",
         credentials: "same-origin",
@@ -141,8 +160,9 @@ function OutlookPanel({ date, selectedShips, commands, dataset, returnTo }: Outl
         ![synced, created, updated].every((value) => Number.isInteger(value) && value >= 0) ||
         synced !== preview.events.length ||
         created + updated !== synced
-      )
+      ) {
         throw new Error("Calendar sync returned an invalid response. Retry safely.");
+      }
       setSyncNotice({
         tone: "success",
         message: `Synced ${synced} events to the mailbox calendar (${created} new, ${updated} updated)`,
@@ -160,7 +180,9 @@ function OutlookPanel({ date, selectedShips, commands, dataset, returnTo }: Outl
     }
   }
   function download() {
-    if (!ready || !preview?.events.length) return;
+    if (!ready || !preview || preview.events.length === 0) {
+      return;
+    }
     setDownloadError("");
     try {
       const content = calendarText();
@@ -204,8 +226,11 @@ function OutlookPanel({ date, selectedShips, commands, dataset, returnTo }: Outl
                 checked={ships === undefined || ships.has(key)}
                 onChange={() => {
                   const next = new Set(ships ?? shipOptions.keys());
-                  if (next.has(key)) next.delete(key);
-                  else next.add(key);
+                  if (next.has(key)) {
+                    next.delete(key);
+                  } else {
+                    next.add(key);
+                  }
                   setShips(next);
                 }}
               />
@@ -229,7 +254,7 @@ function OutlookPanel({ date, selectedShips, commands, dataset, returnTo }: Outl
             </label>
           ))}
         </div>
-        {ready && !typeOptions.length && <p>No event types in this window.</p>}
+        {ready && !(typeOptions.length > 0) && <p>No event types in this window.</p>}
       </fieldset>
       <fieldset disabled={syncing}>
         <legend>Date range · UTC</legend>
@@ -271,7 +296,7 @@ function OutlookPanel({ date, selectedShips, commands, dataset, returnTo }: Outl
       )}
       {ready && preview && (
         <section aria-label="Export preview">
-          {result.data?.meta.windowLimited && (
+          {result.data.meta.windowLimited === true && (
             <Notice tone="warning">
               Partial source results. Counts cover returned records only. Narrow the date range.
             </Notice>
@@ -303,7 +328,7 @@ function OutlookPanel({ date, selectedShips, commands, dataset, returnTo }: Outl
         <AppButton
           variant="primary"
           size="sm"
-          disabled={!ready || !preview?.events.length}
+          disabled={!ready || !preview || preview.events.length === 0}
           onClick={download}
         >
           Download .ics
@@ -311,7 +336,13 @@ function OutlookPanel({ date, selectedShips, commands, dataset, returnTo }: Outl
         {demo && (
           <AppButton
             size="sm"
-            disabled={syncing || !ready || !preview?.events.length || preview.events.length > 500}
+            disabled={
+              syncing ||
+              !ready ||
+              !preview ||
+              preview.events.length === 0 ||
+              preview.events.length > 500
+            }
             onClick={() => void sync()}
             aria-describedby="outlook-connection-status"
           >

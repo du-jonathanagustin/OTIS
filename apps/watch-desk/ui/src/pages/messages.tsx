@@ -247,7 +247,11 @@ function MessageSearch() {
                   </Notice>
                 ) : selected ? (
                   <>
-                    <XnetMessageStatus key={selected.sourceMessageId} messageKey={selected.sourceMessageId} networks={detail.data?.meta.arrivalNetworks?.[selected.sourceMessageId]} />
+                    <XnetMessageStatus
+                      key={selected.sourceMessageId}
+                      messageKey={selected.sourceMessageId}
+                      networks={detail.data?.meta.arrivalNetworks?.[selected.sourceMessageId]}
+                    />
                     <MessageReader
                       key={`${selected.sourceMessageId}:${params.get("tab") ?? ""}`}
                       message={selected}

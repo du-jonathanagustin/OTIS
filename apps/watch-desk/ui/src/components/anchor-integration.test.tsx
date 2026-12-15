@@ -209,7 +209,7 @@ test("reader version review refreshes shared work while private acknowledgements
         })}
       />
       <AssignedWork />
-    </TransportProvider>,
+    </TransportProvider>
   );
   try {
     await waitFor(() => expect(view.queryByText("Review required")).not.toBeNull());
@@ -284,10 +284,10 @@ test("calendar consumes current intervals and cancellation refresh removes the a
     expect(
       view
         .getByRole("link", { name: "Current communications window, source record" })
-        .getAttribute("href"),
+        .getAttribute("href")
     ).toContain(encodeURIComponent(amendment.source.messageKey));
     expect(view.getByText(/Time changed:/).textContent).toContain(
-      "09:00–09:45 UTC → 2026-11-10 10:30–11:15 UTC",
+      "09:00–09:45 UTC → 2026-11-10 10:30–11:15 UTC"
     );
     current = {
       ...current,
@@ -304,7 +304,7 @@ test("calendar consumes current intervals and cancellation refresh removes the a
     });
     await waitFor(() => expect(view.queryByText("Event cancelled")).not.toBeNull());
     expect(
-      view.queryByRole("link", { name: "Current communications window, source record" }),
+      view.queryByRole("link", { name: "Current communications window, source record" })
     ).toBeNull();
     expect(view.getByText("Cancellation review required.")).toBeTruthy();
     expect(view.getByRole("link", { name: "Original source", hidden: true })).toBeTruthy();
@@ -371,7 +371,7 @@ test("unconfigured history response contains no current event", async () => {
       complete: false,
       coverage: "Explicit synthetic event",
       items: [],
-    }),
+    })
   );
   try {
     expect((await readAnchor()).configured).toBe(false);
@@ -382,14 +382,14 @@ test("unconfigured history response contains no current event", async () => {
 
 test("malformed current-event metadata fails before calendar rendering", async () => {
   const fetch = spyOn(globalThis, "fetch").mockImplementation(async () =>
-    json({ messages: [], meta: { currentEvents: [{ ...event(), current: { source: null } }] } }),
+    json({ messages: [], meta: { currentEvents: [{ ...event(), current: { source: null } }] } })
   );
   try {
     await expect(
       readSource("timeline", {
         from: "2026-11-10T00:00:00Z",
         to: "2026-11-11T00:00:00Z",
-      }),
+      })
     ).rejects.toThrow("Current event results could not be verified");
   } finally {
     fetch.mockRestore();

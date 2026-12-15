@@ -71,12 +71,12 @@ native details dialog and Events in window index, usable without hover. Day/Mont
 retain a single native source link per event; ship chips are noninteractive siblings
 so title controls keep title-only text.
 
-Opening scroll uses the earlier of the first visible source time and now minus one
-hour, clamped to the current day's midnight. Pinned historical views use source time.
-It waits for source readiness and runs once per view/query, not on every poll; manual
-wheel/pointer/keyboard movement cancels pending opening scroll. The wheel scrolls the
-grid; Ctrl/⌘+wheel or trackpad pinch zooms the time scale, never source instants. Header/day-column alignment and dense
-geometry require browser validation, not just unit tests.
+Opening scroll uses the earlier of the first visible source time and now minus one hour, clamped to
+the current day's midnight. Pinned historical views use source time. It waits for source readiness
+and runs once per view/query, not on every poll; manual wheel/pointer/keyboard movement cancels
+pending opening scroll. The wheel scrolls the grid; Ctrl/⌘+wheel or trackpad pinch zooms the time
+scale, never source instants. Header/day-column alignment and dense geometry require browser
+validation, not just unit tests.
 
 Month uses the standard seven-column grid, native date-heading buttons and show-more
 popup. Real event rows and RBC's dummy capacity measurement share a 24px height;

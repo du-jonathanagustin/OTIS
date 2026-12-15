@@ -15,25 +15,65 @@ const source = (label: string, geometry: Record<string, unknown>) => ({
 });
 const locations = [
   source("Exercise position", { type: "position", point: { lon: -6, lat: 30 } }),
-  source("Exercise route", { type: "channel", shape: { type: "LineString", coordinates: [[-8, 29], [-4, 32]] } }),
-  source("Exercise area", { type: "area", shape: { type: "Polygon", coordinates: [[[-7, 29], [-5, 29], [-5, 31], [-7, 31], [-7, 29]]] } }),
-  source("Exercise circle", { type: "circle_center", point: { lon: -4, lat: 30 }, radius_m: 18520 }),
+  source("Exercise route", {
+    type: "channel",
+    shape: {
+      type: "LineString",
+      coordinates: [
+        [-8, 29],
+        [-4, 32],
+      ],
+    },
+  }),
+  source("Exercise area", {
+    type: "area",
+    shape: {
+      type: "Polygon",
+      coordinates: [
+        [
+          [-7, 29],
+          [-5, 29],
+          [-5, 31],
+          [-7, 31],
+          [-7, 29],
+        ],
+      ],
+    },
+  }),
+  source("Exercise circle", {
+    type: "circle_center",
+    point: { lon: -4, lat: 30 },
+    radius_m: 18520,
+  }),
 ];
-const message = (entries: unknown[] = locations, key = "internal-source-hidden") => create(MessageRecordSchema, {
-  sourceMessageId: key,
-  structuredPayloadJson: JSON.stringify({ subject: "Map exercise", sets: [], locations: entries }),
-});
+const message = (entries: unknown[] = locations, key = "internal-source-hidden") =>
+  create(MessageRecordSchema, {
+    sourceMessageId: key,
+    structuredPayloadJson: JSON.stringify({
+      subject: "Map exercise",
+      sets: [],
+      locations: entries,
+    }),
+  });
 
 test("map disclosure is absent for missing, named-only and invalid coordinates", () => {
   const view = renderWithProviders(<MessageMap message={create(MessageRecordSchema)} />);
   expect(view.queryByRole("button", { name: "Chart" })).toBeNull();
-  view.rerender(<MessageMap message={message([
-    { label: "Exercise harbour", status: "unresolved", datum: "WGS84" },
-    source("Invalid latitude", { point: { lon: -45, lat: 95 } }),
-  ])} />);
+  view.rerender(
+    <MessageMap
+      message={message([
+        { label: "Exercise harbour", status: "unresolved", datum: "WGS84" },
+        source("Invalid latitude", { point: { lon: -45, lat: 95 } }),
+      ])}
+    />
+  );
   expect(view.queryByRole("button", { name: "Chart" })).toBeNull();
-  expect(view.getByRole("list", { name: "Source locations" }).textContent).toContain("Exercise harbour unresolved · WGS84 · Not plotted");
-  view.rerender(<MessageMap message={create(MessageRecordSchema, { structuredPayloadJson: "broken json" })} />);
+  expect(view.getByRole("list", { name: "Source locations" }).textContent).toContain(
+    "Exercise harbour unresolved · WGS84 · Not plotted"
+  );
+  view.rerender(
+    <MessageMap message={create(MessageRecordSchema, { structuredPayloadJson: "broken json" })} />
+  );
   expect(view.queryByRole("region", { name: "Message chart" })).toBeNull();
 });
 
@@ -79,9 +119,14 @@ test("a new message resets the chart and identifies unplotted sources", () => {
   const view = renderWithProviders(<MessageMap message={message()} />);
   fireEvent.click(view.getByRole("button", { name: "Chart" }));
   expect(view.getByRole("button", { name: "Chart" }).getAttribute("aria-expanded")).toBe("false");
-  view.rerender(<MessageMap message={message([
-    locations[3], { label: "Library", status: "unresolved" },
-  ], "different-internal-source")} />);
+  view.rerender(
+    <MessageMap
+      message={message(
+        [locations[3], { label: "Library", status: "unresolved" }],
+        "different-internal-source"
+      )}
+    />
+  );
   expect(view.getByRole("button", { name: "Chart" }).getAttribute("aria-expanded")).toBe("true");
   expect(view.queryByRole("img", { name: "Exercise route" })).toBeNull();
   const sources = view.getByRole("list", { name: "Source locations" }).textContent;
@@ -91,9 +136,11 @@ test("a new message resets the chart and identifies unplotted sources", () => {
 
 test("source labels remain escaped and available to keyboard users", () => {
   const label = '<img src=x onerror="alert(1)">';
-  const view = renderWithProviders(<MessageMap message={message([
-    source(label, { type: "position", point: { lon: -45, lat: 30 } }),
-  ])} />);
+  const view = renderWithProviders(
+    <MessageMap
+      message={message([source(label, { type: "position", point: { lon: -45, lat: 30 } })])}
+    />
+  );
   const point = view.getByRole("img", { name: label });
   expect(point.getAttribute("tabindex")).toBe("0");
   fireEvent.focus(point);

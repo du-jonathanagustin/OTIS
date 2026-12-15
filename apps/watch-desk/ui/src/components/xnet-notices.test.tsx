@@ -59,14 +59,14 @@ function mount(desk: DeskNetwork, children: ReactNode, commands: Command[] = [me
     {
       pages: [{ items: [], unread: 0, watermark: 0, nextBefore: null, catchingUp: false }],
       pageParams: [null],
-    },
+    }
   );
   const view = renderWithProviders(
     <QueryClientProvider client={client}>
       <SettingsContext.Provider value={{ timezone: "UTC", deskNetwork: desk }}>
         {children}
       </SettingsContext.Provider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
   return { ...view, client };
 }
@@ -88,7 +88,7 @@ test("LOW banner shows a content-free prominent notice and acknowledgement resul
     expect(view.container.querySelector(".xnet-prominent")).toBeTruthy();
     expect(view.container.textContent).not.toContain("opaque-notice");
     fireEvent.click(
-      view.getByRole("button", { name: "Acknowledge traffic notice for USS Meridian" }),
+      view.getByRole("button", { name: "Acknowledge traffic notice for USS Meridian" })
     );
     await waitFor(() => expect(view.getByText("Acknowledged by you at 1415Z")).toBeTruthy());
     expect(writes).toEqual([{ shipId: "demo-meridian", id: "opaque-notice", version: 2 }]);
@@ -125,7 +125,7 @@ test("cleared history remains visible and routine notices stay quiet", async () 
             unread: false,
           },
         ],
-      },
+      }
     );
     await waitFor(() => expect(view.getByText("Cleared traffic notice history")).toBeTruthy());
     expect(view.getByText("1430Z")).toBeTruthy();
@@ -157,8 +157,8 @@ test("LOW message opens do not copy; HIGH opens record copying and show acknowle
                   ],
                 },
               ],
-            },
-      ),
+            }
+      )
     );
   });
   const low = mount("LOW", <XnetMessageStatus messageKey="one@r1" networks={["HIGH"]} />);
@@ -173,7 +173,7 @@ test("LOW message opens do not copy; HIGH opens record copying and show acknowle
     <>
       <XnetBanner />
       <XnetMessageStatus messageKey="one@r1" networks={["HIGH"]} />
-    </>,
+    </>
   );
   try {
     await waitFor(() => expect(high.getByText(/acknowledged by dev-user at 1415Z/)).toBeTruthy());
@@ -194,7 +194,7 @@ test("unknown ship IDs fall back to the raw ID in the banner, button name and me
     expect(low.getByText(unknownTitle)).toBeTruthy();
     expect(low.queryByText(title)).toBeNull();
     expect(
-      low.getByRole("button", { name: "Acknowledge traffic notice for demo-meridian" }),
+      low.getByRole("button", { name: "Acknowledge traffic notice for demo-meridian" })
     ).toBeTruthy();
   } finally {
     low.unmount();
@@ -216,16 +216,16 @@ test("unknown ship IDs fall back to the raw ID in the banner, button name and me
                     acknowledgements: [],
                   },
                 ],
-              },
-        ),
-      ),
+              }
+        )
+      )
   );
   const high = mount("HIGH", <XnetMessageStatus messageKey="one@r1" networks={["HIGH"]} />, [
     halyard,
   ]);
   try {
     await waitFor(() =>
-      expect(high.getByText(/for demo-meridian · not yet acknowledged/)).toBeTruthy(),
+      expect(high.getByText(/for demo-meridian · not yet acknowledged/)).toBeTruthy()
     );
     expect(high.container.textContent).not.toContain("USS Meridian");
   } finally {
@@ -243,7 +243,7 @@ test("normal deployments omit the desk switch and never request fictional notice
     <>
       <XnetBanner />
       <DeskPreference />
-    </>,
+    </>
   );
   try {
     expect(view.queryByRole("combobox", { name: "Desk network" })).toBeNull();

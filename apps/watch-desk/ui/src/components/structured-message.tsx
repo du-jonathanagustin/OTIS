@@ -1,3 +1,4 @@
+import { hasText } from "./text-value";
 import type { ReactNode } from "react";
 import type { MessageRecord } from "../gen/app/v1/models_pb";
 import { responses } from "./preparation-format";
@@ -41,12 +42,18 @@ export function UsmtfSetCard({
 }
 function sourceMeaning(set: string, field: SetField): string | undefined {
   if (set === "AKNLDG" && field.position === 1) {
-    if (field.value === "YES") return "Acknowledgement required";
-    if (field.value === "NO") return "Acknowledgement not required";
+    if (field.value === "YES") {
+      return "Acknowledgement required";
+    }
+    if (field.value === "NO") {
+      return "Acknowledgement not required";
+    }
   }
   if (field.position === 2 && (set === "ACTAGCY" || set === "ICVALID")) {
     const options = responses[set];
-    if (options && Object.prototype.hasOwnProperty.call(options, field.value)) return options[field.value];
+    if (Object.prototype.hasOwnProperty.call(options, field.value)) {
+      return options[field.value];
+    }
   }
   return undefined;
 }
@@ -67,7 +74,13 @@ function Fields({
       {fields.map((field, index) => {
         const label = setFieldLabel(set, field.position, examples, field.value, profile);
         const meaning = examples === undefined ? undefined : sourceMeaning(set, field);
-        const value = meaning ? <><span>{field.value}</span> <small>({meaning})</small></> : field.value;
+        const value = hasText(meaning) ? (
+          <>
+            <span>{field.value}</span> <small>({meaning})</small>
+          </>
+        ) : (
+          field.value
+        );
         return label !== undefined ? (
           <dl key={index}>
             <dt>{label}</dt>
@@ -99,7 +112,15 @@ function ColumnarSet({ set }: { set: SourceSet }) {
     </div>
   );
 }
-function SetCard({ set, examples, profile }: { set: SourceSet; examples: boolean | undefined; profile?: string }) {
+function SetCard({
+  set,
+  examples,
+  profile,
+}: {
+  set: SourceSet;
+  examples: boolean | undefined;
+  profile?: string;
+}) {
   const { set_id: name, fields } = set;
   if (name === "GENTEXT") {
     return (
@@ -112,7 +133,10 @@ function SetCard({ set, examples, profile }: { set: SourceSet; examples: boolean
       </UsmtfSetCard>
     );
   }
-  if (name === "AMPN" && (profile === "usmtf-2003-moverep-v1" || profile === "observed-moverep-b10112-v1")) {
+  if (
+    name === "AMPN" &&
+    (profile === "usmtf-2003-moverep-v1" || profile === "observed-moverep-b10112-v1")
+  ) {
     return (
       <UsmtfSetCard name={name} profile={profile}>
         <Fields fields={fields} set={name} examples={examples} profile={profile} />
@@ -162,7 +186,12 @@ export function StructuredMessage({ message }: { message: MessageRecord }) {
     <div className="usmtf-set-list">
       <CasualtySummary message={message} />
       {sets.map((set, index) => (
-        <SetCard key={index} set={set} examples={examples} profile={typeof payload?.source_profile === "string" ? payload.source_profile : undefined} />
+        <SetCard
+          key={index}
+          set={set}
+          examples={examples}
+          profile={typeof payload?.source_profile === "string" ? payload.source_profile : undefined}
+        />
       ))}
     </div>
   );

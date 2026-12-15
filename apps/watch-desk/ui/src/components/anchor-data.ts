@@ -86,7 +86,7 @@ export function isCurrentEvent(value: unknown): value is CurrentEventView {
     ["active", "cancelled", "pending", "unresolved"].includes(String(value.status)) &&
     (value.versionToken === null || typeof value.versionToken === "string") &&
     [value.current, value.original, value.previous].every(
-      (version) => version === null || isVersion(version),
+      (version) => version === null || isVersion(version)
     ) &&
     Array.isArray(value.history) &&
     value.history.every(isVersion) &&
@@ -95,7 +95,7 @@ export function isCurrentEvent(value: unknown): value is CurrentEventView {
     value.problems.every((problem) => typeof problem === "string") &&
     (value.taskId === null || typeof value.taskId === "string") &&
     [value.taskVersion, value.eventVersion].every(
-      (version) => version === null || (Number.isSafeInteger(version) && Number(version) >= 0),
+      (version) => version === null || (Number.isSafeInteger(version) && Number(version) >= 0)
     ) &&
     typeof value.canReview === "boolean" &&
     typeof value.reviewed === "boolean" &&
@@ -110,18 +110,18 @@ export function isCurrentEvent(value: unknown): value is CurrentEventView {
         isSourceObject(review.source) &&
         typeof review.source.messageKey === "string" &&
         (review.source.factId === null || typeof review.source.factId === "string") &&
-        (review.currentVersionToken === null || typeof review.currentVersionToken === "string"),
+        (review.currentVersionToken === null || typeof review.currentVersionToken === "string")
     )
   );
 }
 export async function readAnchor(
   messageKey?: string,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<AnchorResponse> {
   const value: unknown = await contractRequest(
     "POST /api/v1/anchor/current",
     messageKey === undefined ? {} : { messageKey },
-    { signal },
+    { signal }
   );
   if (
     !isSourceObject(value) ||

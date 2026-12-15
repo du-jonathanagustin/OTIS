@@ -22,12 +22,19 @@ export function DemoReset() {
   const [notice, setNotice] = useState("");
   const [failure, setFailure] = useState("");
   function body(): { lastSeenAt?: string } {
-    if (choice === "today") return {};
-    if (choice === "turnover") return { lastSeenAt: "turnover" };
+    if (choice === "today") {
+      return {};
+    }
+    if (choice === "turnover") {
+      return { lastSeenAt: "turnover" };
+    }
     const at = parseSinceUTC(custom);
-    if (at === undefined) throw new Error("Enter a valid UTC date/time, e.g. 05 NOV 2026 0600Z.");
-    if (at > Date.now() || Date.now() - at > 42 * 86400000)
+    if (at === undefined) {
+      throw new Error("Enter a valid UTC date/time, e.g. 05 NOV 2026 0600Z.");
+    }
+    if (at > Date.now() || Date.now() - at > 42 * 86400000) {
       throw new Error("The time must be within the last 42 days and not in the future.");
+    }
     return { lastSeenAt: new Date(at).toISOString() };
   }
   async function reset() {
@@ -39,8 +46,9 @@ export function DemoReset() {
       const reply = await contractRequest("POST /api/v1/changes/demo-reset", request);
       const at = typeof reply.lastSeenAt === "string" ? isoBoundary(reply.lastSeenAt) : undefined;
       const basis = BASES.find((value) => value === reply.basis);
-      if (at === undefined || typeof reply.since !== "string" || basis === undefined)
+      if (at === undefined || typeof reply.since !== "string" || basis === undefined) {
         throw new Error("Reset response is invalid");
+      }
       updateWatch({ since: reply.since, basis });
       await client.invalidateQueries({ queryKey: ["watchdesk-changes"] });
       setNotice(`Catch-up reset to ${formatSinceUTC(at)}`);

@@ -37,7 +37,7 @@ function task(id = "original"): WorkTask {
   };
 }
 function setup(
-  options: { coordinate?: boolean; stale?: boolean; denied?: boolean; malformed?: boolean } = {},
+  options: { coordinate?: boolean; stale?: boolean; denied?: boolean; malformed?: boolean } = {}
 ) {
   const original = task();
   if (options.denied) original.canAct = false;
@@ -71,7 +71,7 @@ function setup(
       selected.version += 1;
       return Response.json(
         { message: "Task version changed; reload before deciding" },
-        { status: 409 },
+        { status: 409 }
       );
     }
     if (operation === "review") {
@@ -107,14 +107,14 @@ test("queue shows exact evidence, unknown/unassigned/overdue states and filters"
   const { view, close } = setup();
   try {
     await waitFor(() =>
-      expect(view.getByRole("article", { name: "Review original" })).toBeTruthy(),
+      expect(view.getByRole("article", { name: "Review original" })).toBeTruthy()
     );
     expect(view.getByText("Due time unknown")).toBeTruthy();
     expect(view.getByText(/OPS · Unassigned/)).toBeTruthy();
     const card = within(view.getByRole("article", { name: "Review original" }));
     expect(card.getByText("Overdue review")).toBeTruthy();
     expect(card.getByRole("link", { name: /Open exact source/ }).getAttribute("href")).toContain(
-      "record=sha256%3A",
+      "record=sha256%3A"
     );
     fireEvent.change(view.getByLabelText("Show work"), { target: { value: "unknown" } });
     expect(view.queryByRole("article", { name: "Review original" })).toBeNull();
@@ -127,7 +127,7 @@ test("review updates rendered version status without completing work", async () 
   const { view, requests, close } = setup();
   try {
     await waitFor(() =>
-      expect(view.getByRole("article", { name: "Review original" })).toBeTruthy(),
+      expect(view.getByRole("article", { name: "Review original" })).toBeTruthy()
     );
     const card = within(view.getByRole("article", { name: "Review original" }));
     await act(async () => {
@@ -146,7 +146,7 @@ test("reassignment persists visible owner and stale errors survive a refresh", a
   const setupA = setup({ coordinate: true });
   try {
     await waitFor(() =>
-      expect(setupA.view.getByRole("article", { name: "Review original" })).toBeTruthy(),
+      expect(setupA.view.getByRole("article", { name: "Review original" })).toBeTruthy()
     );
     const card = within(setupA.view.getByRole("article", { name: "Review original" }));
     fireEvent.change(card.getByLabelText("Decision reason"), {
@@ -164,14 +164,14 @@ test("reassignment persists visible owner and stale errors survive a refresh", a
   const setupB = setup({ stale: true });
   try {
     await waitFor(() =>
-      expect(setupB.view.getByRole("article", { name: "Review original" })).toBeTruthy(),
+      expect(setupB.view.getByRole("article", { name: "Review original" })).toBeTruthy()
     );
     const card = within(setupB.view.getByRole("article", { name: "Review original" }));
     await act(async () => {
       fireEvent.click(card.getByRole("button", { name: "Reviewed this version" }));
     });
     await waitFor(() =>
-      expect(card.getByRole("alert").textContent).toContain("Task version changed"),
+      expect(card.getByRole("alert").textContent).toContain("Task version changed")
     );
     expect(card.getByText("Review required")).toBeTruthy();
   } finally {
@@ -182,7 +182,7 @@ test("read-only tasks and malformed service responses fail visibly", async () =>
   const setupA = setup({ denied: true });
   try {
     await waitFor(() =>
-      expect(setupA.view.getByRole("article", { name: "Review original" })).toBeTruthy(),
+      expect(setupA.view.getByRole("article", { name: "Review original" })).toBeTruthy()
     );
     const card = within(setupA.view.getByRole("article", { name: "Review original" }));
     expect(card.getByRole("button", { name: "Reviewed this version" })).toBeDisabled();
@@ -193,7 +193,7 @@ test("read-only tasks and malformed service responses fail visibly", async () =>
   const setupB = setup({ malformed: true });
   try {
     await waitFor(() =>
-      expect(setupB.view.getByRole("alert").textContent).toContain("invalid work data"),
+      expect(setupB.view.getByRole("alert").textContent).toContain("invalid work data")
     );
   } finally {
     setupB.close();
