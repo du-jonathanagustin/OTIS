@@ -69,10 +69,15 @@ docker compose -f demo/docker-compose.yml up -d --wait --wait-timeout 180
 docker compose up --build -d --wait --wait-timeout 180 opensearch
 /tmp/otis-search-venv/bin/python backend/search/deploy.py
 docker compose up --build -d --wait --wait-timeout 180 server web
-curl --fail http://localhost:8080/api/health
+curl --fail http://127.0.0.1:8080/api/health
 ```
 
-Open **[OTIS at localhost:8080](http://localhost:8080)**. The default profile uses
+Open **[OTIS at 127.0.0.1:8080](http://127.0.0.1:8080)**. Use the exact browser
+origin for API requests. Changing `WATCH_DESK_PORT` updates the default origin.
+To use another hostname such as `localhost`, set `PARSE_COMMAND_PUBLIC_URL` to
+the full browser origin including the port before starting the stack.
+
+The default profile uses
 local demo authentication. OpenSearch is available at `http://localhost:9200`;
 SMTP and IMAP use loopback ports `1025` and `1143`. This profile uses plaintext
 mail and disables OpenSearch authentication/TLS for local development.

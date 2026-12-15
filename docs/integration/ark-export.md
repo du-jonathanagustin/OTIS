@@ -229,7 +229,7 @@ docker compose config --quiet
 docker compose up --build -d --wait
 ```
 
-Open `http://localhost:8080`; local mock authentication uses the `user` identity
+Open `http://127.0.0.1:8080`; local mock authentication uses the `user` identity
 by default. The framework role picker is available at `/__ark/mock-login`.
 The app uses one origin for UI and API.
 OpenSearch is available for local tools at `http://localhost:9200`; container

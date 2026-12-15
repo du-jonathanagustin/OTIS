@@ -43,7 +43,7 @@ mailbox. See the [UDS runbook](../../deploy/uds/README.md) for deployment inputs
 
 Docker Compose runs `web`, `server` and `opensearch` on an application network.
 There is no Kubernetes or UDS Core layer in this profile. The browser reaches
-Nginx at `localhost:8080`; Rust is internal on port `8081`. A separate
+Nginx at `127.0.0.1:8080`; Rust is internal on port `8081`. A separate
 `demo/` Compose project supplies docker-mailserver and independent mail volumes.
 SMTP delivery uses loopback `:1025`; Rust connects to `mailserver:143` for
 read-only plaintext demo IMAP. OpenSearch persists to `opensearch-data`.
