@@ -55,13 +55,19 @@ class OfflineCheck(unittest.TestCase):
             self.assertEqual(args[:3], ("exec", "fixture", "curl"))
             url = args[-1]
             self.assertTrue(url.startswith("http://127.0.0.1:9200/"))
+            method = args[args.index("--request") + 1]
+            self.assertEqual("--data-binary" in args, method == "POST")
+            body = json.loads(args[args.index("--data-binary") + 1]) if method == "POST" else None
             if url.endswith("/_deploy"):
+                self.assertEqual(body, {})
                 response = {"task_id": "task"}
             elif url.endswith("/tasks/task"):
                 response = {"state": task}
             elif url.endswith("/_simulate"):
+                self.assertTrue(body["docs"][0]["_source"]["text"])
                 response = {"docs": [{"doc": {"_source": {"embedding_status": "ready", "embedding": vector}}}]}
             elif "/_search/template?" in url:
+                self.assertEqual(body["id"], search.TEMPLATE_PREFIX + "hybrid-v1")
                 response = {"hits": {"hits": [{"_id": "item"}] if hits else []}, "timed_out": timed_out}
             else:
                 self.fail("Unexpected request")
