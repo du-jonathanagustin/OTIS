@@ -3,6 +3,7 @@ pub mod anchor_lineage;
 pub mod calendar;
 pub mod drafts;
 pub mod intake;
+pub mod notifications;
 pub mod pb4t;
 pub mod recommendations;
 pub mod summary;

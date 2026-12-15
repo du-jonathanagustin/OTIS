@@ -9,6 +9,7 @@ use axum::{
     extract::{Json, Path, State},
     http::HeaderMap,
 };
+use parse_command_application::notifications::{INBOX_LIMIT, ReadMark, ReadProgress};
 use parse_command_state::{PageOrder, Record, StatePages, Store};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -283,7 +284,7 @@ pub async fn sync(store: &Store, custody: &Store) -> Result<bool> {
     Ok(catching_up)
 }
 async fn prune(store: &Store) -> Result<()> {
-    let result=store.search(json!({"size":128,"from":5000,"query":{"term":{"kind":"notification"}},"sort":[{"order":"desc"},"key"]})).await?;
+    let result=store.search(json!({"size":128,"from":INBOX_LIMIT,"query":{"term":{"kind":"notification"}},"sort":[{"order":"desc"},"key"]})).await?;
     let docs = parse_command_state::hits(&result)?;
     for doc in docs {
         // Read markers for expired notices are removed lazily on the next read
@@ -344,6 +345,55 @@ async fn selected(store: &Store, id: i64) -> Result<parse_command_state::Documen
         .await?
         .ok_or_else(|| Error::invalid("Notification is unavailable"))
 }
+fn decode_progress(payload: &Value) -> parse_command_state::Result<ReadProgress> {
+    let invalid = || parse_command_state::Error("state_record");
+    let through = payload["through"]
+        .as_i64()
+        .filter(|v| *v >= 0)
+        .ok_or_else(invalid)?;
+    let versions =
+        serde_json::from_value::<std::collections::BTreeMap<i64, i64>>(payload["versions"].clone())
+            .map_err(|_| invalid())?;
+    if versions
+        .iter()
+        .any(|(&id, &version)| id <= 0 || version <= 0)
+    {
+        return Err(invalid());
+    }
+    Ok(ReadProgress::restore(through, versions))
+}
+
+async fn read_progress(store: &Store, owner: &str) -> Result<ReadProgress> {
+    Ok(store
+        .get("notification_reads", owner)
+        .await?
+        .map(|doc| decode_progress(&doc.record.payload))
+        .transpose()?
+        .unwrap_or_default())
+}
+
+// Re-evaluate the mark against the latest record on each optimistic retry.
+fn apply_read(
+    owner: &str,
+    old: Option<&Record>,
+    mark: ReadMark,
+    floor: i64,
+) -> parse_command_state::Result<Record> {
+    let progress = old
+        .map(|row| decode_progress(&row.payload))
+        .transpose()?
+        .unwrap_or_default()
+        .apply(mark, floor)
+        .map_err(|_| parse_command_state::Error("state_capacity"))?;
+    let mut row = old
+        .cloned()
+        .unwrap_or_else(|| Record::new("notification_reads", owner, json!({})));
+    row.owner = owner.into();
+    row.payload["through"] = json!(progress.through());
+    row.payload["versions"] = json!(progress.versions());
+    Ok(row)
+}
+
 pub async fn execute(
     store: &Store,
     owner: &str,
@@ -366,14 +416,10 @@ async fn execute_desk(
         .await?
         .map(|d| d.record.order)
         .unwrap_or(0);
-    let read = store
-        .get("notification_reads", owner)
-        .await?
-        .map(|d| d.record.payload)
-        .unwrap_or_else(|| json!({"through":0,"versions":{}}));
-    let through = read["through"].as_i64().unwrap_or(0);
     match operation {
         "list" => {
+            let read = read_progress(store, owner).await?;
+            let through = read.through();
             let before = request
                 .before
                 .map(|v| positive(Some(v)))
@@ -387,10 +433,7 @@ async fn execute_desk(
                 let mut item = doc.record.payload;
                 let id = item["id"].as_i64().ok_or_else(Error::unavailable)?;
                 item["version"] = json!(doc.record.order);
-                item["unread"] = json!(
-                    doc.record.order
-                        > through.max(read["versions"][id.to_string()].as_i64().unwrap_or(0))
-                );
+                item["unread"] = json!(read.is_unread(id, doc.record.order));
                 items.push(item);
             }
             // The server owns the bounded inbox. Read markers are compared with
@@ -409,16 +452,14 @@ async fn execute_desk(
                     let row = &hit["_source"];
                     let id = row["payload"]["id"]
                         .as_i64()
-                        .ok_or_else(Error::unavailable)?
-                        .to_string();
-                    if row["order"].as_i64().unwrap_or(0)
-                        > read["versions"][&id].as_i64().unwrap_or(0)
-                    {
+                        .ok_or_else(Error::unavailable)?;
+                    let version = row["order"].as_i64().ok_or_else(Error::unavailable)?;
+                    if read.is_unread(id, version) {
                         unread += 1;
                     }
                 }
                 scanned += hits.len();
-                if !more_pages || scanned >= 5000 {
+                if !more_pages || scanned >= INBOX_LIMIT {
                     break;
                 }
             }
@@ -467,7 +508,7 @@ async fn execute_desk(
             Ok(json!({"items":items,"nextBefore":next}))
         }
         "read" => {
-            let change = if let Some(through) = request.through {
+            let mark = if let Some(through) = request.through {
                 if request.id.is_some()
                     || request.version.is_some()
                     || through < 0
@@ -475,7 +516,7 @@ async fn execute_desk(
                 {
                     return Err(Error::invalid("Invalid read snapshot"));
                 }
-                None
+                ReadMark::Through(through)
             } else {
                 let id = positive(request.id)?;
                 let version = positive(request.version)?;
@@ -488,7 +529,7 @@ async fn execute_desk(
                 if version > doc.record.order {
                     return Err(Error::invalid("Invalid notification version"));
                 }
-                Some((id, version))
+                ReadMark::Version { id, version }
             };
             let floor = store
                 .get("notification_floor", "retained")
@@ -497,35 +538,7 @@ async fn execute_desk(
                 .unwrap_or(0);
             store
                 .update("notification_reads", owner, |old| {
-                    let mut row = old.cloned().unwrap_or_else(|| {
-                        Record::new(
-                            "notification_reads",
-                            owner,
-                            json!({"through":0,"versions":{}}),
-                        )
-                    });
-                    row.owner = owner.into();
-                    let through = row.payload["through"]
-                        .as_i64()
-                        .unwrap_or(0)
-                        .max(request.through.unwrap_or(0))
-                        .max(floor);
-                    row.payload["through"] = json!(through);
-                    let versions = row.payload["versions"]
-                        .as_object_mut()
-                        .ok_or(parse_command_state::Error("state_record"))?;
-                    versions.retain(|_, v| v.as_i64().is_some_and(|n| n > through));
-                    if let Some((id, version)) = change {
-                        let key = id.to_string();
-                        let current = versions.get(&key).and_then(Value::as_i64).unwrap_or(0);
-                        if version > through {
-                            versions.insert(key, json!(current.max(version)));
-                        }
-                    }
-                    if versions.len() > 5000 {
-                        return Err(parse_command_state::Error("state_capacity"));
-                    }
-                    Ok(row)
+                    apply_read(owner, old, mark, floor)
                 })
                 .await?;
             Ok(json!({"saved":true}))
@@ -585,7 +598,7 @@ pub async fn execute_scoped(
         let response = store.search(query).await?;
         let (hits, more) = pages.advance(&response)?;
         scanned += hits.len();
-        if scanned > 5000 {
+        if scanned > INBOX_LIMIT {
             return Err(Error::new(
                 "resource_exhausted",
                 "Scoped inbox exceeds retained notification bound",
@@ -604,53 +617,43 @@ pub async fn execute_scoped(
     }
     visible.sort_by_key(|r| std::cmp::Reverse(r.order));
     let watermark = visible.iter().map(|r| r.order).max().unwrap_or(0);
-    let read = store
-        .get("notification_reads", &scoped_owner)
-        .await?
-        .map(|d| d.record.payload)
-        .unwrap_or_else(|| json!({"through":0,"versions":{}}));
     match operation {
         "list" => {
+            let read = read_progress(store, &scoped_owner).await?;
             let before = request
                 .before
                 .map(|v| positive(Some(v)))
                 .transpose()?
                 .unwrap_or(i64::MAX);
-            let unread = visible
-                .iter()
-                .filter(|r| {
-                    r.order
-                        > read["through"].as_i64().unwrap_or(0).max(
-                            read["versions"][r.payload["id"].to_string()]
-                                .as_i64()
-                                .unwrap_or(0),
-                        )
-                })
-                .count();
-            let mut rows = visible
-                .into_iter()
-                .filter(|r| r.order < before)
-                .collect::<Vec<_>>();
-            let more = rows.len() > PAGE;
-            rows.truncate(PAGE);
-            let next = more.then(|| rows.last().map(|r| r.order)).flatten();
-            let items = rows
-                .into_iter()
-                .map(|r| {
-                    let mut p = r.payload;
-                    let id = p["id"].to_string();
-                    p.as_object_mut().map(|p| p.remove("members"));
-                    p["version"] = json!(r.order);
-                    p["unread"] = json!(
-                        r.order
-                            > read["through"]
-                                .as_i64()
-                                .unwrap_or(0)
-                                .max(read["versions"][id].as_i64().unwrap_or(0))
-                    );
-                    p
-                })
-                .collect::<Vec<_>>();
+            let mut unread = 0;
+            let mut items = Vec::with_capacity(PAGE);
+            let mut more = false;
+            for row in visible {
+                let id = row.payload["id"].as_i64().ok_or_else(Error::unavailable)?;
+                let is_unread = read.is_unread(id, row.order);
+                if is_unread {
+                    unread += 1;
+                }
+                if row.order >= before {
+                    continue;
+                }
+                if items.len() == PAGE {
+                    more = true;
+                    continue;
+                }
+                let mut item = row.payload;
+                item.as_object_mut()
+                    .ok_or_else(Error::unavailable)?
+                    .remove("members");
+                item["version"] = json!(row.order);
+                item["unread"] = json!(is_unread);
+                items.push(item);
+            }
+            let next = if more {
+                items.last().map(|item| item["version"].clone())
+            } else {
+                None
+            };
             let catching_up = store
                 .get("notification_status", "sync")
                 .await?
@@ -761,4 +764,62 @@ fn scope_notice(
         return Ok(None);
     }
     Ok(Some(row))
+}
+
+#[cfg(test)]
+mod read_tests {
+    use super::*;
+
+    #[test]
+    fn existing_markers_round_trip_on_conflict_retry() {
+        let owner = "test-scope";
+        let mut existing = Record::new(
+            "notification_reads",
+            owner,
+            json!({
+                "through": 4, "versions": {"9":10, "11":12}, "extra":"keep"
+            }),
+        );
+        existing.order = 17;
+        let stale = ReadMark::Version { id: 9, version: 8 };
+        let saved = apply_read(owner, Some(&existing), stale, 5).unwrap();
+        assert_eq!(saved.order, 17);
+        assert_eq!(saved.owner, owner);
+        assert_eq!(
+            saved.payload,
+            json!({"through":5, "versions":{"9":10,"11":12}, "extra":"keep"})
+        );
+        let read = apply_read(owner, Some(&saved), ReadMark::Through(10), 3).unwrap();
+        assert_eq!(
+            read.payload,
+            json!({"through":10, "versions":{"11":12}, "extra":"keep"})
+        );
+        assert_eq!(
+            apply_read(owner, Some(&read), stale, 5).unwrap().payload,
+            read.payload
+        );
+        let first = apply_read(owner, None, stale, 0).unwrap();
+        assert_eq!(first.payload, json!({"through":0,"versions":{"9":8}}));
+    }
+
+    #[test]
+    fn malformed_markers_are_never_silently_overwritten() {
+        for versions in [
+            json!({"bad":42}),
+            json!({"2":"3"}),
+            json!({"0":1}),
+            json!({"1":-1}),
+            json!([]),
+        ] {
+            let row = Record::new(
+                "notification_reads",
+                "test",
+                json!({"through": 1, "versions":versions}),
+            );
+            assert!(matches!(
+                apply_read("test", Some(&row), ReadMark::Through(2), 0),
+                Err(parse_command_state::Error("state_record"))
+            ));
+        }
+    }
 }
