@@ -63,11 +63,12 @@ function ZoomGrid({
   );
 }
 
-async function zoomGrid(root: HTMLElement, deltaY: number) {
+async function zoomGrid(root: HTMLElement, deltaY: number, deltaMode = 0) {
   const event = new WheelEvent("wheel", { deltaY, bubbles: true, cancelable: true });
   Object.defineProperties(event, {
     clientY: { value: 220 },
     metaKey: { value: true },
+    deltaMode: { value: deltaMode },
   });
   root.querySelector(".rbc-time-content")!.dispatchEvent(event);
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -268,4 +269,19 @@ test("leaving the calendar flushes a pending scale and the next visit restores i
       Number.parseFloat(grid?.style.getPropertyValue("--calendar-slot-height") ?? "")
     ).toBeCloseTo(next, 6);
   });
+});
+
+test("line and page wheel input use logical distances and keep dense time labels readable", async () => {
+  const grid = renderWithProviders(<ZoomGrid />);
+  const root = grid.container.querySelector<HTMLElement>(".zoom-test-grid")!;
+  expect(await zoomGrid(root, 2, 1)).toBeCloseTo(44 * Math.exp(-32 * 0.003), 5);
+  expect(await zoomGrid(root, 1, 2)).toBeCloseTo(20);
+  const labels = root.querySelectorAll<HTMLElement>(".rbc-label");
+  expect(
+    Array.from(labels)
+      .slice(0, 4)
+      .map((label) => label.style.display)
+  ).toEqual(["block", "none", "block", "none"]);
+  expect(await zoomGrid(root, -0.25, 2)).toBeCloseTo(20 * Math.exp(120 * 0.003), 5);
+  expect(labels[1]!.style.display).toBe("block");
 });

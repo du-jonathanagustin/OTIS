@@ -42,3 +42,19 @@ test("touching events reuse a lane and disconnected groups regain full width", (
   expect(placed.find((item) => item.event === "c")!.columns).toBe(1);
   expect(calendarLanes([])).toEqual([]);
 });
+
+test("the longest event takes the first lane for equal starts, regardless of input order", () => {
+  const short = { event: "short", top: 24, height: 12 };
+  const long = { event: "long", top: 24, height: 48 };
+  const first = { event: "earlier", top: 0, height: 24 };
+  for (const items of [
+    [short, long, first],
+    [first, long, short],
+  ]) {
+    expect(calendarLanes(items)).toEqual([
+      { ...first, lane: 0, columns: 1 },
+      { ...long, lane: 0, columns: 2 },
+      { ...short, lane: 1, columns: 2 },
+    ]);
+  }
+});

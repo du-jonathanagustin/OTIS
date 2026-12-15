@@ -84,6 +84,11 @@ function fakeRequest<T>() {
   } as unknown as IDBRequest<T>;
   return {
     request,
+    upgrade(value: T, transaction: IDBTransaction) {
+      result = value;
+      const open = Object.assign(request, { transaction }) as unknown as IDBOpenDBRequest;
+      open.onupgradeneeded?.call(open, new Event("upgradeneeded") as IDBVersionChangeEvent);
+    },
     succeed(value: T) {
       result = value;
       request.onsuccess?.call(request, new Event("success"));
@@ -177,6 +182,45 @@ function fakeDatabase() {
 
 const nextTask = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
+// A lost rejection must fail the assertion before the runner's own timeout.
+async function withinDeadline<T>(operation: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("Storage did not settle promptly")), 500);
+    });
+    return await Promise.race([operation, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+test("a new database creates its store once and a late upgrade is aborted", async () => {
+  const fake = fakeDatabase();
+  fake.holdOpen(true);
+  const created: string[] = [];
+  const db = Object.assign(fake.db, {
+    objectStoreNames: { contains: (name: string) => created.includes(name) },
+    createObjectStore(name: string) {
+      created.push(name);
+    },
+  });
+  let aborts = 0;
+  const transaction = { abort: () => aborts++ } as unknown as IDBTransaction;
+  const storage = createCalendarPreferenceStorage({ factory: () => fake.factory });
+  const pending = storage.read("alice");
+  await nextTask();
+  const open = fake.opens[0]!;
+  open.upgrade(db, transaction);
+  open.succeed(db);
+  await expect(withinDeadline(pending)).resolves.toBeUndefined();
+  expect(created).toHaveLength(1);
+  expect(aborts).toBe(0);
+  open.upgrade(db, transaction);
+  expect(aborts).toBe(1);
+  expect(created).toHaveLength(1);
+});
+
 test("IndexedDB settings stay scoped, are versioned, and serialize snapshots until commit", async () => {
   const fake = fakeDatabase();
   const storage = createCalendarPreferenceStorage({ factory: () => fake.factory });
@@ -216,7 +260,7 @@ test("IndexedDB settings stay scoped, are versioned, and serialize snapshots unt
 
 test("missing, denied and blocked browser storage reject without hanging and close late connections", async () => {
   await expect(
-    createCalendarPreferenceStorage({ factory: () => undefined }).read("alice")
+    withinDeadline(createCalendarPreferenceStorage({ factory: () => undefined }).read("alice"))
   ).rejects.toThrow("unavailable");
   await expect(
     createCalendarPreferenceStorage({
@@ -243,13 +287,13 @@ test("open and transaction deadlines recover without allowing a late write", asy
   const fake = fakeDatabase();
   fake.holdOpen(true);
   const storage = createCalendarPreferenceStorage({ factory: () => fake.factory, timeoutMs: 10 });
-  await expect(storage.read("alice")).rejects.toThrow("timed out");
+  await expect(withinDeadline(storage.read("alice"))).rejects.toThrow("timed out");
   fake.opens[0]!.succeed(fake.db);
   expect(fake.closes).toBe(1);
   fake.holdOpen(false);
   fake.holdTransactions(true);
   await expect(
-    storage.write("alice", { ...DEFAULT_CALENDAR_PREFERENCES, view: "month" })
+    withinDeadline(storage.write("alice", { ...DEFAULT_CALENDAR_PREFERENCES, view: "month" }))
   ).rejects.toThrow("timed out");
   expect(fake.aborts).toBe(1);
   fake.commits.shift()!();

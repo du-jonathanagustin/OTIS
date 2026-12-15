@@ -3,7 +3,7 @@ import { MessageRecordSchema } from "../gen/app/v1/models_pb";
 import { expect, test } from "bun:test";
 import { renderWithProviders } from "../test-utils/render";
 import { DayTimeline } from "./day-timeline";
-import { waitFor } from "@testing-library/react";
+import { fireEvent, waitFor } from "@testing-library/react";
 
 for (const view of ["day", "week", "month"] as const) {
   test(`empty ${view} calendar mounts without invalid table layout semantics`, async () => {
@@ -60,3 +60,74 @@ test("canonical point events render in the calendar without a fabricated duratio
   expect(result.getByRole("img", { name: "OPTASK COMMS" })).toBeTruthy();
   expect(result.container.querySelectorAll(".calendar-point").length).toBe(1);
 });
+
+for (const view of ["day", "week"] as const) {
+  test(`a revised interval keeps its source, location and both clipped boundaries in ${view} view`, () => {
+    const key = "library@r1";
+    const message = create(MessageRecordSchema, {
+      sourceMessageId: key,
+      events: [
+        { sourceEventId: "other", location: "Elsewhere" },
+        { sourceEventId: "room", location: "Reading room", isRevised: true },
+      ],
+    });
+    const from = Date.UTC(2026, 10, 1);
+    const to = from + (view === "week" ? 7 : 1) * 86400000;
+    const result = renderWithProviders(
+      <DayTimeline
+        messages={[message]}
+        sourceItems={[
+          {
+            key: key + "#room",
+            messageKey: key,
+            factId: "room",
+            title: "Library hours",
+            kind: "interval",
+            start: new Date(from - 60000).toISOString(),
+            end: new Date(to + 60000).toISOString(),
+            reviewRequired: true,
+            unitMatchReview: true,
+          },
+          {
+            key: key + "#next",
+            messageKey: key,
+            title: "Outside",
+            kind: "point",
+            at: new Date(to).toISOString(),
+            reviewRequired: false,
+          },
+        ]}
+        newMessageKeys={new Set([key])}
+        from={from}
+        to={to}
+        view={view}
+        interval={60}
+        returnTo="/calendar"
+      />
+    );
+    const selector = view === "day" ? "link" : "button";
+    const card = result.getAllByRole(selector, { name: /^Library hours,/ })[0]!;
+    const notes = card.title.split("\n");
+    for (const line of [
+      "Location: Reading room",
+      "Revised",
+      "Ship name needs matching review",
+      "New since last watch · not reviewed",
+      "Continues from earlier",
+      "Continues later",
+      "Requires review",
+    ])
+      expect(notes).toContain(line);
+    expect(card.closest(".calendar-revised")).toBeTruthy();
+    expect(result.queryByRole(selector, { name: /^Outside,/ })).toBeNull();
+    expect(message.events[1]!.startAt).toBeUndefined();
+    if (view === "week") {
+      fireEvent.click(card);
+      const details = result.container.querySelector(".week-details-body")!.textContent;
+      expect(details).toContain("Reading room");
+      expect(details).toContain("Requires review");
+      expect(details).toContain("Prior schedule unavailable");
+      expect(details).toContain("→");
+    }
+  });
+}
