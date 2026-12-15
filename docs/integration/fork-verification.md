@@ -1,6 +1,6 @@
 # OTIS fork verification
 
-The local check on 2026-12-15 used upstream `02bd9ae` and fork `632c0af`.
+The local check on 2026-12-15 used upstream `02bd9ae` and the fork with the watch catch-up changes.
 These results cover the Rust service and React client with synthetic data.
 They do not constitute production acceptance or close any upstream tickets.
 
@@ -18,12 +18,12 @@ They do not constitute production acceptance or close any upstream tickets.
 
 ## Evidence and repeatability
 
-- The UI suite passed 266 tests. Both TypeScript checks passed. The workspace
-  Rust suite plus separately selected isolated OpenSearch tests passed 165 tests.
+- The UI suite passed 277 tests. Both TypeScript checks passed. The workspace
+  Rust suite plus separately selected isolated OpenSearch tests passed 179 tests.
   Four optional source-corpus checks require external fixtures. Generated
   documentation examples marked ignored were excluded.
-- The [schema checks](../schemas/README.md) covered 27 resources, 52 JSON HTTP
-  operations, ten Connect methods, 55 example cases and 22 live reads.
+- The [schema checks](../schemas/README.md) covered 27 resources, 55 JSON HTTP
+  operations, ten Connect methods, 61 example cases and 22 live reads.
   The generated files were checked for drift. The application types and
   behavioral interfaces have [different owners](ports-and-adapters.md).
 - The [delivery check](combined-stack.md#local-delivery-check) exercised
@@ -38,7 +38,11 @@ They do not constitute production acceptance or close any upstream tickets.
   Production image settings were unchanged.
 - The [calendar integration](calendar-export.md) used a synthetic browser
   timeline, a real file download and a disposable Radicale 3.5.4 collection.
-  A second sync updated the event. Base and overlay Compose configurations
+  A second sync updated the event. The viewer rendered two weeks in Chromium,
+  and its proxy denied PUT, DELETE, POST and PROPFIND.
+  A separate fresh delivery appeared in [Since last watch](watch-catchup.md).
+  Chromium marked the revision reviewed, reloaded, verified persistence and
+  followed the lifecycle link to the matching original message. Base and overlay Compose configurations
   parsed successfully. The optional multi-container calendar overlay still
   needs a deployment run.
 - The Python suites passed 56 tests. The UDS validation command checked 18
@@ -48,9 +52,6 @@ They do not constitute production acceptance or close any upstream tickets.
 
 ## Upstream proposals still separate
 
-- [#24](https://github.com/fleethacker/OTIS/pull/24) contributed the export
-  and demo sync features. Its alternate watch reset and viewer are separate
-  from the current login briefing and calendar.
 - [#29](https://github.com/fleethacker/OTIS/pull/29) proposes a separate
   revision workflow and personnel planning. It overlaps current lifecycle,
   station assignments, source caches and calendar rendering. The existing

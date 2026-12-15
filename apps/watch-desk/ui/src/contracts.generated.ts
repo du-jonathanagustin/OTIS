@@ -159,8 +159,8 @@ export interface BriefingCommands {
 }
 
 export interface BriefingChangesRequest {
-  "since": string;
-  "until": string;
+  "since"?: string;
+  "until"?: string;
   "before"?: number | null;
   "watermark"?: number | null;
   "filters"?: { "commandIds"?: Array<string>; "unassignedOnly"?: boolean; "noCommands"?: boolean; };
@@ -176,6 +176,9 @@ export interface BriefingChange {
   "issuedAt": string | null;
   "recordedAt": string | null;
   "basis": string;
+  "reviewedAt": string | null;
+  "addedEvents": Array<BriefingAddedEvent>;
+  "eventsLimited": boolean;
 }
 
 export interface BriefingChanges {
@@ -192,6 +195,55 @@ export interface BriefingChanges {
   "until": string;
   "availability": { "newRecords": string; "amended": string; "cancelled": string; "reviewTransitions": string; };
   "scope": string;
+  "basis": "last_seen" | "turnover" | "default_24h" | "explicit";
+  "sinceClamped": boolean;
+}
+
+export interface BriefingAddedEvent {
+  "factId": string | null;
+  "title": string | null;
+  "commandIds": Array<string>;
+  "kind": "recurring" | "point" | "interval" | "unresolved";
+  "recurring": boolean;
+  "recurrence"?: { "ruleFactId": string | null; "rule": string | null; "dtstart": string | null; "until": string | null; };
+  "at"?: string;
+  "start"?: string;
+  "end"?: string;
+  "time"?: string;
+}
+
+export interface BriefingReview {
+  "messageKeys": Array<string>;
+  "reviewed"?: boolean;
+}
+
+export interface BriefingReviewAll {
+  "watermark": number;
+  "since": string;
+  "until": string;
+  "filters"?: { "commandIds"?: Array<string>; "unassignedOnly"?: boolean; "noCommands"?: boolean; };
+}
+
+export interface BriefingReviewsUpdated {
+  "messageKeys": Array<string>;
+  "reviewed": boolean;
+  "reviewedAt": string | null;
+  "watermark"?: number;
+}
+
+export interface BriefingResetWatch {
+  "lastSeenAt"?: "turnover" | string;
+}
+
+export interface BriefingWatchReset {
+  "lastSeenAt": string;
+  "since": string;
+  "basis": "last_seen";
+  "reviewsCleared": boolean;
+}
+
+export interface BriefingReviewLog {
+  "reviews": Record<string, string>;
 }
 
 export interface BuilderFields {
@@ -350,6 +402,8 @@ export interface CommonSession {
   "scope": string;
   "expiresAt": number | null;
   "sessionExpiresAt": number | null;
+  "since": string;
+  "basis": "last_seen" | "turnover" | "default_24h";
 }
 
 export interface CommonHealth {
@@ -1423,7 +1477,10 @@ export interface HttpOperations {
   "POST /api/v1/briefing": { input: BriefingRequest; output: BriefingResponse };
   "POST /api/v1/briefing/responsibilities": { input: AccountResponsibilityInput; output: AccountResponsibilityResult };
   "POST /api/v1/calendar/outlook-sync": { input: CalendarSyncRequest; output: CalendarSyncReply };
+  "POST /api/v1/changes/demo-reset": { input: BriefingResetWatch; output: BriefingWatchReset };
   "POST /api/v1/changes/list": { input: BriefingChangesRequest; output: BriefingChanges };
+  "POST /api/v1/changes/review": { input: BriefingReview; output: BriefingReviewsUpdated };
+  "POST /api/v1/changes/review-all": { input: BriefingReviewAll; output: BriefingReviewsUpdated };
   "POST /api/v1/commands/list": { input: CommonEmpty; output: BriefingCommands };
   "POST /api/v1/message-drafts": { input: BuilderSave; output: BuilderShelf };
   "POST /api/v1/messages/detail": { input: MessagesDetailRequest; output: MessagesResults };

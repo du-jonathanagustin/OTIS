@@ -36,13 +36,15 @@
     "Session": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["identity", "mode", "scope", "expiresAt", "sessionExpiresAt"],
+      "required": ["identity", "mode", "scope", "expiresAt", "sessionExpiresAt", "since", "basis"],
       "properties": {
         "identity": {"$ref": "#/$defs/Identity"},
         "mode": {"enum": ["oidc", "local_demo"]},
         "scope": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
         "expiresAt": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
-        "sessionExpiresAt": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]}
+        "sessionExpiresAt": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "since": {"type": "string", "format": "date-time"},
+        "basis": {"enum": ["last_seen", "turnover", "default_24h"]}
       }
     },
     "Health": {

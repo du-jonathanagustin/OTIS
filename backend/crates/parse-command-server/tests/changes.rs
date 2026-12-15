@@ -1,4 +1,7 @@
-use parse_command_server::changes::{Filters, Request, Source, compute, sources};
+use parse_command_server::changes::{
+    Filters, Request, Source, added_events, apply_reviews, compute, compute_reviewed,
+    review_all_keys, sources,
+};
 use parse_command_state::{Document, Record};
 use serde_json::{Value, json};
 
@@ -54,8 +57,8 @@ fn add(
 }
 fn request() -> Request {
     Request {
-        since: "2026-11-05T04:00:00Z".into(),
-        until: "2026-11-05T08:00:00Z".into(),
+        since: Some("2026-11-05T04:00:00Z".into()),
+        until: Some("2026-11-05T08:00:00Z".into()),
         filters: Filters::default(),
         before: None,
         watermark: None,
@@ -104,7 +107,7 @@ fn boundaries_hidden_records_and_unknown_times_are_distinct() {
     assert_eq!(result["availability"]["amended"], "not_available");
     assert_eq!(result["availability"]["cancelled"], "not_available");
     request.filters = Filters::default();
-    request.since = "2026-11-05T04:00:00.001Z".into();
+    request.since = Some("2026-11-05T04:00:00.001Z".into());
     let result = read_connection(&db, &request).unwrap();
     assert_eq!(result["returnedNewCount"], 1); // exact 0400 is now before the lower bound
     assert_eq!(result["unknownTime"].as_array().unwrap().len(), 1);
@@ -132,7 +135,7 @@ fn exact_comparison_does_not_round_submillisecond_receipt_times_into_the_window(
         &["demo-tern", "demo-halyard"],
     );
     let mut request = request();
-    request.since = "2026-11-05T04:00:00.001Z".into();
+    request.since = Some("2026-11-05T04:00:00.001Z".into());
     request.filters.command_ids = vec!["demo-tern".into()];
     let result = read_connection(&db, &request).unwrap();
     assert_eq!(result["returnedNewCount"], 1);
@@ -167,7 +170,7 @@ fn duplicate_receipts_and_parser_revisions_do_not_create_new_custody_records() {
         0
     );
     let mut scope = request();
-    scope.since = "2026-11-05T02:00:00Z".into();
+    scope.since = Some("2026-11-05T02:00:00Z".into());
     let value = read_connection(&db, &scope).unwrap();
     assert_eq!(value["returnedNewCount"], 1);
     assert_eq!(value["items"][0]["messageKey"], format!("{id}@r1")); // earliest receipt's revision
@@ -297,4 +300,154 @@ async fn custody_store_reads_published_projections_for_turnover_and_suggestions(
     assert_eq!(metadata.suggestions.len(), 1);
     assert_eq!(metadata.suggestions[0].sources[0].line_start, 2);
     support::cleanup(&store).await;
+}
+
+#[test]
+fn items_carry_bounded_added_events_and_the_callers_review_time() {
+    let mut db = db();
+    let id = add(
+        &mut db,
+        "events",
+        Some(1),
+        Some("2026-11-05T05:00:00Z"),
+        &["demo-meridian"],
+    );
+    let mut activities: Vec<Value> = vec![
+        json!({"id":"a1","type":"crypto_changeover","status":"scheduled","time":"13:30Z"}),
+        json!({"id":"a2","type":"radio_check","status":"scheduled","at":"2026-11-05T08:00:00Z"}),
+        json!({"id":"a3","type":"replenishment","status":"scheduled","start_at":"2026-11-05T14:30:00Z","end_at":"2026-11-05T15:30:00Z"}),
+    ];
+    activities.extend(
+        (0..30).map(|i| json!({"id":format!("x{i}"),"type":"filler","status":"scheduled"})),
+    );
+    db.0[0].record.payload["core"]["activities"] = json!(activities);
+    db.0[0].record.payload["core"]["recurrences"] = json!([{"id":"r1","type":"communications_check","activity_id":"a2","rule":"FREQ=DAILY;BYHOUR=8,20;BYMINUTE=0","dtstart":"2026-11-05T00:00:00Z"}]);
+    let (events, limited) = added_events(&db.0[0].record.payload["core"]);
+    assert_eq!(events.len(), 20);
+    assert!(limited);
+    assert_eq!(events[0]["title"], "crypto changeover");
+    assert_eq!(events[0]["kind"], "unresolved");
+    assert_eq!(events[0]["time"], "13:30Z");
+    assert_eq!(events[0]["commandIds"], json!(["demo-meridian"]));
+    assert_eq!(events[1]["kind"], "point");
+    assert_eq!(events[1]["recurring"], true);
+    assert_eq!(
+        events[1]["recurrence"]["rule"],
+        "FREQ=DAILY;BYHOUR=8,20;BYMINUTE=0"
+    );
+    assert_eq!(events[2]["start"], "2026-11-05T14:30:00Z");
+    assert_eq!(events[2]["recurring"], false);
+    let key = format!("{id}@r1");
+    let mut reviews = std::collections::BTreeMap::new();
+    let value = compute_reviewed(&db.sources(), db.high(), &request(), &reviews).unwrap();
+    assert_eq!(value["items"][0]["reviewedAt"], Value::Null);
+    assert_eq!(
+        value["items"][0]["addedEvents"].as_array().unwrap().len(),
+        20
+    );
+    assert_eq!(value["items"][0]["eventsLimited"], true);
+    reviews.insert(key, "2026-11-05T06:00:00.000Z".to_owned());
+    let value = compute_reviewed(&db.sources(), db.high(), &request(), &reviews).unwrap();
+    assert_eq!(value["items"][0]["reviewedAt"], "2026-11-05T06:00:00.000Z");
+    assert!(!value.to_string().contains("raw_text"));
+}
+#[test]
+fn review_all_is_bounded_by_watermark_window_and_filters() {
+    let mut db = db();
+    let shown = add(
+        &mut db,
+        "shown",
+        Some(1),
+        Some("2026-11-05T05:00:00Z"),
+        &["demo-tern"],
+    );
+    let hidden = add(
+        &mut db,
+        "filtered out",
+        Some(2),
+        Some("2026-11-05T05:00:00Z"),
+        &["demo-halyard"],
+    );
+    add(
+        &mut db,
+        "outside window",
+        Some(3),
+        Some("2026-11-05T09:00:00Z"),
+        &["demo-tern"],
+    );
+    let undated = add(&mut db, "undated", Some(4), None, &["demo-tern"]);
+    let mut request = request();
+    request.filters.command_ids = vec!["demo-tern".into()];
+    request.watermark = Some(db.high());
+    let first = review_all_keys(&db.sources(), db.high(), &request).unwrap();
+    assert_eq!(first, {
+        let mut v = vec![format!("{shown}@r1"), format!("{undated}@r1")];
+        v.sort();
+        v
+    });
+    assert!(!first.contains(&format!("{hidden}@r1")));
+    // Custody that arrives after the response watermark is not covered.
+    let late = add(
+        &mut db,
+        "after watermark",
+        Some(5),
+        Some("2026-11-05T06:00:00Z"),
+        &["demo-tern"],
+    );
+    let again = review_all_keys(&db.sources(), db.high(), &request).unwrap();
+    assert_eq!(again, first);
+    assert!(!again.contains(&format!("{late}@r1")));
+    request.watermark = Some(db.high() + 1);
+    assert!(review_all_keys(&db.sources(), db.high(), &request).is_err());
+}
+#[test]
+fn review_state_keeps_first_review_time_clears_and_stays_bounded() {
+    let mut payload = json!({});
+    apply_reviews(
+        &mut payload,
+        &["k1".into(), "k2".into()],
+        "2026-11-05T06:00:00.000Z",
+        true,
+    );
+    apply_reviews(
+        &mut payload,
+        &["k1".into()],
+        "2026-11-05T07:00:00.000Z",
+        true,
+    );
+    assert_eq!(payload["reviews"]["k1"], "2026-11-05T06:00:00.000Z");
+    apply_reviews(
+        &mut payload,
+        &["k2".into()],
+        "2026-11-05T07:00:00.000Z",
+        false,
+    );
+    assert!(payload["reviews"].get("k2").is_none());
+    let many: Vec<String> = (0..parse_command_server::changes::MAX_REVIEWS)
+        .map(|i| format!("m{i:05}"))
+        .collect();
+    apply_reviews(&mut payload, &many, "2026-11-05T08:00:00.000Z", true);
+    assert_eq!(
+        payload["reviews"].as_object().unwrap().len(),
+        parse_command_server::changes::MAX_REVIEWS
+    );
+    assert!(payload["reviews"].get("k1").is_none()); // oldest review dropped first
+}
+#[test]
+fn list_and_review_requests_reject_actor_fields() {
+    use parse_command_server::changes::{Review, ReviewAll};
+    assert!(serde_json::from_str::<Request>("{}").is_ok());
+    assert!(serde_json::from_str::<Review>(r#"{"messageKeys":["k"],"actor":"spoof"}"#).is_err());
+    assert!(serde_json::from_str::<Review>(r#"{"messageKeys":["k"],"owner":"spoof"}"#).is_err());
+    assert!(serde_json::from_str::<ReviewAll>(r#"{"since":"2026-11-05T04:00:00Z"}"#).is_err()); // watermark required
+    assert!(serde_json::from_str::<ReviewAll>(r#"{"watermark":3}"#).is_err());
+}
+#[test]
+fn standalone_recurrence_takes_its_title_from_the_icd_type_field() {
+    // ICD recurrences carry `type`; a recurrence without an activity is listed on its own.
+    let core = json!({"command_ids":["demo-tern"],"recurrences":[{"id":"r1","type":"communications_check","rule":"FREQ=DAILY;BYHOUR=8,20;BYMINUTE=0","dtstart":"2026-11-05T00:00:00Z"}]});
+    let (events, limited) = added_events(&core);
+    assert!(!limited);
+    assert_eq!(events[0]["kind"], "recurring");
+    assert_eq!(events[0]["title"], "communications check");
 }

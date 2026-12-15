@@ -525,5 +525,64 @@
       "updated": 0,
       "calendar": "library"
     }
+  },
+  {
+    "route": "POST /api/v1/changes/review",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "messageKeys": [
+        "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@r1"
+      ]
+    }
+  },
+  {
+    "route": "POST /api/v1/changes/review",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "messageKeys": [
+        "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@r1"
+      ],
+      "actor": "someone-else"
+    }
+  },
+  {
+    "route": "POST /api/v1/changes/review-all",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "since": "2026-01-01T00:00:00Z",
+      "until": "2026-01-02T00:00:00Z",
+      "watermark": 3
+    }
+  },
+  {
+    "route": "POST /api/v1/changes/review-all",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "since": "2026-01-01T00:00:00Z",
+      "until": "2026-01-02T00:00:00Z",
+      "watermark": 3,
+      "actor": "someone-else"
+    }
+  },
+  {
+    "route": "POST /api/v1/changes/demo-reset",
+    "side": "input",
+    "valid": true,
+    "value": {
+      "lastSeenAt": "turnover"
+    }
+  },
+  {
+    "route": "POST /api/v1/changes/demo-reset",
+    "side": "input",
+    "valid": false,
+    "value": {
+      "lastSeenAt": "turnover",
+      "actor": "someone-else"
+    }
   }
 ]

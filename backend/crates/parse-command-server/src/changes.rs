@@ -1,4 +1,4 @@
-//! Read-only turnover evidence, windowed and ordered by source issue time (the message DTG).
+//! Turnover evidence and per-user reviews, windowed and ordered by source issue time (the message DTG).
 //! Receipt time is kept as custody metadata only; it is not when the message was sent.
 //! Reads published projections from the OpenSearch custody index.
 use crate::{Error, Result, api::App, private::timestamp};
@@ -41,8 +41,12 @@ impl Filters {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
 pub struct Request {
-    pub since: String,
-    pub until: String,
+    /// Omitted: the caller's pinned session boundary (see `crate::watch`).
+    #[serde(default)]
+    pub since: Option<String>,
+    /// Omitted: now.
+    #[serde(default)]
+    pub until: Option<String>,
     #[serde(default)]
     pub filters: Filters,
     pub before: Option<i64>,
@@ -60,6 +64,60 @@ pub struct Change {
     pub issued_at: Option<String>,
     pub recorded_at: Option<String>,
     pub basis: &'static str,
+    /// When the caller marked this message reviewed.
+    pub reviewed_at: Option<String>,
+    /// Events this message contributes, at most [`EVENTS`] per message.
+    pub added_events: Vec<Value>,
+    pub events_limited: bool,
+}
+pub const EVENTS: usize = 20;
+/// Events a published projection contributes: title, point or interval time (or
+/// the unresolved source clock), ship IDs and a recurrence flag. Read from the
+/// parsed core only; never from the raw body.
+pub fn added_events(core: &Value) -> (Vec<Value>, bool) {
+    let ids = core["command_ids"].clone();
+    let text = |v: &Value, k: &str| {
+        v[k].as_str()
+            .map(|s| s.chars().take(128).collect::<String>())
+    };
+    let mut rules = std::collections::BTreeMap::new();
+    let mut events = Vec::new();
+    for rule in core["recurrences"].as_array().into_iter().flatten() {
+        let summary = json!({"ruleFactId":text(rule,"id"),"rule":text(rule,"rule"),"dtstart":rule["dtstart"],"until":rule["until"]});
+        if let Some(activity) = rule["activity_id"].as_str() {
+            rules.insert(activity.to_owned(), summary);
+        } else {
+            events.push(json!({"factId":text(rule,"id"),"title":text(rule,"type").or_else(|| text(rule,"kind")).map(|v| v.replace('_', " ")),
+                "kind":"recurring","commandIds":ids,"recurring":true,"recurrence":summary}));
+        }
+    }
+    for fact in core["activities"].as_array().into_iter().flatten() {
+        let id = fact["id"].as_str().unwrap_or_default();
+        let mut event = json!({"factId":text(fact,"id"),"title":text(fact,"type").map(|v| v.replace('_', " ")),
+            "commandIds":ids,"recurring":rules.contains_key(id)});
+        if let Some(rule) = rules.get(id) {
+            event["recurrence"] = rule.clone();
+        }
+        if let Some(at) = fact["at"].as_str() {
+            event["kind"] = json!("point");
+            event["at"] = json!(at);
+        } else if let (Some(start), Some(end)) =
+            (fact["start_at"].as_str(), fact["end_at"].as_str())
+        {
+            event["kind"] = json!("interval");
+            event["start"] = json!(start);
+            event["end"] = json!(end);
+        } else {
+            event["kind"] = json!("unresolved");
+            if let Some(time) = text(fact, "time") {
+                event["time"] = json!(time);
+            }
+        }
+        events.push(event);
+    }
+    let limited = events.len() > EVENTS;
+    events.truncate(EVENTS);
+    (events, limited)
 }
 fn bound(value: &str) -> Result<DateTime<Utc>> {
     let at = DateTime::parse_from_rfc3339(value)
@@ -88,6 +146,8 @@ pub struct Source {
     pub issued_at: Option<String>,
     pub title: String,
     pub command_ids: Vec<String>,
+    pub added_events: Vec<Value>,
+    pub events_limited: bool,
 }
 fn change(source: &Source, unknown: bool) -> Result<Change> {
     parse_command_types::validate_hash_id(&source.id, "message_id")
@@ -119,6 +179,9 @@ fn change(source: &Source, unknown: bool) -> Result<Change> {
         } else {
             "source_issue_time"
         },
+        reviewed_at: None,
+        added_events: source.added_events.clone(),
+        events_limited: source.events_limited,
     })
 }
 fn issued(source: &Source) -> Option<DateTime<Utc>> {
@@ -131,19 +194,75 @@ fn issued(source: &Source) -> Option<DateTime<Utc>> {
 /// Pure window/paging computation over published custody sources. `high` is the
 /// current custody receipt watermark.
 pub fn compute(sources: &[Source], high: i64, request: &Request) -> Result<Value> {
+    compute_reviewed(sources, high, request, &BTreeMap::new())
+}
+fn window(request: &Request) -> Result<(DateTime<Utc>, DateTime<Utc>)> {
     request.filters.validate()?;
-    let start = bound(&request.since)?;
-    let end = bound(&request.until)?;
+    let start = bound(
+        request
+            .since
+            .as_deref()
+            .ok_or_else(|| Error::invalid("Watch start is required"))?,
+    )?;
+    let end = bound(
+        request
+            .until
+            .as_deref()
+            .ok_or_else(|| Error::invalid("Watch end is required"))?,
+    )?;
     if end <= start || end.signed_duration_since(start) > chrono::Duration::days(42) {
         return Err(Error::invalid(
             "Watch window must be positive and at most 42 days",
         ));
     }
+    Ok((start, end))
+}
+fn cursor(request: &Request, high: i64) -> Result<i64> {
     let watermark = request.watermark.unwrap_or(high);
     if watermark < 0 || watermark > high || request.before.is_some_and(|v| v <= 0 || v > watermark)
     {
         return Err(Error::invalid("Invalid custody cursor; refresh the watch"));
     }
+    Ok(watermark)
+}
+/// Message keys "Mark all reviewed" covers: every visible dated message in the window
+/// at or below the watermark (all pages), plus the visible undated list as shown.
+pub fn review_all_keys(sources: &[Source], high: i64, request: &Request) -> Result<Vec<String>> {
+    let (start, end) = window(request)?;
+    let watermark = cursor(request, high)?;
+    let current = sources
+        .iter()
+        .filter(|s| s.sequence.is_none_or(|v| v <= watermark));
+    let mut dated = Vec::new();
+    let mut unknown = Vec::new();
+    for source in current {
+        match issued(source) {
+            Some(at) if at >= start && at < end => dated.push(source),
+            Some(_) => {}
+            None => unknown.push(source),
+        }
+    }
+    unknown.sort_by(|a, b| a.id.cmp(&b.id));
+    unknown.truncate(50);
+    let mut keys: Vec<String> = dated
+        .into_iter()
+        .chain(unknown)
+        .filter(|s| request.filters.matches(&s.command_ids))
+        .filter_map(|s| s.message_key.clone())
+        .collect();
+    keys.sort();
+    keys.dedup();
+    Ok(keys)
+}
+/// [`compute`] with the caller's review times (message key to reviewedAt).
+pub fn compute_reviewed(
+    sources: &[Source],
+    high: i64,
+    request: &Request,
+    reviews: &BTreeMap<String, String>,
+) -> Result<Value> {
+    let (start, end) = window(request)?;
+    let watermark = cursor(request, high)?;
     let since = start.to_rfc3339_opts(SecondsFormat::Millis, true);
     let until = end.to_rfc3339_opts(SecondsFormat::Millis, true);
     let current: Vec<&Source> = sources
@@ -169,9 +288,13 @@ pub fn compute(sources: &[Source], high: i64, request: &Request) -> Result<Value
     } else {
         None
     };
+    let reviewed = |mut c: Change| {
+        c.reviewed_at = c.message_key.as_ref().and_then(|k| reviews.get(k).cloned());
+        c
+    };
     let mut dated = candidates
         .into_iter()
-        .map(|s| change(s, false))
+        .map(|s| change(s, false).map(reviewed))
         .collect::<Result<Vec<_>>>()?;
     // Pages follow receipt sequence (stable cursor); within a page, newest sent first.
     dated.sort_by(|a, b| {
@@ -206,7 +329,7 @@ pub fn compute(sources: &[Source], high: i64, request: &Request) -> Result<Value
     unknown.truncate(50);
     let mut unknown = unknown
         .into_iter()
-        .map(|s| change(s, true))
+        .map(|s| change(s, true).map(reviewed))
         .collect::<Result<Vec<_>>>()?;
     let unknown_hidden = unknown
         .iter()
@@ -257,6 +380,7 @@ pub fn sources(docs: &[parse_command_state::Document]) -> Vec<Source> {
             .as_str()
             .or(core["type"].as_str())
             .unwrap_or("Source record");
+        let (added_events, events_limited) = added_events(core);
         out.push(Source {
             id: id.into(),
             message_key: Some(doc.record.key.clone()),
@@ -270,12 +394,17 @@ pub fn sources(docs: &[parse_command_state::Document]) -> Vec<Source> {
             issued_at: core["issued_at"].as_str().map(str::to_owned),
             title: title.into(),
             command_ids: ids,
+            added_events,
+            events_limited,
         });
     }
     out
 }
 /// Bounded custody read: at most 1000 published projections at or below the watermark.
-pub async fn read(store: &parse_command_state::Store, request: &Request) -> Result<Value> {
+async fn custody(
+    store: &parse_command_state::Store,
+    watermark: Option<i64>,
+) -> Result<(Vec<Source>, i64)> {
     let filter = |extra: Vec<Value>| {
         let mut f = vec![
             json!({"term":{"kind":"projection"}}),
@@ -291,25 +420,144 @@ pub async fn read(store: &parse_command_state::Store, request: &Request) -> Resu
         .as_f64()
         .unwrap_or(0.0)
         .max(0.0) as i64;
-    let watermark = request.watermark.unwrap_or(high).clamp(0, high);
+    let watermark = watermark.unwrap_or(high).clamp(0, high);
     let page = store.search(json!({"size":parse_command_state::MAX_HITS,"query":filter(vec![json!({"range":{"order":{"lte":watermark}}})]),
         "sort":[{"order":"desc"},"key"]})).await?;
     let docs = parse_command_state::hits(&page)?;
-    compute(&sources(&docs), high, request)
+    Ok((sources(&docs), high))
 }
-/// Scoped turnover evidence uses the immutable first-publication ledger while
-/// preserving the custody window, pagination and timestamp contract.
+pub async fn read(store: &parse_command_state::Store, request: &Request) -> Result<Value> {
+    let (sources, high) = custody(store, request.watermark).await?;
+    compute(&sources, high, request)
+}
+
+/// Per-user review state, one document per user (like notification read state).
+pub const REVIEWS: &str = "watch_reviews";
+pub const MAX_REVIEWS: usize = 5000;
+pub const MAX_KEYS: usize = 200;
+pub async fn reviews(
+    state: &parse_command_state::Store,
+    owner: &str,
+) -> Result<BTreeMap<String, String>> {
+    Ok(state
+        .get(REVIEWS, owner)
+        .await?
+        .and_then(|d| d.record.payload["reviews"].as_object().cloned())
+        .map(|m| {
+            m.into_iter()
+                .filter_map(|(k, v)| v.as_str().map(|v| (k, v.to_owned())))
+                .collect()
+        })
+        .unwrap_or_default())
+}
+fn message_key(key: &str) -> Result<()> {
+    let (id, revision) = key
+        .rsplit_once('@')
+        .ok_or_else(|| Error::invalid("Invalid message key"))?;
+    parse_command_types::validate_hash_id(id, "message_id")
+        .map_err(|_| Error::invalid("Invalid message key"))?;
+    parse_command_types::validate_revision(revision, "revision")
+        .map_err(|_| Error::invalid("Invalid message key"))?;
+    Ok(())
+}
+/// Mark keys reviewed at `at` (an earlier review time is kept) or clear them. Keeps
+/// at most [`MAX_REVIEWS`] entries, dropping the oldest reviews first.
+pub fn apply_reviews(payload: &mut Value, keys: &[String], at: &str, reviewed: bool) {
+    if !payload["reviews"].is_object() {
+        payload["reviews"] = json!({});
+    }
+    let Some(map) = payload["reviews"].as_object_mut() else {
+        return;
+    };
+    for key in keys {
+        if reviewed {
+            map.entry(key.clone()).or_insert_with(|| json!(at));
+        } else {
+            map.remove(key);
+        }
+    }
+    if map.len() > MAX_REVIEWS {
+        let mut oldest: Vec<(String, String)> = map
+            .iter()
+            .map(|(k, v)| (v.as_str().unwrap_or_default().to_owned(), k.clone()))
+            .collect();
+        oldest.sort();
+        for (_, key) in oldest.into_iter().take(map.len() - MAX_REVIEWS) {
+            map.remove(&key);
+        }
+    }
+}
+async fn write_reviews(
+    state: &parse_command_state::Store,
+    owner: &str,
+    keys: &[String],
+    reviewed: bool,
+) -> Result<Value> {
+    let at = crate::watch::millis(Utc::now());
+    state
+        .update(REVIEWS, owner, |old| {
+            let mut row = old.cloned().unwrap_or_else(|| {
+                parse_command_state::Record::new(REVIEWS, owner, json!({"reviews":{}}))
+            });
+            row.owner = owner.into();
+            apply_reviews(&mut row.payload, keys, &at, reviewed);
+            row.bytes = row.payload.to_string().len() as u64;
+            Ok(row)
+        })
+        .await?;
+    Ok(
+        json!({"messageKeys":keys,"reviewed":reviewed,"reviewedAt":if reviewed { json!(at) } else { Value::Null }}),
+    )
+}
+/// Fill omitted bounds: `since` from the caller's pinned boundary, `until` now. A
+/// pinned boundary older than the 42-day window is clamped to it.
+async fn bounds(
+    app: &App,
+    headers: &HeaderMap,
+    owner: &str,
+    request: &mut Request,
+) -> Result<(String, bool)> {
+    let until = match &request.until {
+        Some(v) => bound(v)?,
+        None => Utc::now() + chrono::Duration::milliseconds(1),
+    };
+    request.until = Some(crate::watch::millis(until));
+    if request.since.is_some() {
+        return Ok(("explicit".into(), false));
+    }
+    let (since, basis) = crate::watch::since(app, headers, owner).await?;
+    let mut at = bound(&since)?;
+    let floor = until - chrono::Duration::days(42);
+    let clamped = at < floor;
+    if clamped {
+        at = floor;
+    }
+    if at >= until {
+        at = until - chrono::Duration::milliseconds(1);
+    }
+    request.since = Some(crate::watch::millis(at));
+    Ok((basis, clamped))
+}
 pub fn read_entries(
     entries: &[Value],
     request: &Request,
     scope: &crate::station::ResolvedScope,
 ) -> Result<Value> {
+    let (sources, high) = scoped_sources(entries, request.watermark, scope)?;
+    compute(&sources, high, request)
+}
+
+fn scoped_sources(
+    entries: &[Value],
+    watermark: Option<i64>,
+    scope: &crate::station::ResolvedScope,
+) -> Result<(Vec<Source>, i64)> {
     let high = entries
         .iter()
         .filter_map(|e| e["sequence"].as_i64())
         .max()
         .unwrap_or(0);
-    let watermark = request.watermark.unwrap_or(high);
+    let watermark = watermark.unwrap_or(high);
     let mut bodies: BTreeMap<&str, &Value> = BTreeMap::new();
     for entry in entries {
         let sequence = entry["sequence"].as_i64().ok_or_else(Error::unavailable)?;
@@ -333,7 +581,10 @@ pub fn read_entries(
         let ids = core["command_ids"]
             .as_array()
             .ok_or_else(Error::unavailable)?;
+        let (added_events, events_limited) = added_events(core);
         sources.push(Source {
+            added_events,
+            events_limited,
             id: crate::private::text(core, "id").into(),
             message_key: entry["messageKey"].as_str().map(str::to_owned),
             receipt_id: entry["receiptId"].as_str().map(str::to_owned),
@@ -351,29 +602,43 @@ pub fn read_entries(
                 .collect::<Result<Vec<_>>>()?,
         });
     }
-    compute(&sources, high, request)
+    Ok((sources, high))
 }
+
+async fn visible(app: &App, owner: &str, watermark: Option<i64>) -> Result<(Vec<Source>, i64)> {
+    let scope = crate::station::effective_scope(&app.private, owner).await?;
+    scoped_sources(
+        &crate::briefing::published(&app.custody).await?,
+        watermark,
+        &scope,
+    )
+}
+
 static CHANGE_READS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
+fn read_permit() -> Result<tokio::sync::SemaphorePermit<'static>> {
+    CHANGE_READS.try_acquire().map_err(|_| {
+        Error::new(
+            "resource_exhausted",
+            "Turnover reads are busy, retry shortly",
+        )
+    })
+}
 pub async fn list(
     State(app): State<Arc<App>>,
     headers: HeaderMap,
-    Json(request): Json<Request>,
+    Json(mut request): Json<Request>,
 ) -> Result<Json<Value>> {
     let identity = app.headers_identity(&headers).await?;
-    let permit = CHANGE_READS.try_acquire().map_err(|_| {
-        Error::new(
-            "resource_exhausted",
-            "Turnover reads are busy; retry shortly",
-        )
-    })?;
+    let permit = read_permit()?;
     let value = tokio::time::timeout(Duration::from_secs(7), async {
         let _permit = permit;
-        let scope = crate::station::effective_scope(&app.private, &identity.owner).await?;
-        read_entries(
-            &crate::briefing::published(&app.custody).await?,
-            &request,
-            &scope,
-        )
+        let (basis, clamped) = bounds(&app, &headers, &identity.owner, &mut request).await?;
+        let reviewed = reviews(&app.private.state, &identity.owner).await?;
+        let (sources, high) = visible(&app, &identity.owner, request.watermark).await?;
+        let mut value = compute_reviewed(&sources, high, &request, &reviewed)?;
+        value["basis"] = json!(basis);
+        value["sinceClamped"] = json!(clamped);
+        Ok::<_, Error>(value)
     })
     .await
     .map_err(|_| Error::unavailable())??;
@@ -384,4 +649,119 @@ pub async fn list(
         ));
     }
     Ok(Json(value))
+}
+fn yes() -> bool {
+    true
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct Review {
+    pub message_keys: Vec<String>,
+    /// `false` clears the caller's review.
+    #[serde(default = "yes")]
+    pub reviewed: bool,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct ReviewAll {
+    pub since: String,
+    pub until: String,
+    #[serde(default)]
+    pub filters: Filters,
+    /// The `watermark` of the list response being marked.
+    pub watermark: i64,
+}
+/// Caller-scoped review of up to 200 message keys. The actor is the session identity.
+pub async fn review(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Json(request): Json<Review>,
+) -> Result<Json<Value>> {
+    let identity = app.headers_identity(&headers).await?;
+    let _permit = read_permit()?;
+    let mut keys = request.message_keys;
+    if keys.is_empty() || keys.len() > MAX_KEYS {
+        return Err(Error::invalid("Select 1 to 200 messages"));
+    }
+    for key in &keys {
+        message_key(key)?;
+    }
+    keys.sort();
+    keys.dedup();
+    let (sources, _) = visible(&app, &identity.owner, None).await?;
+    let allowed: BTreeSet<_> = sources.into_iter().filter_map(|s| s.message_key).collect();
+    if keys.iter().any(|k| !allowed.contains(k)) {
+        return Err(Error::new("not_found", "Message unavailable"));
+    }
+    Ok(Json(
+        write_reviews(&app.private.state, &identity.owner, &keys, request.reviewed).await?,
+    ))
+}
+/// Mark reviewed everything the list showed for the same bounds and filters, never
+/// custody that arrived after the response watermark.
+pub async fn review_all(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Json(request): Json<ReviewAll>,
+) -> Result<Json<Value>> {
+    let identity = app.headers_identity(&headers).await?;
+    let _permit = read_permit()?;
+    let list = Request {
+        since: Some(request.since),
+        until: Some(request.until),
+        filters: request.filters,
+        before: None,
+        watermark: Some(request.watermark),
+    };
+    let (sources, high) = visible(&app, &identity.owner, list.watermark).await?;
+    let keys = review_all_keys(&sources, high, &list)?;
+    let mut value = if keys.is_empty() {
+        json!({"messageKeys":[],"reviewed":true,"reviewedAt":null})
+    } else {
+        write_reviews(&app.private.state, &identity.owner, &keys, true).await?
+    };
+    value["watermark"] = json!(request.watermark);
+    Ok(Json(value))
+}
+/// Delete the caller's review record. Returns whether one existed.
+pub async fn clear_reviews(state: &parse_command_state::Store, owner: &str) -> Result<bool> {
+    for _ in 0..5 {
+        let Some(doc) = state.get(REVIEWS, owner).await? else {
+            return Ok(false);
+        };
+        match state.delete(&doc).await {
+            Ok(()) => return Ok(true),
+            Err(parse_command_state::Error("state_conflict")) => continue,
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Err(parse_command_state::Error("state_conflict").into())
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields, rename_all = "camelCase")]
+pub struct DemoReset {
+    /// Complete ISO UTC time, or `"turnover"`. Omitted: 06:00Z of the current UTC day.
+    #[serde(default)]
+    pub last_seen_at: Option<String>,
+}
+/// Demo only: clear the caller's reviews and move the caller's `lastSeenAt` and the
+/// current session's pinned boundary to one time, so the catch-up shows at once. The
+/// subject is always the session identity; only the demo flag enables the route.
+pub async fn demo_reset(
+    State(app): State<Arc<App>>,
+    headers: HeaderMap,
+    Json(request): Json<DemoReset>,
+) -> Result<Json<Value>> {
+    if app.config.auth.mode != "local_demo" || !app.config.intake.demo_fixture_assignments {
+        return Err(Error::new("not_found", "Not found"));
+    }
+    let identity = app.headers_identity(&headers).await?;
+    let turnovers = crate::watch::turnovers(&app.private.state).await;
+    let at = crate::watch::reset_time(request.last_seen_at.as_deref(), &turnovers, Utc::now())?;
+    let cleared = clear_reviews(&app.private.state, &identity.owner).await?;
+    crate::watch::reset(&app, &headers, &identity.owner, at).await?;
+    let at = crate::watch::millis(at);
+    Ok(Json(
+        json!({"lastSeenAt":at,"since":at,"basis":"last_seen","reviewsCleared":cleared}),
+    ))
 }

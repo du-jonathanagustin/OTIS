@@ -90,9 +90,21 @@
       "input": "urn:otis:contracts:1.0.0:calendar#/$defs/SyncRequest",
       "output": "urn:otis:contracts:1.0.0:calendar#/$defs/SyncReply"
     },
+    "POST /api/v1/changes/demo-reset": {
+      "input": "urn:otis:contracts:1.0.0:briefing#/$defs/ResetWatch",
+      "output": "urn:otis:contracts:1.0.0:briefing#/$defs/WatchReset"
+    },
     "POST /api/v1/changes/list": {
       "input": "urn:otis:contracts:1.0.0:briefing#/$defs/ChangesRequest",
       "output": "urn:otis:contracts:1.0.0:briefing#/$defs/Changes"
+    },
+    "POST /api/v1/changes/review": {
+      "input": "urn:otis:contracts:1.0.0:briefing#/$defs/Review",
+      "output": "urn:otis:contracts:1.0.0:briefing#/$defs/ReviewsUpdated"
+    },
+    "POST /api/v1/changes/review-all": {
+      "input": "urn:otis:contracts:1.0.0:briefing#/$defs/ReviewAll",
+      "output": "urn:otis:contracts:1.0.0:briefing#/$defs/ReviewsUpdated"
     },
     "POST /api/v1/commands/list": {
       "input": "urn:otis:contracts:1.0.0:common#/$defs/Empty",

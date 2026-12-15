@@ -100,11 +100,10 @@
     "ChangesRequest": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["since", "until"],
       "properties": {
         "since": {"type": "string", "format": "date-time"},
         "until": {"type": "string", "format": "date-time"},
-        "before": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
+        "before": {"anyOf": [{"type": "integer", "minimum": 1}, {"type": "null"}]},
         "watermark": {"anyOf": [{"type": "integer", "minimum": 0}, {"type": "null"}]},
         "filters": {
           "type": "object",
@@ -120,7 +119,20 @@
     "Change": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "messageKey", "receiptId", "sequence", "title", "commandIds", "issuedAt", "recordedAt", "basis"],
+      "required": [
+        "id",
+        "messageKey",
+        "receiptId",
+        "sequence",
+        "title",
+        "commandIds",
+        "issuedAt",
+        "recordedAt",
+        "basis",
+        "reviewedAt",
+        "addedEvents",
+        "eventsLimited"
+      ],
       "properties": {
         "id": {"type": "string", "minLength": 1},
         "messageKey": {
@@ -135,7 +147,10 @@
         "commandIds": {"type": "array", "items": {"type": "string"}},
         "issuedAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
         "recordedAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
-        "basis": {"type": "string", "minLength": 1}
+        "basis": {"type": "string", "minLength": 1},
+        "reviewedAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "addedEvents": {"type": "array", "items": {"$ref": "#/$defs/AddedEvent"}, "maxItems": 20},
+        "eventsLimited": {"type": "boolean"}
       }
     },
     "Changes": {
@@ -154,7 +169,9 @@
         "since",
         "until",
         "availability",
-        "scope"
+        "scope",
+        "basis",
+        "sinceClamped"
       ],
       "properties": {
         "items": {"type": "array", "items": {"$ref": "#/$defs/Change"}},
@@ -179,7 +196,114 @@
             "reviewTransitions": {"type": "string"}
           }
         },
-        "scope": {"type": "string", "minLength": 1}
+        "scope": {"type": "string", "minLength": 1},
+        "basis": {"enum": ["last_seen", "turnover", "default_24h", "explicit"]},
+        "sinceClamped": {"type": "boolean"}
+      }
+    },
+    "AddedEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["factId", "title", "commandIds", "kind", "recurring"],
+      "properties": {
+        "factId": {"anyOf": [{"type": "string", "maxLength": 128}, {"type": "null"}]},
+        "title": {"anyOf": [{"type": "string", "maxLength": 128}, {"type": "null"}]},
+        "commandIds": {"type": "array", "items": {"type": "string"}},
+        "kind": {"enum": ["recurring", "point", "interval", "unresolved"]},
+        "recurring": {"type": "boolean"},
+        "recurrence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["ruleFactId", "rule", "dtstart", "until"],
+          "properties": {
+            "ruleFactId": {"anyOf": [{"type": "string", "maxLength": 128}, {"type": "null"}]},
+            "rule": {"anyOf": [{"type": "string", "maxLength": 128}, {"type": "null"}]},
+            "dtstart": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+            "until": {"anyOf": [{"type": "string"}, {"type": "null"}]}
+          }
+        },
+        "at": {"type": "string", "format": "date-time"},
+        "start": {"type": "string", "format": "date-time"},
+        "end": {"type": "string", "format": "date-time"},
+        "time": {"type": "string", "maxLength": 128}
+      }
+    },
+    "Review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messageKeys"],
+      "properties": {
+        "messageKeys": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+          "minItems": 1,
+          "maxItems": 200
+        },
+        "reviewed": {"type": "boolean"}
+      }
+    },
+    "ReviewAll": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["watermark", "since", "until"],
+      "properties": {
+        "watermark": {"type": "integer", "minimum": 0},
+        "since": {"type": "string", "format": "date-time"},
+        "until": {"type": "string", "format": "date-time"},
+        "filters": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "commandIds": {"type": "array", "items": {"type": "string", "maxLength": 256, "minLength": 1}, "maxItems": 32},
+            "unassignedOnly": {"type": "boolean"},
+            "noCommands": {"type": "boolean"}
+          }
+        }
+      }
+    },
+    "ReviewsUpdated": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messageKeys", "reviewed", "reviewedAt"],
+      "properties": {
+        "messageKeys": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"}
+        },
+        "reviewed": {"type": "boolean"},
+        "reviewedAt": {"anyOf": [{"type": "string", "format": "date-time"}, {"type": "null"}]},
+        "watermark": {"type": "integer", "minimum": 0}
+      }
+    },
+    "ResetWatch": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lastSeenAt": {"anyOf": [{"const": "turnover"}, {"type": "string", "format": "date-time", "pattern": "Z$"}]}
+      }
+    },
+    "WatchReset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lastSeenAt", "since", "basis", "reviewsCleared"],
+      "properties": {
+        "lastSeenAt": {"type": "string", "format": "date-time"},
+        "since": {"type": "string", "format": "date-time"},
+        "basis": {"const": "last_seen"},
+        "reviewsCleared": {"type": "boolean"}
+      }
+    },
+    "ReviewLog": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviews"],
+      "properties": {
+        "reviews": {
+          "type": "object",
+          "propertyNames": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+          "additionalProperties": {"type": "string", "format": "date-time"},
+          "maxProperties": 5000
+        }
       }
     }
   }

@@ -59,6 +59,10 @@
     {
       "if": {"properties": {"kind": {"const": "message_drafts"}}},
       "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:builder#/$defs/Shelf"}}}
+    },
+    {
+      "if": {"properties": {"kind": {"const": "watch_reviews"}}},
+      "then": {"properties": {"payload": {"$ref": "urn:otis:contracts:1.0.0:briefing#/$defs/ReviewLog"}}}
     }
   ]
 }
