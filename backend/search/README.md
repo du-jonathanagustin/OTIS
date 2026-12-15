@@ -21,15 +21,17 @@ Run from the repository root:
 python3 -m venv /absolute/tools/search-venv
 /absolute/tools/search-venv/bin/pip install -r backend/search/requirements.lock
 /absolute/tools/search-venv/bin/python backend/search/prepare_assets.py
-python3 backend/search/prepare_native.py --arch arm64
+python3 backend/search/prepare_native.py
 docker compose build server web opensearch
 ```
 
 Connected preparation downloads the pinned DJL CPU tensor helper with resumable
 transfers. Image assembly verifies the committed native-file checksums and loads
-the helper with build networking disabled. The current native lock is validated
-on Linux ARM64; preparing another architecture requires its own reviewed lock
-and inference test. OpenSearch's ONNX translator uses that helper to reshape tensors. ONNX and
+the helper with build networking disabled. Preparation detects ARM64 or AMD64 on the host. For a cross-build,
+pass `--arch arm64` or `--arch amd64` to match the Linux image target.
+Both preparation and image assembly check the committed hashes. The AMD64
+lock was generated from DJL's published 2.5.1 artifacts and 0.31.1 JNI bridge.
+The image selects `cpu-precxx11` during priming and at runtime. OpenSearch's ONNX translator uses that helper to reshape tensors. ONNX and
 tokenizer native libraries are already bundled in the base image. Runtime sets
 `DJL_OFFLINE=true` and `ai.djl.offline=true`; missing dependencies fail instead
 of downloading. Inference uses CPU and bounded thread settings. ML memory/disk
@@ -45,8 +47,9 @@ archive is downloaded only by `prepare_assets.py`, never by deployment/startup.
 
 ```sh
 docker compose -f demo/docker-compose.yml up --no-build --pull never -d --wait
-docker compose up --no-build --pull never -d --wait
+docker compose up --no-build --pull never -d --wait opensearch
 /absolute/tools/search-venv/bin/python backend/search/deploy.py
+docker compose up --no-build --pull never -d --wait server web
 ```
 
 Bootstrap preflights the local cluster and verifies the archive before model

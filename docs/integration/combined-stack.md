@@ -13,7 +13,7 @@ Go source is retained for reference/rollback; the deployed application runs Rust
 ## Start
 
 Prepare model/native assets using the [search runbook](../../backend/search/README.md).
-The committed native lock is validated for Linux ARM64. Build-time downloads are
+The committed native locks cover Linux ARM64 and AMD64. Build-time downloads are
 allowed; runtime needs only local mail, Rust and OpenSearch endpoints.
 
 ```sh
@@ -69,34 +69,22 @@ messages, erase volumes or establish production command/acknowledgement authorit
 
 ### x86_64 (amd64) local notes
 
-These are reported local provisioning observations, not a reviewed cross-platform
-runtime profile. Apply them in a local build/runtime override; this documentation
-change does not alter the committed Dockerfile, Compose environment or native lock.
+The image sets `PYTORCH_FLAVOR=cpu-precxx11` for build and runtime.
+Use `prepare_native.py` on an x86_64 host or specify `--arch amd64`.
+The AMD64 hashes come from DJL's published artifacts. Offline verification
+on AMD64 used OpenSearch 3.9.0 with a 1 GiB heap and detected a 384-value
+vector from the deployed MiniLM model. This check covers inference, not
+the full patched container build or production sizing.
 
-- **DJL flavour:** x86_64 needs `PYTORCH_FLAVOR=cpu-precxx11` to select the prepared
-  native helper. ARM64 always uses precxx11. The preparation script downloads that
-  flavour for either architecture. Make the variable available to both image-time
-  Java priming and runtime OpenSearch; merely exporting it on the host does not inject
-  it into a Docker build or Compose service.
 - **512m heap:** adding `-XX:MaxNewSize=96m` to `OPENSEARCH_JAVA_OPTS` avoided parent
   circuit-breaker HTTP 429s during model chunk upload on the local x86_64 run. Retain
   the existing heap/offline/thread options when adding it. This workaround is
   **unverified on ARM64** and is not a production sizing recommendation; do not disable
   circuit breakers or reset data to hide resource failures.
-- **Provisioning Python:** `backend/search/requirements.lock` needs Python **3.9** in
-  the reported setup. Its click/typer pins conflict under Python 3.12. Use the explicit
-  3.9 environment above (also for `prepare_assets.py`), not an unqualified system
-  interpreter or a silent dependency-lock rewrite.
 - **Bootstrap order:** run `deploy.py` before the server first creates the passages
   index on a fresh volume. Otherwise deployment refuses the existing incompatible
   index metadata (`index_model_or_chunker_conflict_new_generation_required`). This
   is a generation guard, not permission to delete an existing index.
-- **Native lock provenance:** the amd64 native lock was computed locally from
-  `publish.djl.ai` downloads and is **unreviewed**. The committed validated baseline
-  is ARM64; this checkout does not supply a reviewed amd64 lock. Preparation's
-  generated `assets/native/amd64/SHA256SUMS` is not independent approval. Review
-  provenance/checksums and run actual offline inference before accepting an amd64
-  image; process health alone is insufficient.
 
 | Service | Persistent state | Local endpoint |
 | --- | --- | --- |

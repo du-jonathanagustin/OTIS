@@ -32,7 +32,7 @@ RUN python3 /tmp/dependency-patches/patch_dependencies.py /usr/share/opensearch 
     && rm -rf /tmp/dependency-patches
 COPY --from=opensaml-build /build/libs/opensaml/build/libs/opensaml-3.9.0.0-all.jar /usr/share/opensearch/plugins/opensearch-security/opensaml-3.9.0.0-all.jar
 USER opensearch
-ENV DJL_CACHE_DIR=/usr/share/opensearch/.djl.ai DJL_OFFLINE=true
+ENV DJL_CACHE_DIR=/usr/share/opensearch/.djl.ai DJL_OFFLINE=true PYTORCH_FLAVOR=cpu-precxx11
 COPY --chown=opensearch:opensearch assets/native/${TARGETARCH}/cache/ /usr/share/opensearch/.djl.ai/
 COPY --chown=opensearch:opensearch opensearch/native-${TARGETARCH}.sha256 /tmp/native.sha256
 COPY --chown=opensearch:opensearch assets/tokenizer.json /tmp/tokenizer.json

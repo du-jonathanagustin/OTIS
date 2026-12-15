@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import json
 from pathlib import Path
+import platform
 import subprocess
 import urllib.parse
 import urllib.request
@@ -28,7 +29,10 @@ def download(url, target):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--arch', choices=('arm64', 'amd64'), required=True)
+    host = {'aarch64': 'arm64', 'arm64': 'arm64', 'x86_64': 'amd64',
+            'amd64': 'amd64'}.get(platform.machine().lower())
+    parser.add_argument('--arch', choices=('arm64', 'amd64'), default=host,
+                        required=host is None, help='Linux target (defaults to host CPU)')
     args = parser.parse_args()
     classifier = 'linux-aarch64' if args.arch == 'arm64' else 'linux-x86_64'
     prefix = 'cpu-precxx11/' + classifier + '/'
@@ -80,6 +84,9 @@ def main():
                     digest.update(block)
             hashes[str(file.relative_to(root / 'cache'))] = digest.hexdigest()
     (root / 'SHA256SUMS').write_text(''.join(digest + '  ' + name + '\n' for name, digest in hashes.items()))
+    lock = ROOT / 'opensearch' / f'native-{args.arch}.sha256'
+    if lock.read_bytes() != (root / 'SHA256SUMS').read_bytes():
+        raise RuntimeError('native_cache_does_not_match_committed_lock')
     print(json.dumps({'arch': args.arch, 'files': len(hashes), 'native_manifest': str(root / 'SHA256SUMS')}))
 
 

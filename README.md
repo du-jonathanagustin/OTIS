@@ -48,9 +48,7 @@ https://github.com/user-attachments/assets/dbff970d-6c2c-439f-afee-a96526ad0685
 ## Quick start
 
 Use **Docker Compose 2.24.4+**, **Python 3.9+**, and at least **4 GB of Docker
-memory**. The committed native dependency lock is validated on **Linux ARM64**;
-other architectures need the preparation described in the
-[search runbook](backend/search/README.md). Linux hosts also need
+memory**. The [search runbook](backend/search/README.md) covers the pinned Linux ARM64 and AMD64 CPU libraries. Linux hosts also need
 `vm.max_map_count` set to at least `262144`.
 
 From the repository root, prepare the local search assets while connected:
@@ -59,7 +57,7 @@ From the repository root, prepare the local search assets while connected:
 python3 -m venv /tmp/otis-search-venv
 /tmp/otis-search-venv/bin/pip install -r backend/search/requirements.lock
 /tmp/otis-search-venv/bin/python backend/search/prepare_assets.py
-python3 backend/search/prepare_native.py --arch arm64
+python3 backend/search/prepare_native.py
 ```
 
 Start the demo mailbox, build the application stack, and provision the local model:
