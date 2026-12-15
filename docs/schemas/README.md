@@ -91,6 +91,7 @@ Fixtures are deliberately outside Git. See their external README for load comman
 ```sh
 python3 docs/tools/generate_contracts.py
 python3 docs/tools/generate_contracts.py --check
+python3 -m unittest discover -s docs/tools
 ```
 
 The generator resolves local references and writes [TypeScript wire types](../../apps/watch-desk/ui/src/contracts.generated.ts)
@@ -130,3 +131,14 @@ The [synthetic reading-room example](../../backend/crates/parse-command-parser-a
 is shared by the UI and the Rust scanner. This test covers set boundaries and
 order. The profile still needs review against an approved edition before
 claiming standards conformance or using it for official messages.
+
+The interface generator also exports `ConnectJsonOperations` for all Connect
+method paths and `IntakeOutputs` for CLI commands. A text form's explicit
+schema defaults drive a factory such as `createBuilderFields({ subject: "Meeting" })`.
+Each call returns a fresh object. Defaults are applied by this factory only.
+The JSON Schema validator never mutates a request.
+
+The [typed HTTP client](../../apps/watch-desk/ui/src/components/contract-request.ts)
+infers both the request and response from a route in `HttpOperations`. Use it
+for static JSON paths. Dynamic paths require encoding the identifier in the
+adapter. The client passes through the current session's access checks.

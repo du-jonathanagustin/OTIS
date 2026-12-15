@@ -99,8 +99,16 @@ def typescript():
                 fields = {key: {"label": field["title"], "maxLength": field["maxLength"],
                                 "example": field["examples"][0]}
                           for key, field in schema["properties"].items()}
-                lines.append(f"export const {name[0].lower() + name[1:]} = " +
-                             json.dumps(fields, indent=2) + " as const;")
+                var = name[0].lower() + name[1:]
+                defaults = {key: item["default"] for key, item in schema["properties"].items()}
+                if any(not isinstance(value, str) for value in defaults.values()):
+                    raise ValueError(f"Expected explicit text defaults at {resource}")
+                lines.extend([f"export const {var} = " + json.dumps(fields, indent=2) + " as const;",
+                              f"export function create{name}(values: Partial<{name}> = {{}}): {name} {{",
+                              "  return {"])
+                for key, value in defaults.items():
+                    lines.append(f"    {json.dumps(key)}: values[{json.dumps(key)}] ?? {json.dumps(value)},")
+                lines.extend(["  };", "}"])
         else:
             lines.append(f"export type {name} = {ts(schema, resource)};")
     lines.extend(["", "export interface HttpOperations {"])
@@ -108,6 +116,16 @@ def typescript():
         request = TYPES[sides["input"]][0] if sides["input"] else "undefined"
         response = TYPES[sides["output"]][0]
         lines.append(f'  "{route}": {{ input: {request}; output: {response} }};')
+    lines.extend(["}", "", "export interface ConnectJsonOperations {"])
+    connect = CATALOG["connect"]
+    document = json.loads((SCHEMAS / CATALOG["resources"][connect]).read_text())
+    for method, sides in document["x-methods"].items():
+        request = target(connect, sides["input"])
+        response = target(connect, sides["output"])
+        lines.append(f'  "{method}": {{ input: {request}; output: {response} }};')
+    lines.extend(["}", "", "export interface IntakeOutputs {"])
+    for command, resource in CATALOG["cli"].items():
+        lines.append(f'  "{command}": {TYPES[resource][0]};')
     return "\n".join([*lines, "}", ""])
 
 

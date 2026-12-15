@@ -6,15 +6,16 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import type { BuilderDraft, BuilderSave, BuilderShelf } from "../contracts.generated";
+import type { BuilderDraft, BuilderSave } from "../contracts.generated";
 import type { MessageRecord } from "../gen/app/v1/models_pb";
-import { accountRequest, usePermission, useSession } from "./session";
+import { contractRequest } from "./contract-request";
+import { usePermission, useSession } from "./session";
 import { useSettings } from "./settings-data";
 import { genadmin as profile } from "./builder-format";
 import { Modal } from "./modal";
 import { AppButton, SelectInput, TextArea, TextInput } from "./ui";
 
-const path = "/api/v1/message-drafts";
+const path = "GET /api/v1/message-drafts";
 
 export function MessageBuilder({ message }: { message?: MessageRecord }) {
   const allowed = usePermission("draft:write");
@@ -89,11 +90,10 @@ function Editor({ message, onClose }: Props) {
   const client = useQueryClient();
   const shelf = useQuery({
     queryKey: [path],
-    queryFn: ({ signal }) => accountRequest<BuilderShelf>(path, { signal }),
+    queryFn: ({ signal }) => contractRequest(path, undefined, { signal }),
   });
   const save = useMutation({
-    mutationFn: (change: BuilderSave) =>
-      accountRequest<BuilderShelf>(path, { method: "POST", body: JSON.stringify(change) }),
+    mutationFn: (change: BuilderSave) => contractRequest("POST /api/v1/message-drafts", change),
     onSuccess: (result, change) => {
       client.setQueryData([path], result);
       setDraft(change.remove ? initial : result.items[0]!);

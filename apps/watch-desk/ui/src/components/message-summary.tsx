@@ -1,18 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { accountRequest } from "./session";
-
-import type { SummaryRequest, SummaryResponse } from "../contracts.generated";
+import { contractRequest } from "./contract-request";
+import { useSession } from "./session";
+import { sourceScopeKey } from "./source-data";
 
 export function MessageSummary({ source }: { source: string }) {
   const client = useQueryClient();
-  const queryKey = ["reader-summary", source];
+  const { session } = useSession();
+  const queryKey = ["reader-summary", source, session?.user?.id, sourceScopeKey(session)];
   const read = (generate: boolean, signal?: AbortSignal) =>
-    accountRequest<SummaryResponse>("/api/v1/summary", {
-      method: "POST",
-      signal,
-      body: JSON.stringify({ key: source, generate } satisfies SummaryRequest),
-    });
+    contractRequest("POST /api/v1/summary", { key: source, generate }, { signal });
   const result = useQuery({
     queryKey,
     queryFn: ({ signal }) => read(false, signal),

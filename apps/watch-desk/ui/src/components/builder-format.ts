@@ -1,4 +1,9 @@
-import { builderFields, type BuilderDraft, type BuilderFields } from "../contracts.generated";
+import {
+  builderFields,
+  createBuilderFields,
+  type BuilderDraft,
+  type BuilderFields,
+} from "../contracts.generated";
 import { validDTG } from "./preparation-format";
 import type { MessageRecord } from "../gen/app/v1/models_pb";
 import { acknowledgementDefaults } from "./acknowledgement-format";
@@ -8,19 +13,14 @@ type Errors = Partial<Record<Name, string>>;
 
 function initial(office: string, contact: string, message?: MessageRecord): BuilderFields {
   const ref = message && acknowledgementDefaults(message);
-  return {
+  return createBuilderFields({
     originator: office,
-    serial: "",
-    subject: "",
     referenceType: ref?.type ?? "",
     referenceOriginator: ref?.originator ?? "",
     referenceDtg: ref?.dtg ?? "",
     referenceSerial: ref?.serial ?? "",
     contact,
-    acknowledgement: "",
-    instructions: "",
-    remarks: "",
-  };
+  });
 }
 
 function required(fields: BuilderFields) {

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { accountRequest, useSession } from "./session";
+import { contractRequest } from "./contract-request";
+import { useSession } from "./session";
 import { sourceScopeKey } from "./source-data";
-import type { RecommendationsPreferences, RecommendationsResults } from "../contracts.generated";
+import type { RecommendationsPreferences } from "../contracts.generated";
 
 export function InterestEditor() {
   const { session, refresh } = useSession();
@@ -16,10 +17,7 @@ export function InterestEditor() {
   const draft = edit ?? initial;
   const save = useMutation({
     mutationFn: (data: RecommendationsPreferences) =>
-      accountRequest<RecommendationsPreferences>("/api/v1/account/interests", {
-        method: "PATCH",
-        body: JSON.stringify(data),
-      }),
+      contractRequest("PATCH /api/v1/account/interests", data),
     onSuccess: async () => {
       client.removeQueries({ queryKey: ["recommendations"] });
       await refresh();
@@ -96,7 +94,7 @@ export function Recommendations() {
   const result = useQuery({
     queryKey: ["recommendations", session?.user?.id, sourceScopeKey(session), session?.interests],
     queryFn: ({ signal }) =>
-      accountRequest<RecommendationsResults>("/api/v1/recommendations", {
+      contractRequest("GET /api/v1/recommendations", undefined, {
         signal,
         cache: "no-store",
       }),

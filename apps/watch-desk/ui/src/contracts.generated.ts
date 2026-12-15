@@ -264,6 +264,21 @@ export const builderFields = {
     "example": "The library opens at 0900."
   }
 } as const;
+export function createBuilderFields(values: Partial<BuilderFields> = {}): BuilderFields {
+  return {
+    "originator": values["originator"] ?? "",
+    "serial": values["serial"] ?? "",
+    "subject": values["subject"] ?? "",
+    "referenceType": values["referenceType"] ?? "",
+    "referenceOriginator": values["referenceOriginator"] ?? "",
+    "referenceDtg": values["referenceDtg"] ?? "",
+    "referenceSerial": values["referenceSerial"] ?? "",
+    "contact": values["contact"] ?? "",
+    "acknowledgement": values["acknowledgement"] ?? "",
+    "instructions": values["instructions"] ?? "",
+    "remarks": values["remarks"] ?? "",
+  };
+}
 
 export interface BuilderDraft {
   "id": string;
@@ -1426,4 +1441,24 @@ export interface HttpOperations {
   "POST /api/v1/watch-context/update": { input: WatchContextUpdate; output: WatchContextResponse };
   "POST /auth/logout": { input: undefined; output: CommonSignedOut };
   "POST /auth/refresh": { input: undefined; output: CommonSession };
+}
+
+export interface ConnectJsonOperations {
+  "/app.v1.AppService/Health": { input: ConnectJsonHealthRequest; output: ConnectJsonHealthResponse };
+  "/app.v1.AppService/Info": { input: ConnectJsonInfoRequest; output: ConnectJsonInfoResponse };
+  "/app.v1.AppService/GetIdentity": { input: ConnectJsonGetIdentityRequest; output: ConnectJsonGetIdentityResponse };
+  "/app.v1.AppService/ListRoles": { input: ConnectJsonListRolesRequest; output: ConnectJsonListRolesResponse };
+  "/app.v1.DraftService/ReadDraft": { input: ConnectJsonReadDraftRequest; output: ConnectJsonReadDraftResponse };
+  "/app.v1.DraftService/SaveDraft": { input: ConnectJsonSaveDraftRequest; output: ConnectJsonSaveDraftResponse };
+  "/app.v1.DraftService/ReadPreparation": { input: ConnectJsonReadPreparationRequest; output: ConnectJsonPreparationState };
+  "/app.v1.DraftService/SavePreparation": { input: ConnectJsonSavePreparationRequest; output: ConnectJsonPreparationState };
+  "/app.v1.DraftService/RecordAcknowledgement": { input: ConnectJsonRecordAcknowledgementRequest; output: ConnectJsonPreparationState };
+  "/app.v1.SourceDataService/ReadSchedules": { input: ConnectJsonReadSchedulesRequest; output: ConnectJsonReadSchedulesResponse };
+}
+
+export interface IntakeOutputs {
+  "status": CustodyStatus;
+  "once": CustodyStatus;
+  "receipts": CustodyReceiptExport;
+  "export": Message;
 }
