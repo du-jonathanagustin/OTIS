@@ -26,6 +26,8 @@ Confirmed baseline: runtime-only airgap, CPU-only laptop target with no GPU, IMA
 | [Parsed-message ICD 1.4.0](ICD.md) | Normative compact message/passage/audit contract and parser contribution rules |
 | [JSON Schemas](schemas/README.md) | Locally resolvable validation resources for the approved wire shape |
 | [Application ports and adapters](integration/ports-and-adapters.md) | Domain rules and infrastructure boundaries |
+| [Mutation testing](integration/mutation-testing.md) | Reproduce the campaigns and interpret coverage gaps |
+| [Browser performance](integration/lighthouse.md) | Lighthouse settings and local results for messages and calendar |
 | [Fork verification](integration/fork-verification.md) | Local results, dependencies and outstanding upstream proposals |
 | [Stored search templates and frontend contract](opensearch/search-contract.md) | Local CPU narrative embeddings, typed filters and keyword/semantic/hybrid requests |
 | [UI test mappings](opensearch/README.md) | Isolated lexical test index definitions; fixtures stay outside Git |

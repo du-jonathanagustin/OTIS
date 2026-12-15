@@ -1,6 +1,7 @@
 # OTIS fork verification
 
-The local check on 2026-12-15 used upstream `02bd9ae` and the fork with the mailbox and calendar planning changes.
+The local check on 2026-12-15 used upstream `02bd9ae` and the [application at `165bd2b`](https://github.com/du-jonathanagustin/OTIS/commit/165bd2b61e666f37c39d15ae4c89e46a0e358e87).
+The [additional session assertions](https://github.com/du-jonathanagustin/OTIS/commit/1543458) were included in the final UI check.
 These results cover the Rust service and React client with synthetic data.
 They do not constitute production acceptance or close any upstream tickets.
 
@@ -18,10 +19,22 @@ They do not constitute production acceptance or close any upstream tickets.
 
 ## Evidence and repeatability
 
-- The UI suite passed 325 tests. Both TypeScript checks passed. The workspace
-  Rust suite plus separately selected isolated OpenSearch tests passed 255 tests.
+- The UI suite passed 337 tests. The bundled lint and formatting pipeline,
+  both TypeScript checks and the production build passed. The workspace
+  Rust suite including isolated OpenSearch tests passed 267 tests with
+  formatting checked and Clippy warnings treated as errors.
   Four optional source-corpus checks require external fixtures. Generated
   documentation examples marked ignored were excluded.
+- [Mutation testing](mutation-testing.md) lists the exact snapshots, remaining
+  survivors and coverage gaps. [Browser performance](lighthouse.md) covers
+  transfer size, rendering and accessibility on the optimized build.
+- Loopback TLS tests exercised trusted HTTPS and IMAP peers with TLS 1.3
+  and X25519MLKEM768 and rejected invalid endpoint identity. Actual peers
+  determine the negotiated group. The client retains TLS 1.2 compatibility.
+- The authenticated inbox now uses the same read rules for items and counts.
+  Tests cover concurrent retries, retained markers, updated notices and
+  compatibility with existing records. UI tests cover cancellation of a
+  stale session request and a normal refresh after a 401.
 - The [schema checks](../schemas/README.md) covered 29 resources, 73 JSON HTTP
   operations, ten Connect methods, 77 example cases and 26 live reads with Meridian enabled.
   The generated files were checked for drift. The application types and
@@ -29,7 +42,9 @@ They do not constitute production acceptance or close any upstream tickets.
 - The [delivery check](combined-stack.md#local-delivery-check) exercised
   loopback SMTP, IMAP intake, publication, keyword, semantic and hybrid search,
   and original-body identity. Chromium selected the exact revision in the
-  reader. Seventy consecutive single-page requests used no additional result
+  reader. After the final server restart a fresh delivery passed all
+  three searches, original body verification and a Chromium reader reload.
+  Seventy consecutive single-page requests used no additional result
   windows. Browsing 21 records forward and back retained the first page.
 - Rootless Podman ran the Rust and web checks. OpenSearch 3.9.0, the local CPU
   model, synthetic mail and Radicale ran on loopback. The test Nginx process
@@ -51,10 +66,31 @@ They do not constitute production acceptance or close any upstream tickets.
   acknowledgement, clearance and history passed. Chromium also checked desk
   switching and the cleared notice details. Both Compose overlays parsed.
   The Docker Mailserver overlay still needs an end-to-end run.
-- The Python suites passed 56 tests. The UDS validation command checked 18
-  rendered objects. No live Kubernetes, identity provider or Exchange tenant
-  was exercised. The standalone Ark CLI was unavailable. The exported pipeline
-  configuration was used directly for UI testing and bundling.
+- The Python suites passed 95 tests with warnings treated as errors.
+  [Helm](../../deploy/helm/) passed strict lint and packaging. The chart
+  rendered 22 resources validated against Kubernetes 1.33 and five validated
+  against the Istio CRDs. UDS validation separately checked 18 rendered
+  objects and three package definitions. This run did not use a live
+  Kubernetes cluster, identity provider or Exchange tenant. The standalone Ark CLI
+  was unavailable. The exported pipeline configuration was used directly
+  for UI testing and bundling.
+
+## Acceptance still required
+
+Agree on a receiving owner, mission workflow, approved data and release
+scope with the prototype team. Confirm redistribution rights for the whole
+repository, runtime images, dependencies, fonts and model. Rebuild the
+candidate for its target architecture from the agreed commits. Check
+[each embedded image SBOM](../../deploy/uds/tools/verify_artifacts.py)
+against the release lock. Retain the matching scans, risk decisions and
+signatures. A source inventory alone cannot establish the contents of
+the runnable package.
+
+The receiving environment must exercise OIDC and access boundaries,
+mail connectivity, offline model provisioning, updates, rollback, backup
+and restore, monitoring and recovery under load. Record the results in UDS
+Proving Ground against the exact candidate. Production authorization and
+sustainment need separate ownership.
 
 ## Upstream proposals
 

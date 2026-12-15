@@ -28,6 +28,46 @@ treating them as missing assertions. Timing and shared browser state can
 affect UI outcomes. Reproduce individual failures in isolation before
 changing production behavior.
 
+## Follow-up on 15 December 2026
+
+The second pass included a disposable OpenSearch node and 49 additional
+Rust integration cases. It exercised 395 more Rust probes. The Python
+tests added coverage for generation, schema examples, migration evidence
+and offline recovery. The UI baseline contained 330 tests. Of 38 UI
+probes rechecked individually, 14 were killed and 24 survived.
+
+| Scope | Probes | Killed | Survived | Uncovered | Timed out | Errors |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Rust](https://github.com/du-jonathanagustin/OTIS/tree/2750aa5) | 1,724 | 1,145 | 159 | 417 | 3 | 0 |
+| [React client](https://github.com/du-jonathanagustin/OTIS/tree/cc7a1a9) | 2,020 | 1,502 | 393 | 125 | 0 | 0 |
+| [Python](https://github.com/du-jonathanagustin/OTIS/tree/a16498f) | 952 | 453 | 0 | 499 | 0 | 0 |
+| Total | 4,696 | 3,100 | 552 | 1,041 | 3 | 0 |
+
+The tests killed 84.9% of the 3,652 mutations with a definite outcome,
+or 66.0% of all probes. Expanding coverage also revealed more survivors.
+These counts describe the linked snapshots. The Rust probe set predates
+the transport upgrade, cursor fix and notification refactor. The UI set
+predates the production build and session cleanup changes.
+
+- The three timeouts reproduced in isolation in older pagination loops
+  in the journal and inbox. [The replacement](https://github.com/du-jonathanagustin/OTIS/commit/b7898f7)
+  checks page size, cursor ordering, progress and bounds. The original
+  timeouts remain in the table.
+- Start UI review with the calendar page, day timeline and message map.
+  For Rust, review the parser, inbox and authorization decisions and
+  expand execution of publication and API branches. Uncovered Python
+  decisions include fixture validation and replay, offline loading and
+  migration. Use synthetic fixtures and disposable services for those
+  tests. Some acceptance paths require the separately supplied corpus.
+- In a separate focused run, tests caught all 62 search filter mutations,
+  all 40 sign-in gate mutations and all three comparisons in the new
+  inbox domain module. The gate checks included the watch-session tests.
+  Those results overlap the broader campaign and are reported separately.
+
+A release candidate still needs a fresh campaign against its own revision.
+Review survivors against the behavior they can change. Record an equivalence
+argument or a failing regression case for each decision before closing it.
+
 ## Scope and isolation
 
 [The scripts](../../scripts/mutation/) invert one comparison or decision
