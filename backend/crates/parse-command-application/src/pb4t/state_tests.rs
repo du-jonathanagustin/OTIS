@@ -176,6 +176,44 @@ fn cancellation_keeps_accepted_training_and_no_longer_conflicts() {
 }
 
 #[test]
+fn missing_local_event_rejects_inputs_before_scheduling() {
+    let mut p = planning();
+    let mut data = inputs(&p);
+    data.events.retain(|event| event.id != p.local_event.id);
+    let error = p
+        .propose(data, "anchor:2", "a", "2026-11-05T15:00:00Z")
+        .unwrap_err();
+    assert!(error.contains("do not match"));
+    assert!(p.proposals.is_empty());
+}
+
+#[test]
+fn acceptance_rechecks_the_saved_alternative_and_leaves_invalid_state_untouched() {
+    let mut p = planning();
+    let data = inputs(&p);
+    p.propose(data.clone(), "anchor:2", "a", "2026-11-05T15:00:00Z")
+        .unwrap();
+    let id = p.proposals[0].id.clone();
+    p.proposals[0].alternative.end = "2026-11-11T21:00:00Z".into();
+    let before = serde_json::to_value(&p).unwrap();
+    let error = p
+        .decide(
+            DecisionRequest {
+                proposal_id: &id,
+                decision: "accept",
+                reason: "",
+                actor: "a",
+                recorded_at: "2026-11-05T15:01:00Z",
+            },
+            &data,
+            "anchor:2",
+        )
+        .unwrap_err();
+    assert!(error.contains("recalculate before accepting"));
+    assert_eq!(serde_json::to_value(&p).unwrap(), before);
+}
+
+#[test]
 fn unbound_inputs_cannot_create_or_accept_a_proposal_for_another_local_plan() {
     let mut p = planning();
     let mut data = inputs(&p);

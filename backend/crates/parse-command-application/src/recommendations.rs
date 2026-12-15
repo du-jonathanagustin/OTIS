@@ -87,6 +87,18 @@ mod tests {
         );
     }
     #[test]
+    fn valid_interests_preserve_unicode_and_normalize_only_description_edges() {
+        let tag = "é".repeat(40);
+        assert_eq!(
+            interest_text(&[tag.clone(), "News".into()], "  Local events  "),
+            Some(format!("{tag}. News. Local events"))
+        );
+        for invalid in ["é".repeat(41), " padded".into(), "padded ".into()] {
+            assert!(interest_text(&[invalid], "").is_none());
+        }
+    }
+
+    #[test]
     fn clearing_is_explicit_and_tags_are_bounded() {
         assert_eq!(interest_text(&[], " "), Some(String::new()));
         assert!(interest_text(&["Test".into(), "test".into()], "").is_none());
