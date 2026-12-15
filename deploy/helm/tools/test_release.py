@@ -119,6 +119,43 @@ class Release(unittest.TestCase):
         self.assertEqual(docs["Deployment", "parse-command-server"]["spec"]["template"]
                          ["metadata"]["annotations"]["otis/secret-revision"], "42")
 
+    def test_monitoring_is_opt_in_and_scoped_to_the_collector(self):
+        self.assertNotIn(("PodMonitor", "otis"), self.resources)
+        self.assertNotIn(("PrometheusRule", "otis"), self.resources)
+        docs = render(self.package, "-f", HELM / "monitoring.example.yaml")
+        self.assertFalse(any(kind == "Secret" for kind, _ in docs))
+        pod = docs["Deployment", "parse-command-server"]["spec"]["template"]["spec"]
+        env = {item["name"]: item.get("value") for item in pod["containers"][0]["env"]}
+        self.assertEqual(env["OTEL_EXPORTER_OTLP_TRACES_ENDPOINT"],
+                         "http://otel-collector.monitoring.svc.cluster.local:4318/v1/traces")
+        self.assertEqual(env["PARSE_COMMAND_METRICS_TOKEN_FILE"], "/etc/parse-command/metrics/token")
+        secret = next(v["secret"] for v in pod["volumes"] if v["name"] == "metrics")
+        self.assertEqual(secret, {"secretName": "otis-metrics", "items": [{"key": "token", "path": "token"}]})
+        target = docs["PodMonitor", "otis"]["spec"]["podMetricsEndpoints"][0]
+        self.assertEqual(target["authorization"]["credentials"], {"name": "otis-metrics", "key": "token"})
+        self.assertFalse(target["followRedirects"])
+        self.assertEqual(target["path"], "/internal/metrics")
+        self.assertEqual(target["port"], pod["containers"][0]["ports"][0]["name"])
+        self.assertEqual({r["targetLabel"]: r["replacement"] for r in target["relabelings"]},
+                         {"job": "otis", "inference": "required"})
+        self.assertEqual(docs["PrometheusRule", "otis"]["spec"],
+                         yaml.safe_load((CHART / "files/otis.rules.yml").read_text()))
+        rules = docs["AuthorizationPolicy", "parse-command-server"]["spec"]["rules"]
+        self.assertEqual(rules[0]["to"][0]["operation"]["notPaths"], [target["path"]])
+        self.assertEqual(rules[1]["from"][0]["source"]["principals"],
+                         ["cluster.local/ns/monitoring/sa/prometheus"])
+        self.assertEqual(rules[1]["to"][0]["operation"],
+                         {"ports": ["8081"], "methods": ["GET"], "paths": [target["path"]]})
+        policy = docs["NetworkPolicy", "parse-command-server"]["spec"]
+        for rule, peers, app, port in [(policy["ingress"][-1], "from", "prometheus", 8081),
+                                       (policy["egress"][-1], "to", "otel-collector", 4318)]:
+            self.assertEqual(rule["ports"], [{"port": port, "protocol": "TCP"}])
+            self.assertEqual(rule[peers], [{"namespaceSelector": {"matchLabels": {
+                "kubernetes.io/metadata.name": "monitoring"}}, "podSelector": {"matchLabels": {"app": app}}}])
+        for key in ["metrics.serviceAccount=*", "metrics.token=cleartext", "traces.service=external.invalid"]:
+            render(self.package, "-f", HELM / "monitoring.example.yaml", "--set",
+                   "server.config.monitoring." + key, success=False)
+
     def test_unsafe_inputs_rejected(self):
         cases = ["ui.image=example:latest", "search.bootstrapImage=untagged",
                  "server.config.intake.transport=plaintext_demo",

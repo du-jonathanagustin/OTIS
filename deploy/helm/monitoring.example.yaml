@@ -1,0 +1,15 @@
+# Optional overlay. Replace identities and selectors with the names in the mesh.
+server:
+  config:
+    monitoring:
+      metrics:
+        namespace: monitoring
+        app: prometheus
+        serviceAccount: prometheus
+        tokenSecret: otis-metrics
+        operatorRelease: observability
+        requireInference: true
+      traces:
+        namespace: monitoring
+        service: otel-collector
+        app: otel-collector

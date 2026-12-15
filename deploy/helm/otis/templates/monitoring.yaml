@@ -1,0 +1,37 @@
+{{- $monitor := default dict .Values.server.config.monitoring -}}
+{{- with $monitor.metrics }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: otis
+  {{- with .operatorRelease }}
+  labels: {release: {{ . | quote }}}
+  {{- end }}
+spec:
+  selector:
+    matchLabels: {app: parse-command-server}
+  podMetricsEndpoints:
+    - port: http-api
+      path: /internal/metrics
+      interval: 30s
+      scrapeTimeout: 5s
+      followRedirects: false
+      authorization:
+        type: Bearer
+        credentials: {name: {{ .tokenSecret | quote }}, key: token}
+      relabelings:
+        - {targetLabel: job, replacement: otis}
+        {{- if .requireInference }}
+        - {targetLabel: inference, replacement: required}
+        {{- end }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: otis
+  {{- with .operatorRelease }}
+  labels: {release: {{ . | quote }}}
+  {{- end }}
+spec:
+{{ required "missing bundled Prometheus rules" ($.Files.Get "files/otis.rules.yml") | indent 2 }}
+{{- end }}

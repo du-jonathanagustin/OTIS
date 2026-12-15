@@ -1,4 +1,5 @@
 {{- $intake := required "config.intake (complete TLS IMAP configuration) is required" .Values.config.intake -}}
+{{- $monitor := default dict .Values.config.monitoring -}}
 {{- if ne $intake.transport "tls" }}{{ fail "UDS requires IMAP transport=tls" }}{{ end -}}
 {{- if or (ne $intake.host .Values.common.imapHost) (ne (int $intake.port) (int .Values.common.imapPort)) }}{{ fail "intake host/port must match common IMAP network inputs" }}{{ end -}}
 {{- if ne $intake.tls_ca "/etc/parse-command/mail/ca.crt" }}{{ fail "intake.tls_ca must use the mounted mail CA" }}{{ end -}}
@@ -83,8 +84,15 @@ spec:
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities: {drop: [ALL]}
-          ports: [{containerPort: 8081}]
+          ports: [{name: http-api, containerPort: 8081}]
           env:
+            {{- with $monitor.metrics }}
+            - {name: PARSE_COMMAND_METRICS_TOKEN_FILE, value: /etc/parse-command/metrics/token}
+            {{- end }}
+            {{- with $monitor.traces }}
+            - name: OTEL_EXPORTER_OTLP_TRACES_ENDPOINT
+              value: {{ printf "http://%s.%s.svc.cluster.local:4318/v1/traces" .service .namespace | quote }}
+            {{- end }}
             - {name: PARSE_COMMAND_AUTH_MODE, value: oidc}
             - {name: PARSE_COMMAND_DEPLOYMENT_PROFILE, value: uds}
             - {name: PARSE_COMMAND_DEMO_AUTO_ROLE, value: ""}
@@ -120,12 +128,19 @@ spec:
             httpGet: {path: /api/ready, port: 8081}
             periodSeconds: 10
           volumeMounts:
+            {{- with $monitor.metrics }}
+            - {name: metrics, mountPath: /etc/parse-command/metrics, readOnly: true}
+            {{- end }}
             - {name: config, mountPath: /etc/parse-command/config.json, subPath: config.json, readOnly: true}
             - {name: client, mountPath: /etc/parse-command/client, readOnly: true}
             - {name: sso, mountPath: /etc/parse-command/sso, readOnly: true}
             - {name: mail-ca, mountPath: /etc/parse-command/mail, readOnly: true}
             - {name: tmp, mountPath: /tmp}
       volumes:
+        {{- with $monitor.metrics }}
+        - name: metrics
+          secret: {secretName: {{ .tokenSecret | quote }}, items: [{key: token, path: token}]}
+        {{- end }}
         - {name: config, configMap: {name: parse-command-server}}
         - name: client
           secret: {secretName: {{ .Values.common.clientSecretName }}, items: [{key: secret, path: secret}]}

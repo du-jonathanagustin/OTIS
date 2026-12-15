@@ -49,13 +49,19 @@ def schema():
                         optional=["clientSecretName", "idpGatewayIp"], extra=True)
     global_values = obj({"architecture": {"enum": ["arm64", "amd64"]}, "secretRevision": text})
     resources = obj({"requests": {"type": "object"}, "limits": {"type": "object"}})
+    metrics = obj({"namespace": name, "app": name, "serviceAccount": name, "tokenSecret": name,
+                   "operatorRelease": name, "requireInference": boolean},
+                  optional=["operatorRelease", "requireInference"])
+    traces = obj({"namespace": name, "app": name, "service": name})
+    monitoring = obj({"metrics": metrics, "traces": traces}, optional=["metrics", "traces"])
     server_config = obj({
         "intake": tls, "adminGroup": string(r"/[^\r\n]+"), "viewerGroup": string(r"/[^\r\n]+"),
         "stateIndex": index, "imapSecret": name, "ssoSecret": name, "legacyStorage": disabled,
         "requireStateMigration": boolean, "requireStationAssignment": {"const": True},
         "resources": resources, "custody": {"type": "object"}, "private": {"type": "object"},
+        "monitoring": monitoring,
     }, optional=["adminGroup", "viewerGroup", "stateIndex", "imapSecret", "ssoSecret",
-                 "legacyStorage", "requireStateMigration", "resources", "custody", "private"])
+                 "legacyStorage", "requireStateMigration", "resources", "custody", "private", "monitoring"])
     search_config = obj({"storage": obj({"size": string(r"[1-9][0-9]*(Gi|Ti)"),
                                           "existingClaim": {"anyOf": [name, {"const": ""}]}}, optional=["existingClaim"]),
                          "releaseJob": {"const": True}, "resources": resources,

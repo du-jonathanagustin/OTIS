@@ -41,12 +41,16 @@ cmp "$out/first/otis-0.3.0-rc.1.tgz" "$out/second/otis-0.3.0-rc.1.tgz"
 
 The input is the Git archive of HEAD. Uncommitted changes are excluded.
 Only chart bytes are compared because CycloneDX includes scan metadata.
-From the extracted GitHub artifact, verify the manifest and its files,
-then match `sourceCommit` in `candidate.json` to the approved build.
+Extract the GitHub artifact into an empty directory. Using a trusted checkout,
+set `ARTIFACT` to that directory, `COMMIT` to the approved 40-character SHA
+and `VERSION` to the requested version. Verify the manifest signature
+with a recent GitHub CLI and check every file against the approved build.
 
 ```sh
-gh attestation verify SHA256SUMS --repo du-jonathanagustin/OTIS
-sha256sum --check SHA256SUMS
+gh attestation verify "$ARTIFACT/SHA256SUMS" --repo du-jonathanagustin/OTIS \
+  --signer-workflow du-jonathanagustin/OTIS/.github/workflows/verify.yml \
+  --source-ref refs/heads/main --source-digest "$COMMIT" --deny-self-hosted-runners
+python3 scripts/ci/verify_candidate.py "$ARTIFACT" --commit "$COMMIT" --version "$VERSION"
 ```
 
 Review missing license declarations in `candidate.json` with the owners.
@@ -58,10 +62,11 @@ and supply the approved image digests in the [Helm values](../../deploy/helm/REA
 
 The existing admin session protects `GET /api/metrics`. Test the endpoint
 with an authenticated administrator and check that a viewer receives 403.
-Use a site-approved authenticated collector. Keep browser cookies out of
-scrape configuration. The chart provisions no monitoring identity.
+Use the [Helm monitoring overlay](../../deploy/helm/README.md#connect-monitoring)
+for a dedicated scraper and optional OTLP trace export. Keep browser
+cookies out of scrape configuration.
 
-Load [the rules](../../deploy/monitoring/otis.rules.yml) into Prometheus
+For a manual installation load [the rules](../../deploy/helm/otis/files/otis.rules.yml) into Prometheus
 after configuring a target with job name `otis`. Add the target label
 `inference="required"` only where model availability is required. Adjust
 thresholds to the site's traffic and recovery objectives. Validate changes

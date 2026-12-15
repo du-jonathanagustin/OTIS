@@ -4,6 +4,7 @@
 {{- $gateway := printf "%s/ns/%s/sa/%s" $mesh.trustDomain $mesh.namespace $mesh.serviceAccount -}}
 {{- $host := printf "%s.%s" .Values.server.common.host .Values.server.common.domain -}}
 {{- $config := .Values.server.config -}}
+{{- $monitor := default dict $config.monitoring -}}
 {{- if eq $ns "default" }}{{ fail "OTIS needs a dedicated namespace" }}{{ end -}}
 {{- if eq $config.stateIndex $config.intake.custody_index }}{{ fail "Private and custody indices must differ" }}{{ end -}}
 {{- if eq $config.adminGroup $config.viewerGroup }}{{ fail "Use distinct OIDC role groups" }}{{ end -}}
@@ -53,7 +54,21 @@ spec:
         - source:
             principals: {{ $rule.from | toJson }}
       to:
-        - operation: {ports: [{{ $rule.port | quote }}]}
+        - operation:
+            ports: [{{ $rule.port | quote }}]
+            {{- if and (eq $app "server") $monitor.metrics }}
+            notPaths: ["/internal/metrics"]
+            {{- end }}
+    {{- if and (eq $app "server") $monitor.metrics }}
+    - from:
+        - source:
+            principals: [{{ printf "%s/ns/%s/sa/%s" $mesh.trustDomain $monitor.metrics.namespace $monitor.metrics.serviceAccount | quote }}]
+      to:
+        - operation:
+            ports: ["8081"]
+            methods: ["GET"]
+            paths: ["/internal/metrics"]
+    {{- end }}
     {{- if eq $app "ui" }}
     - from:
         - source:

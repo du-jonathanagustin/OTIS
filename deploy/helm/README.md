@@ -89,6 +89,41 @@ readiness check can complete before Helm finishes waiting. The test Job reuses
 the bootstrap image to check the web proxy, readiness and HTTP 401 for an
 anonymous profile read. It never signs in or sends mail.
 
+## Connect monitoring
+
+Metrics collection and trace export are independently opt-in. To enable
+both, customize [monitoring.example.yaml](monitoring.example.yaml) and add
+it as a second values file to the render, dry run and upgrade commands
+above. Omit either section to disable that integration. Both collectors
+must participate in the mesh with strict mutual TLS.
+
+For metrics, install the Prometheus Operator CRDs and configure Prometheus
+to select PodMonitors and PrometheusRules in the OTIS namespace. Match
+`operatorRelease` to the configured selector. Set the scraper namespace,
+pod `app` label and service account to the actual Prometheus workload.
+Provide a dedicated Secret in the OTIS namespace named by `tokenSecret`.
+Store a random 32 to 128 character URL-safe bearer token under key `token`.
+For example, generate one with `openssl rand -hex 32` and provision it
+through the site's secret manager. Keep the value out of Helm and logs.
+Grant the operator access to that Secret. Increment `global.secretRevision`
+when rotating it so the API reloads the token.
+
+The chart permits that scraper identity to read `GET /internal/metrics`
+on the API pods. Check for `up{job="otis"} == 1`, verify that all five
+[rules](otis/files/otis.rules.yml) load and exercise notification delivery
+in staging. Set `requireInference` only where inference is mandatory.
+A missing scrape target will not produce an `up` series. Also check
+target discovery after every rollout.
+
+For traces, configure the collector Service and its backing pods' `app`
+label in the indicated namespace. Permit the OTIS server identity at the
+collector. The API sends batched OTLP/HTTP protobuf requests to the
+in-mesh Service on port 4318 at `/v1/traces`. Verify that a request to
+a normal API route produces an `otis-server` span with the same trace
+and span IDs as its JSON log. The span includes a route template and
+response status. Probe traffic, query strings, payloads and account
+identifiers are excluded. Configure retention and access at the collector.
+
 ## Accept, monitor and recover
 
 Confirm the external TLS chain, OIDC login, role separation, station scope,

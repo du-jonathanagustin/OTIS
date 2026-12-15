@@ -27,6 +27,14 @@ case "${1:-}" in
     bun --no-env-file --config=ark/pipeline/bunfig.toml --tsconfig-override=ark/pipeline/tsconfig.json \
       test --preload ./ark/pipeline/test-setup.ts --timeout 15000 ./ui/src
     NODE_ENV=production bun --no-env-file --config=ark/pipeline/bunfig.toml ark/pipeline/build-ui.ts
+    # Ship the original license texts even when the bundler renames assets.
+    for notice in LICENSE docs/licenses/milsymbol.md ui/src/assets/{fonts/ibm-plex-mono,maps}/LICENSE.txt; do
+      match=$(find ui/build/assets -type f -exec cmp -s "$notice" {} \; -print -quit)
+      if [[ -z "$match" ]]; then
+        echo "Missing bundled notice $notice" >&2
+        exit 1
+      fi
+    done
     git diff --exit-code -- ui/src/gen ui/src/route-registry.generated.ts
     ;;
   contracts)
@@ -42,7 +50,7 @@ case "${1:-}" in
     done
     ;;
   deploy)
-    promtool check rules deploy/monitoring/otis.rules.yml
+    promtool check rules deploy/helm/otis/files/otis.rules.yml
     promtool test rules deploy/monitoring/otis.test.yml
     helm dependency build deploy/helm/otis --skip-refresh
     helm lint --strict deploy/helm/otis --namespace otis --values deploy/helm/example.yaml

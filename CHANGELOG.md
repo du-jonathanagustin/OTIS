@@ -12,6 +12,9 @@ message ICD and stored counter format are unchanged.
 
 ### Fixes
 
+- Chart panning follows one pointer and ignores zero-width views.
+- The API rejects malformed assignment counters and incomplete OIDC callbacks.
+- A completed state scan cannot silently restart at the first record.
 - Concurrent station edits can no longer overwrite a more recent assignment.
 - Account and station changes preserve their shared access history. A full
   history blocks further changes until the operator archives it.
@@ -20,7 +23,7 @@ message ICD and stored counter format are unchanged.
 ### Operations
 
 - Administrators can inspect Prometheus metrics and correlate request IDs
-  with structured server logs. [Alert rules](deploy/monitoring/otis.rules.yml)
-  are available for operators to install separately.
+  with structured server logs. An optional [Helm overlay](deploy/helm/monitoring.example.yaml)
+  enables authenticated Prometheus scraping, five alerts and OTLP trace export.
 - [Verification and release checks](scripts/ci/README.md) cover the server,
   client, contracts, deployment templates and versioned Helm candidates.

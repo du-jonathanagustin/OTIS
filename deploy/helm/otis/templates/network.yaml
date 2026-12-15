@@ -1,4 +1,5 @@
 {{- $mesh := .Values.mesh -}}
+{{- $monitor := default dict .Values.server.config.monitoring -}}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata: {name: otis-default-deny}
@@ -53,6 +54,14 @@ spec:
         - podSelector:
             matchLabels: {app: parse-command-ui}
       ports: [{protocol: TCP, port: 8081}]
+    {{- with $monitor.metrics }}
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ .namespace | quote }}}
+          podSelector:
+            matchLabels: {app: {{ .app | quote }}}
+      ports: [{protocol: TCP, port: 8081}]
+    {{- end }}
   egress:
     - to:
         - podSelector:
@@ -64,6 +73,14 @@ spec:
     - to:
         - ipBlock: {cidr: {{ $mesh.issuerCidr | quote }}}
       ports: [{protocol: TCP, port: 443}]
+    {{- with $monitor.traces }}
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ .namespace | quote }}}
+          podSelector:
+            matchLabels: {app: {{ .app | quote }}}
+      ports: [{protocol: TCP, port: 4318}]
+    {{- end }}
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
