@@ -4,11 +4,48 @@ from pathlib import Path
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import release
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_cargo_requires_registry_versions_and_preserves_build_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "backend").mkdir()
+            (root / "backend/Cargo.lock").write_text(
+                '[[package]]\nname="local"\nversion="0.1.0"\n'
+                '[[package]]\nname="lib"\nversion="1.2.3+4"\nsource="registry+https://example.test"\n')
+            row = {"purl": "pkg:cargo/lib@1.2.3+4", "properties": [
+                {"name": "syft:location:0:path", "value": "/backend/Cargo.lock"}]}
+            release.check_lockfiles(root, [row])
+            row["purl"] = "pkg:cargo/lib@1.2.3"
+            with self.assertRaisesRegex(ValueError, r"Cargo.lock: pkg:cargo/lib@1\.2\.3\+4"):
+                release.check_lockfiles(root, [row])
+
+    @patch("release.subprocess.check_output")
+    def test_bun_packages_must_appear_at_each_lockfile(self, read):
+        read.return_value = json.dumps({"alias": ["@types/test@2.0.0", "", {}, "sha512-..."],
+                                        "ui": ["@local/ui@workspace:ui"]})
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "backend").mkdir()
+            (root / "backend/Cargo.lock").write_text("package = []")
+            (root / "bun.lock").touch()
+            (root / "backend/bun.lock").touch()
+            bom = root / "source.cdx.json"
+            locations = [{"name": "syft:location:0:path", "value": "/bun.lock"},
+                         {"name": "other", "value": "/backend/bun.lock"}]
+            report = {"bomFormat": "CycloneDX", "metadata": {"component": {"version": "abc"}},
+                      "components": [{"purl": "pkg:npm/%40types/test@2.0.0", "properties": locations}]}
+            bom.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "/backend/bun.lock: pkg:npm/@types/test@2.0.0"):
+                release.inventory(bom, "abc", root)
+            locations[1]["name"] = "syft:location:1:path"
+            bom.write_text(json.dumps(report))
+            self.assertEqual(release.inventory(bom, "abc", root)["components"], 1)
+
     def test_package_is_independent_of_order_and_timestamps(self):
         with tempfile.TemporaryDirectory() as temp:
             results = []

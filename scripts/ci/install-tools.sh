@@ -19,6 +19,10 @@ fetch https://github.com/defenseunicorns/uds-cli/releases/download/v0.38.0/uds-c
   85e745bb957c5be8e40cf781b79382b7a2cb7bffdd02832e1adc2124e5035414
 install -m 0755 uds "$out/uds"
 if [[ ${2:-} == release ]]; then
+  fetch https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.4.5.tgz bun.tar.gz \
+    0c72edca57b0cbf0a07a242daf0ea8ea96711827f042b80a1c383ce1cc51c771
+  tar -xzf bun.tar.gz package/bin/bun
+  install -m 0755 package/bin/bun "$out/bun"
   fetch https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz syft.tar.gz \
     ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
   tar -xzf syft.tar.gz syft

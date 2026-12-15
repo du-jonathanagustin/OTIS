@@ -40,6 +40,10 @@ cmp "$out/first/otis-0.3.0-rc.1.tgz" "$out/second/otis-0.3.0-rc.1.tgz"
 ```
 
 The input is the Git archive of HEAD. Uncommitted changes are excluded.
+The build checks Syft's source inventory against the backend Cargo registry
+dependencies and each Bun lockfile, including development dependencies.
+The pinned Bun binary reads lockfiles without installing packages. Local
+workspaces are reviewed as source. A missing package or version prevents signing.
 Only chart bytes are compared because CycloneDX includes scan metadata.
 Extract the GitHub artifact into an empty directory. Using a trusted checkout,
 set `ARTIFACT` to that directory, `COMMIT` to the approved 40-character SHA

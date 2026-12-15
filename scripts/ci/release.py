@@ -11,6 +11,8 @@ import re
 import subprocess
 import tarfile
 import tempfile
+import tomllib
+from urllib.parse import unquote
 
 ROOT = Path(__file__).resolve().parents[2]
 NUMBER = r"(?:0|[1-9][0-9]*)"
@@ -36,13 +38,42 @@ def digest(path):
         return hashlib.file_digest(data, "sha256").hexdigest()
 
 
-def inventory(path, revision):
+def locked_packages(lock):
+    if lock.name == "Cargo.lock":
+        with lock.open("rb") as stream:
+            packages = tomllib.load(stream)["package"]
+        return {f"pkg:cargo/{p['name']}@{p['version']}" for p in packages
+                if p.get("source", "").startswith("registry+")}
+
+    # Bun lockfiles allow trailing commas. Parse them as data without installing packages.
+    reader = "console.log(JSON.stringify(Bun.JSONC.parse(await Bun.file(process.argv[1]).text()).packages))"
+    entries = json.loads(subprocess.check_output(["bun", "--no-env-file", "-e", reader, str(lock)]))
+    return {"pkg:npm/" + entry[0] for entry in entries.values() if "@workspace:" not in entry[0]}
+
+
+def check_lockfiles(source, components):
+    """Each lockfile must account for its own packages, even if versions overlap."""
+    by_path = {}
+    for component in components:
+        for prop in component.get("properties", []):
+            if re.fullmatch(r"syft:location:\d+:path", prop["name"]):
+                by_path.setdefault(prop["value"], set()).add(unquote(component.get("purl", "")))
+    for lock in [source / "backend/Cargo.lock", *sorted(source.rglob("bun.lock"))]:
+        path = "/" + lock.relative_to(source).as_posix()
+        missing = locked_packages(lock) - by_path.get(path, set())
+        if missing:
+            raise ValueError(f"Source SBOM omits packages from {path}: {', '.join(sorted(missing))}")
+
+
+def inventory(path, revision, source=None):
     report = json.loads(path.read_text())
     component = report["metadata"]["component"]
     if (report.get("bomFormat") != "CycloneDX" or component.get("version") != revision
             or not report.get("components")):
         raise ValueError("Source SBOM is empty or does not match the commit")
     components = report["components"]
+    if source is not None:
+        check_lockfiles(source, components)
     # A metadata gap requires review. A populated field alone cannot grant redistribution.
     missing = sorted(c.get("purl") or c["name"] for c in components if not c.get("licenses"))
     return {"components": len(components), "missingLicenseMetadata": missing}
@@ -68,8 +99,9 @@ def build(version, destination):
         sbom = out / "source.cdx.json"
         subprocess.run(["syft", "scan", "dir:.", "--source-name", "OTIS", "--source-version", revision,
                         "-o", f"cyclonedx-json={sbom}"], check=True, cwd=src,
-                       env={**os.environ, "SYFT_CHECK_FOR_APP_UPDATE": "false"})
-        summary = inventory(sbom, revision)
+                       env={**os.environ, "SYFT_CHECK_FOR_APP_UPDATE": "false",
+                            "SYFT_JAVASCRIPT_INCLUDE_DEV_DEPENDENCIES": "true"})
+        summary = inventory(sbom, revision, src)
         chart = "deploy/helm/otis"
         example = "deploy/helm/example.yaml"
         for command in [
