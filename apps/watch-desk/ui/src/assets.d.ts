@@ -12,8 +12,8 @@ declare module "*.txt" {
 }
 
 declare module "*/LICENSE" {
-  const url: string;
-  export default url;
+  const text: string;
+  export default text;
 }
 
 declare module "*.md" {

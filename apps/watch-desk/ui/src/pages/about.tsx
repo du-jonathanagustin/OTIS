@@ -1,5 +1,5 @@
 import type { RouteMeta } from "../route-registry";
-import deskLicense from "../../../LICENSE" with { type: "file" };
+import deskLicense from "../../../LICENSE" with { type: "text" };
 import symbolLicense from "../../../docs/licenses/milsymbol.md" with { type: "file" };
 import mapLicense from "../assets/maps/LICENSE.txt" with { type: "file" };
 import patch from "../assets/otis/otis-logo.png";
@@ -31,7 +31,10 @@ export default function About() {
           comes next.
         </p>
         <p>
-          <a href={deskLicense} download="watch-desk-license.txt">
+          <a
+            href={`data:text/plain;charset=utf-8,${encodeURIComponent(deskLicense)}`}
+            download="watch-desk-license.txt"
+          >
             Watch Desk license
           </a>{" "}
           · <a href={plexLicense}>IBM Plex Mono license</a> ·{" "}
