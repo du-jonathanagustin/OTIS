@@ -176,3 +176,15 @@ its acceptance and cutover status is recorded in [verification](settings-oidc-ve
 On-premises Exchange PKI/TLS remains unimplemented. Runtime airgap assets are bundled, but an ordinary
 Docker bridge is not an egress firewall; enforce enclave network isolation at
 the deployment boundary. No service needs an external runtime endpoint.
+
+### Local delivery check
+
+With an isolated, automatically signed-in demo running and the local model
+deployed, run `python3 demo/check_stack.py`. Use `--web-port` and `--smtp-port`
+for nondefault loopback ports. This leaves one identifiable fictional reading
+room notice in the demo mailbox and indices per run. It waits for the exact
+body digest in keyword, semantic and hybrid search, checks the revision across
+modes, then compares the reader's raw text byte for byte. The script uses
+the standard library and the same SMTP helper as the demo. A restricted
+station assignment or an inbox without active IMAP intake will prevent the
+notice from appearing. Use a separate demo instance for this check.
