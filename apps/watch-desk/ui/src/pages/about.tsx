@@ -1,4 +1,7 @@
 import type { RouteMeta } from "../route-registry";
+import deskLicense from "../../../LICENSE" with { type: "file" };
+import symbolLicense from "../../../docs/licenses/milsymbol.md" with { type: "file" };
+import mapLicense from "../assets/maps/LICENSE.txt" with { type: "file" };
 import patch from "../assets/otis/otis-logo.png";
 import plexLicense from "../assets/fonts/ibm-plex-mono/LICENSE.txt" with { type: "file" };
 
@@ -28,7 +31,14 @@ export default function About() {
           comes next.
         </p>
         <p>
-          Operational readouts use IBM Plex Mono. <a href={plexLicense}>Font license</a>
+          <a href={deskLicense} download="watch-desk-license.txt">
+            Watch Desk license
+          </a>{" "}
+          · <a href={plexLicense}>IBM Plex Mono license</a> ·{" "}
+          <a href={mapLicense}>Map data license</a> ·{" "}
+          <a href={symbolLicense} download="symbol-attribution.md">
+            Symbol attribution
+          </a>
         </p>
       </div>
     </section>

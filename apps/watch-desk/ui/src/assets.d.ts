@@ -10,3 +10,13 @@ declare module "*.txt" {
   const url: string;
   export default url;
 }
+
+declare module "*/LICENSE" {
+  const url: string;
+  export default url;
+}
+
+declare module "*.md" {
+  const url: string;
+  export default url;
+}

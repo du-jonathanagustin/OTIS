@@ -16,6 +16,8 @@ RUN bun scripts/portable-lock.ts /tmp/ark-toolchain-original.lock /opt/ark-toolc
     && cd /opt/ark-toolchain && bun install --frozen-lockfile
 COPY ark ./ark
 COPY ui ./ui
+COPY LICENSE ./LICENSE
+COPY docs/licenses/milsymbol.md ./docs/licenses/milsymbol.md
 COPY scripts/bind-tools.ts ./scripts/bind-tools.ts
 # Protected builders resolve their tools from ark/node_modules. Keep the
 # framework and lockfiles unchanged; no installed Ark CLI is needed to package.
