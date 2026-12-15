@@ -62,3 +62,12 @@ Adapted from [upstream PR 24](https://github.com/fleethacker/OTIS/pull/24)
 at `4d87446`. The port uses current scope and placement fields, preserves
 the existing server and proxy body limit, and leaves the source classification
 untouched.
+
+## Local acceptance test
+
+From a source checkout run `python3 demo/check_calendar.py` with the demo
+auto-role enabled. Pass `--web-port` or `--viewer-port` for non-default
+loopback ports. The standard-library test checks the viewer, verifies
+that it rejects PROPFIND, creates one synthetic event, and replaces it with
+the same UID. It checks the actual calendar feed after each write. The final
+event remains visible in the disposable calendar. No test image is required.
