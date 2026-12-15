@@ -4,6 +4,7 @@
 import argparse
 import hashlib
 import json
+import sys
 import time
 import urllib.request
 import uuid
@@ -46,11 +47,12 @@ def verify(args):
         try:
             result = api("/api/v1/messages/search", {"mode": mode, "query": marker + " reading room"})
         except HTTPError as error:
-            # Concurrent verification can fill the bounded inference pool. Retry
-            # this read until the original deadline without redelivering mail.
-            if error.code != 429:
+            # A pending embedding can temporarily interrupt model-backed reads.
+            # Keep the original deadline and never repeat the SMTP delivery.
+            if error.code != 429 and not (error.code == 503 and mode in ("semantic", "hybrid")):
                 raise
             error.close()
+            print(f"Retrying {mode} search after HTTP {error.code}", file=sys.stderr)
             time.sleep(1)
             continue
         matches = [row["sourceMessageId"] for row in result["messages"]

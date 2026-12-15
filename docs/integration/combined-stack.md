@@ -188,3 +188,9 @@ modes, then compares the reader's raw text byte for byte. The script uses
 the standard library and the same SMTP helper as the demo. A restricted
 station assignment or an inbox without active IMAP intake will prevent the
 notice from appearing. Use a separate demo instance for this check.
+
+The check retries a rate-limited search (HTTP 429) and a temporarily
+unavailable semantic or hybrid search (HTTP 503) within the original
+deadline. Retries go to standard error. The script sends the message
+once. Run `python3 -Werror -m unittest discover -s demo` to exercise
+recovery, timeout and immediate failure without a live mailbox.
