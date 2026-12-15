@@ -55,7 +55,8 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["publicationReady", "modelReady"],
-      "properties": {"publicationReady": {"type": "boolean"}, "modelReady": {"type": "boolean"}}
+      "properties": {"publicationReady": {"type": "boolean"}, "modelReady": {"type": "boolean"}},
+      "x-rust": true
     },
     "Roles": {
       "type": "object",

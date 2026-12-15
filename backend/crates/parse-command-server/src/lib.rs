@@ -8,6 +8,7 @@ pub mod changes;
 pub mod commands;
 pub mod config;
 pub mod context_metadata;
+pub mod contracts_generated;
 pub mod error;
 pub mod http;
 pub mod lifecycle;

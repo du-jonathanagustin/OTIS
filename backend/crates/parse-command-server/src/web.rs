@@ -2,6 +2,7 @@ use crate::{
     Error, Result,
     api::{App, session_token},
     auth::return_path,
+    contracts_generated::CommonReady,
 };
 use axum::{
     Json,
@@ -233,18 +234,18 @@ pub fn shift_return(value: &str) -> String {
     format!("/shift?{}", url.query().unwrap_or(""))
 }
 
-pub async fn ready(State(app): State<Arc<App>>) -> (axum::http::StatusCode, Json<Value>) {
+pub async fn ready(State(app): State<Arc<App>>) -> (axum::http::StatusCode, Json<CommonReady>) {
     use std::sync::atomic::Ordering;
-    let ready =
-        app.status.ready.load(Ordering::Relaxed) && app.status.model.load(Ordering::Relaxed);
+    let status = CommonReady {
+        publication_ready: app.status.ready.load(Ordering::Relaxed),
+        model_ready: app.status.model.load(Ordering::Relaxed),
+    };
     (
-        if ready {
+        if status.publication_ready && status.model_ready {
             axum::http::StatusCode::OK
         } else {
             axum::http::StatusCode::SERVICE_UNAVAILABLE
         },
-        Json(
-            json!({"publicationReady": app.status.ready.load(Ordering::Relaxed), "modelReady": app.status.model.load(Ordering::Relaxed)}),
-        ),
+        Json(status),
     )
 }

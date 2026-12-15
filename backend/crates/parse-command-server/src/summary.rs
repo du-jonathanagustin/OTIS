@@ -1,4 +1,5 @@
 //! Enrichment is stored separately so canonical republishes cannot lose it.
+use crate::contracts_generated::{SummaryPending, SummaryRequest, SummaryStored};
 use crate::{
     Error, Result,
     api::App,
@@ -14,7 +15,6 @@ use parse_command_application::summary::{
     self, MAX_ATTEMPTS, Model, Outcome, Output, PROMPT, Source,
 };
 use parse_command_state::{Document, Record, epoch};
-use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{
     sync::{
@@ -29,14 +29,6 @@ const INSTRUCTION: &str = "Summarize only the supplied document in one or two sh
 
 fn generation(ai: &Ai) -> String {
     token_hash(&format!("{}\0{}\0{PROMPT}", ai.endpoint, ai.model))
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Request {
-    key: String,
-    #[serde(default)]
-    generate: bool,
 }
 
 fn state(old: Option<&Document>, generation: &str) -> &'static str {
@@ -59,7 +51,11 @@ async fn queue(app: &App, key: &str, ai: &Ai, retry: bool) -> Result<Value> {
     let mut row = Record::new(
         KIND,
         key,
-        json!({"model":ai.model,"prompt":PROMPT,"attempts":0}),
+        json!(SummaryPending {
+            model: ai.model.clone(),
+            prompt: PROMPT.into(),
+            attempts: 0
+        }),
     );
     row.source = key.to_owned();
     row.category = generation;
@@ -86,7 +82,7 @@ fn view(old: Option<&Document>, status: &str) -> Value {
 pub async fn handle(
     State(app): State<Arc<App>>,
     headers: HeaderMap,
-    Json(req): Json<Request>,
+    Json(req): Json<SummaryRequest>,
 ) -> Result<Json<Value>> {
     let identity = app.headers_identity(&headers).await?;
     split_key(&req.key)?;
@@ -213,9 +209,14 @@ async fn run_one(app: &App, ai: &Ai) -> Result<bool> {
     {
         Outcome::Ready(Output { text, truncated }) => {
             row.state = "ready".into();
-            row.payload["text"] = json!(text);
-            row.payload["truncated"] = json!(truncated);
-            row.payload["generatedAt"] = json!(now());
+            row.payload = json!(SummaryStored {
+                model: ai.model.clone(),
+                prompt: PROMPT.into(),
+                text,
+                truncated,
+                attempts,
+                generated_at: now(),
+            });
         }
         Outcome::Failed => row.state = "failed".into(),
         Outcome::RetryAfter(delay) => row.available = epoch() + delay,

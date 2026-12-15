@@ -2,19 +2,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { accountRequest } from "./session";
 
-interface Status {
-  status: "unconfigured" | "absent" | "stale" | "pending" | "ready" | "failed";
-  summary?: { text: string; model: string; generatedAt: string; truncated: boolean };
-}
+import type { SummaryRequest, SummaryResponse } from "../contracts.generated";
 
 export function MessageSummary({ source }: { source: string }) {
   const client = useQueryClient();
   const queryKey = ["reader-summary", source];
   const read = (generate: boolean, signal?: AbortSignal) =>
-    accountRequest<Status>("/api/v1/summary", {
+    accountRequest<SummaryResponse>("/api/v1/summary", {
       method: "POST",
       signal,
-      body: JSON.stringify({ key: source, generate }),
+      body: JSON.stringify({ key: source, generate } satisfies SummaryRequest),
     });
   const result = useQuery({
     queryKey,
@@ -43,7 +40,7 @@ export function MessageSummary({ source }: { source: string }) {
       </div>
     );
   }
-  const { status, summary } = result.data;
+  const { status } = result.data;
   if (status === "unconfigured") {
     return (
       <p className="text-xs mb-2">
@@ -55,7 +52,8 @@ export function MessageSummary({ source }: { source: string }) {
       </p>
     );
   }
-  if (status === "ready" && summary) {
+  if (status === "ready") {
+    const { summary } = result.data;
     return (
       <section
         aria-label="AI-generated summary"

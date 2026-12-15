@@ -85,3 +85,24 @@ python3 docs/tools/validate_samples.py --samples ../OPTASK_Messages/parsed
 ```
 
 Fixtures are deliberately outside Git. See their external README for load commands; index mapping bodies are in [docs/opensearch](../opensearch/README.md).
+
+## Generate application types
+
+```sh
+python3 docs/tools/generate_contracts.py
+python3 docs/tools/generate_contracts.py --check
+```
+
+The generator resolves local references and writes [TypeScript wire types](../../apps/watch-desk/ui/src/contracts.generated.ts)
+and [Rust adapter structs](../../backend/crates/parse-command-server/src/contracts_generated.rs).
+Use `HttpOperations["POST /api/v1/summary"]["input"]` and the corresponding
+`output` type at a UI boundary. The canonical Connect JSON shapes are distinct
+from the protobuf runtime's presence, timestamp and bigint types. Buf and Ark
+remain responsible for the actual RPC clients.
+
+Use `"x-rust": true` on a closed object when migrating a server adapter. The
+Rust generator intentionally fails on unsupported field shapes or missing
+optional-field defaults. Rust parser types still come from
+`backend/tools/generate_types.py`. Define behavioral ports and business rules
+in the application crate. The type generators model structure. Runtime
+checks still own bounds, conditional requirements, format and authorization.

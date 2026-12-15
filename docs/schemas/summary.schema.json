@@ -11,8 +11,9 @@
       "required": ["key"],
       "properties": {
         "key": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}@[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
-        "generate": {"type": "boolean"}
-      }
+        "generate": {"type": "boolean", "default": false}
+      },
+      "x-rust": true
     },
     "Pending": {
       "type": "object",
@@ -22,7 +23,8 @@
         "model": {"type": "string", "minLength": 1},
         "prompt": {"type": "string", "minLength": 1},
         "attempts": {"type": "integer", "minimum": 0, "maximum": 3}
-      }
+      },
+      "x-rust": true
     },
     "Stored": {
       "type": "object",
@@ -35,7 +37,8 @@
         "text": {"type": "string", "maxLength": 4096, "minLength": 1},
         "generatedAt": {"type": "string", "format": "date-time"},
         "truncated": {"type": "boolean"}
-      }
+      },
+      "x-rust": true
     },
     "Response": {
       "oneOf": [
