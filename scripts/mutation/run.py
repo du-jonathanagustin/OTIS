@@ -89,6 +89,11 @@ def campaign(opts):
             return
     env = {k: v for k, v in os.environ.items() if k in
            ("HOME", "PATH", "LANG", "LC_ALL", "TZ", "SSL_CERT_FILE")}
+    if opts.mode == "rust":
+        # Architecture tests invoke offline Cargo from the pinned Rust image.
+        for key in ("CARGO_HOME", "RUSTUP_HOME"):
+            if key in os.environ:
+                env[key] = os.environ[key]
     env["PYTHONPATH"] = os.pathsep.join(map(str, [root, root / "deploy/uds/tools"]))
     base = list(suites(root, opts.mode, target))
     tests = list(rust_cases(base, env, integration=False)) if opts.isolate_failures else base.copy()
