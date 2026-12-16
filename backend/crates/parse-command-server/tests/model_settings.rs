@@ -1,0 +1,229 @@
+//! Check model configuration and discovery against synthetic endpoints only.
+use axum::{
+    Router,
+    body::Bytes,
+    extract::OriginalUri,
+    http::{HeaderMap, StatusCode},
+    routing::get,
+};
+use parse_command_server::{
+    api::role_identity,
+    settings::{self, Ai, Request, Settings},
+};
+use serde_json::json;
+use std::{
+    env,
+    process::Command,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
+mod support;
+
+const KEY: &str = "PARSE_COMMAND_AI_SECRET_TEST_1";
+const ENDPOINTS: &str = "PARSE_COMMAND_AI_ENDPOINTS";
+const REFS: &str = "PARSE_COMMAND_AI_SECRET_REFS";
+
+fn child(name: &str) -> Command {
+    let mut cmd = Command::new(env::current_exe().unwrap());
+    cmd.args(["--exact", name, "--nocapture"]);
+    for (key, _) in env::vars_os() {
+        if key.to_string_lossy().starts_with("PARSE_COMMAND_AI_") {
+            cmd.env_remove(key);
+        }
+    }
+    cmd
+}
+
+fn configured(endpoint: &str, reference: &str) -> Settings {
+    Settings {
+        ai: Some(Ai {
+            endpoint: endpoint.into(),
+            model: "demo-model".into(),
+            secret_ref: reference.into(),
+        }),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn deployment_controls_endpoint_and_credential_selection() {
+    const CASE: &str = "OTIS_TEST_MODEL_SETTINGS";
+    if let Ok(case) = env::var(CASE) {
+        let endpoint = env::var("OTIS_TEST_MODEL_URL").unwrap();
+        let reference = env::var("OTIS_TEST_MODEL_REF").unwrap();
+        let result = configured(&endpoint, &reference).validate();
+        if case == "ok" {
+            result.unwrap();
+        } else {
+            assert_eq!(result.unwrap_err().code, case);
+        }
+        return;
+    }
+    let check = |url: &str,
+                 approved: &str,
+                 reference: &str,
+                 refs: &str,
+                 value: Option<&str>,
+                 expected: &str| {
+        let mut cmd = child("deployment_controls_endpoint_and_credential_selection");
+        cmd.env(CASE, expected)
+            .env("OTIS_TEST_MODEL_URL", url)
+            .env("OTIS_TEST_MODEL_REF", reference)
+            .env(ENDPOINTS, approved)
+            .env(REFS, refs);
+        if let Some(value) = value {
+            cmd.env(KEY, value);
+        }
+        assert!(
+            cmd.status().unwrap().success(),
+            "model settings case {expected}"
+        );
+    };
+    let base = "https://model.test/v1";
+    check(base, " https://model.test/v1/ , ", "", "", None, "ok");
+    check(
+        base,
+        "https://other.test/v1",
+        "",
+        "",
+        None,
+        "invalid_argument",
+    );
+    for url in [
+        "https://model.test/?key=x",
+        "https://model.test/#fragment",
+        "https://user@model.test/",
+        "file:///tmp/model",
+    ] {
+        check(url, url, "", "", None, "invalid_argument");
+    }
+    for len in [512, 513] {
+        let url = format!("{base}{}", "a".repeat(len - base.len()));
+        check(
+            &url,
+            &url,
+            "",
+            "",
+            None,
+            if len == 512 { "ok" } else { "invalid_argument" },
+        );
+    }
+    check(
+        base,
+        base,
+        KEY,
+        &format!(" {KEY} "),
+        Some(&"x".repeat(8192)),
+        "ok",
+    );
+    check(
+        base,
+        base,
+        KEY,
+        "PARSE_COMMAND_AI_SECRET_OTHER",
+        Some("example"),
+        "invalid_argument",
+    );
+    for id in ["PARSE_COMMAND_AI_SECRET_lower", "OTHER"] {
+        check(base, base, id, id, None, "invalid_argument");
+    }
+    for value in [
+        None,
+        Some(""),
+        Some("test\n"),
+        Some("test\r"),
+        Some("x".repeat(8193).as_str()),
+    ] {
+        check(base, base, KEY, KEY, value, "failed_precondition");
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn discovery_checks_model_status_and_size_without_exposing_credentials() {
+    const CASE: &str = "OTIS_TEST_MODEL_DISCOVERY";
+    if let Ok(endpoint) = env::var(CASE) {
+        let app = support::app().await;
+        let store = &app.private.state;
+        let admin = role_identity("admin").unwrap();
+        let viewer = role_identity("viewer").unwrap();
+        let (_, doc) = settings::shared(store).await.unwrap();
+        let saved = settings::execute(
+            &app,
+            &admin,
+            "update",
+            Request {
+                settings: Some(configured(&endpoint, KEY)),
+                revision: Some(settings::revision(&doc)),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert!(!saved.to_string().contains("fixture-credential"));
+        let read = settings::execute(&app, &viewer, "get", Request::default())
+            .await
+            .unwrap();
+        assert!(read["settings"]["ai"].is_null());
+        assert_eq!(read["revision"], saved["revision"]);
+        let discover = || settings::execute(&app, &admin, "test-ai", Request::default());
+        assert_eq!(discover().await.unwrap(), json!({"connected":true}));
+        for expected in [
+            "resource_exhausted",
+            "unavailable",
+            "failed_precondition",
+            "unavailable",
+        ] {
+            assert_eq!(discover().await.unwrap_err().code, expected);
+        }
+        support::cleanup(store).await;
+        return;
+    }
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}/v1", listener.local_addr().unwrap());
+    let calls = Arc::new(AtomicUsize::new(0));
+    let count = calls.clone();
+    let route = get(
+        move |OriginalUri(uri): OriginalUri, headers: HeaderMap, body: Bytes| {
+            let n = count.fetch_add(1, Ordering::SeqCst);
+            async move {
+                assert!(uri.query().is_none() && body.is_empty());
+                assert_eq!(headers["authorization"], "Bearer fixture-credential");
+                let valid = r#"{"data":[{"id":"other"},{"id":"demo-model"}]}"#;
+                match n {
+                    0 | 1 => (
+                        StatusCode::OK,
+                        valid.to_owned() + &" ".repeat(262_144 + n - valid.len()),
+                    ),
+                    2 => (StatusCode::SERVICE_UNAVAILABLE, valid.into()),
+                    3 => (StatusCode::OK, r#"{"data":[{"id":"other"}]}"#.into()),
+                    4 => (StatusCode::OK, "invalid JSON".into()),
+                    _ => panic!("unexpected model request"),
+                }
+            }
+        },
+    );
+    let server = tokio::spawn(async move {
+        axum::serve(listener, Router::new().route("/v1/models", route))
+            .await
+            .unwrap();
+    });
+    let status = tokio::task::spawn_blocking(move || {
+        child("discovery_checks_model_status_and_size_without_exposing_credentials")
+            .arg("--ignored")
+            .env(CASE, &endpoint)
+            .env(ENDPOINTS, &endpoint)
+            .env(REFS, KEY)
+            .env(KEY, "fixture-credential")
+            .status()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    server.abort();
+    assert!(status.success());
+    assert_eq!(calls.load(Ordering::SeqCst), 5);
+}
