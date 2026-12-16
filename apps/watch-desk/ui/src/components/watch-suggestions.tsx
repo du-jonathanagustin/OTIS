@@ -1,7 +1,7 @@
 import { hasText } from "./text-value";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { hashKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { messageHref } from "./calendar-links";
 import { useSettingsReadScope, settingsRequest, type SettingsReply } from "./settings-data";
 
@@ -60,17 +60,35 @@ function SuggestionList({
   dirty,
   onSaved,
 }: WatchSuggestionsProps & { scope: string }) {
-  const mounted = useRef(false);
-  useLayoutEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
+  const client = useQueryClient();
+  const access = useRef({ generation: 0 });
+  const queryKey = ["settings", "suggestions", scope];
+  const queryHash = hashKey(queryKey);
+  useLayoutEffect(() => {
+    const owner = access.current;
+    // settingsRequest replaces the exact denied snapshot with null before
+    // throwing. Observe that write even if recovery is batched with denial.
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
+      if (
+        event.type === "updated" &&
+        event.query.queryHash === queryHash &&
+        event.action.type === "success" &&
+        event.action.data === null
+      ) {
+        owner.generation++;
+        setPending(false);
+        setFailure("");
+      }
+    });
+    return () => {
+      owner.generation++;
+      unsubscribe();
+    };
+  }, [client, queryHash]);
   const query = useQuery({
-    queryKey: ["settings", "suggestions", scope],
+    queryKey,
     queryFn: async (context) => {
       const reply = await settingsRequest<SuggestionsReply>("suggestions", {}, context);
       if (!Array.isArray(reply.suggestions)) {
@@ -85,19 +103,26 @@ function SuggestionList({
     if (query.isError || pending || dirty || !hasText(revision)) {
       return;
     }
+    const owner = access.current;
+    const generation = owner.generation;
+    const currentAction = () => owner.generation === generation;
     setPending(true);
     setFailure("");
     try {
       const saved = await settingsRequest<SettingsReply>(operation, { suggestion, revision });
-      if (!mounted.current) {
+      if (!currentAction()) {
         return;
       }
       onSaved(saved);
       await query.refetch();
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : "Could not save. Retry.");
+      if (currentAction()) {
+        setFailure(error instanceof Error ? error.message : "Could not save. Retry.");
+      }
     } finally {
-      setPending(false);
+      if (currentAction()) {
+        setPending(false);
+      }
     }
   }
   const data = query.data;
