@@ -15,6 +15,11 @@ const result = await Bun.build({
               path: new URL("../../src/components/source-data.ts", import.meta.url).pathname,
             };
         });
+        // The real session module imports timezone validation, outside this fixture.
+        build.onResolve({ filter: /^moment-timezone$/ }, ({ importer }) => {
+          if (importer.endsWith("/components/session.tsx"))
+            return { path: import.meta.dir + "/page-boundaries.tsx" };
+        });
         const boundaries = new Set([
           "moment-timezone",
           "calendar-time",
@@ -46,15 +51,11 @@ const result = await Bun.build({
         build.onResolve(
           {
             filter:
-              /^(\.\/(source-data|session|session-access|contract-request|settings-data)|@defense-unicorns\/ark-ui)$/,
+              /^(\.\/(source-data|session|session-access|settings-data)|@defense-unicorns\/ark-ui)$/,
           },
-          ({ path }) => ({ path, namespace: "synthetic" }),
+          // One module instance keeps exception identity across the aliases.
+          () => ({ path: import.meta.dir + "/services.ts" }),
         );
-        build.onLoad({ filter: /.*/, namespace: "synthetic" }, async () => ({
-          contents: await Bun.file(import.meta.dir + "/services.ts").text(),
-          loader: "ts",
-          resolveDir: import.meta.dir,
-        }));
       },
     },
   ],
