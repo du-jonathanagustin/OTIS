@@ -10,6 +10,28 @@ import release
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_go_module_archives_must_appear_at_their_own_manifest(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "backend").mkdir()
+            (root / "backend/Cargo.lock").write_text("package = []")
+            for name in ["app", "library"]:
+                (root / name).mkdir()
+                (root / name / "go.mod").write_text(f"module example.test/{name}\n")
+                (root / name / "go.sum").write_text(
+                    "example.test/indirect v1.0.0/go.mod h1:manifest\n"
+                    "example.test/shared v2.0.0+incompatible h1:archive\n")
+            locations = [{"name": "syft:location:0:path", "value": "/app/go.mod"}]
+            row = {"purl": "pkg:golang/example.test/shared@v2.0.0%2Bincompatible",
+                   "properties": locations}
+            with self.assertRaisesRegex(ValueError, r"/library/go.mod: pkg:golang/example.test/shared@v2"):
+                release.check_lockfiles(root, [row])
+            locations.append({"name": "syft:location:1:path", "value": "/library/go.mod"})
+            release.check_lockfiles(root, [row])
+            row["purl"] = "pkg:golang/example.test/shared@v2.0.1"
+            with self.assertRaisesRegex(ValueError, r"v2\.0\.0\+incompatible"):
+                release.check_lockfiles(root, [row])
+
     def test_cargo_requires_registry_versions_and_preserves_build_metadata(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

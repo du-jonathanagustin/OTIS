@@ -1185,10 +1185,15 @@ impl Filters {
                         || ["effective_at", "sail_arrival_at", "sail_departure_at"]
                             .iter()
                             .any(|field| {
-                                fact[*field].as_str().is_some_and(|at| {
-                                    from.as_ref().is_none_or(|from| at >= from.as_str())
-                                        && to.as_ref().is_none_or(|to| at < to.as_str())
-                                })
+                                // Source records preserve precision. Compare at the same
+                                // UTC precision as the bounds, including whole seconds.
+                                fact[*field]
+                                    .as_str()
+                                    .and_then(|at| timestamp(at).ok())
+                                    .is_some_and(|at| {
+                                        from.as_ref().is_none_or(|from| &at >= from)
+                                            && to.as_ref().is_none_or(|to| &at < to)
+                                    })
                             });
                     selected("action", &self.movement_actions)
                         && selected("activity", &self.movement_activities)
@@ -1276,3 +1281,6 @@ pub async fn status(State(app): State<Arc<App>>, headers: HeaderMap) -> Result<J
     app.headers_identity(&headers).await?;
     Ok(Json(app.source_status().await?))
 }
+
+#[cfg(test)]
+mod tests;
