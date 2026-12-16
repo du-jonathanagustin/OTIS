@@ -7,6 +7,7 @@ import { AppearancePreferences } from "./appearance-preferences";
 import {
   settingsRequest,
   useSettings,
+  useSettingsReadScope,
   type CommandSettings,
   type SettingsReply,
 } from "./settings-data";
@@ -68,12 +69,23 @@ export function SettingsContent({
   const client = useQueryClient();
   const roster = useCommands();
   const admin = role === "admin";
+  const scope = useSettingsReadScope();
   const options = useQuery({
-    queryKey: ["settings", "options"],
-    queryFn: () => settingsRequest<Options>("options"),
+    queryKey: ["settings", "options", scope],
+    queryFn: (context) => settingsRequest<Options>("options", {}, context),
     enabled: admin && active,
     retry: false,
   });
+  // Saved and edited form values are independent of the optional catalog.
+  const available = active && admin ? options.data : undefined;
+  const endpoints = new Set(available?.aiEndpoints);
+  const references = new Set(available?.secretRefs);
+  if (form?.ai && form.ai.endpoint !== "") {
+    endpoints.add(form.ai.endpoint);
+  }
+  if (form?.ai && form.ai.secretRef !== "") {
+    references.add(form.ai.secretRef);
+  }
   const dirty = zone !== timezone || JSON.stringify(form) !== JSON.stringify(shared?.settings);
   useEffect(() => {
     if (!dirty) {
@@ -219,7 +231,7 @@ export function SettingsContent({
                 }
               >
                 {form.commandIds.length === 0 && <option value="">Not set</option>}
-                {[...new Set([...form.commandIds, ...(options.data?.commands ?? [])])].map((v) => (
+                {[...new Set([...form.commandIds, ...(available?.commands ?? [])])].map((v) => (
                   <option key={v} value={v}>
                     {commandName(`unit:${v}`, roster.data?.commands ?? [])}
                   </option>
@@ -265,7 +277,7 @@ export function SettingsContent({
             <div className="settings-command-list" role="group" aria-label="Calendar commands">
               <span>Calendar commands</span>
               <div className="settings-command-choices">
-                {[...new Set([...(options.data?.commands ?? []), ...form.commandIds])].map((id) => (
+                {[...new Set([...(available?.commands ?? []), ...form.commandIds])].map((id) => (
                   <label key={id}>
                     <input
                       type="checkbox"
@@ -286,7 +298,7 @@ export function SettingsContent({
                     </span>
                   </label>
                 ))}
-                {!((options.data?.commands.length ?? 0) > 0) && form.commandIds.length === 0 && (
+                {!((available?.commands.length ?? 0) > 0) && form.commandIds.length === 0 && (
                   <small>No commands available.</small>
                 )}
               </div>
@@ -398,6 +410,11 @@ export function SettingsContent({
             void run(saveCommand, "Saved");
           }}
         >
+          {options.isError && (
+            <Notice tone="error" role="alert">
+              Connection options unavailable. Current form values are shown.
+            </Notice>
+          )}
           <label>
             Connection
             <SelectInput
@@ -417,7 +434,7 @@ export function SettingsContent({
               }
             >
               <option value="">Not configured</option>
-              {options.data?.aiEndpoints.map((v) => (
+              {[...endpoints].map((v) => (
                 <option key={v}>{v}</option>
               ))}
             </SelectInput>
@@ -450,7 +467,7 @@ export function SettingsContent({
                   }}
                 >
                   <option value="">None</option>
-                  {options.data?.secretRefs.map((v) => (
+                  {[...references].map((v) => (
                     <option key={v}>{v}</option>
                   ))}
                 </SelectInput>
