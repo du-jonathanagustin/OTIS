@@ -12,6 +12,8 @@ message ICD and stored counter format are unchanged.
 
 ### Fixes
 
+- Timeline and search filters compare timestamps at the same UTC precision.
+  Whole-second records now match the correct side of a fractional cutoff.
 - Legacy routing migration rejects partial scans, repeated cursors and failed
   shard refreshes before creating a routing policy.
 - State migration checks both destinations before importing records and requires
