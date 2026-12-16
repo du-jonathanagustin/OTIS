@@ -1,7 +1,7 @@
 {
   "architecture": "arm64",
-  "uds_cli": "0.38.0",
-  "embedded_zarf": "0.86.0",
+  "uds_cli": "0.43.0",
+  "embedded_zarf": "1.1.0",
   "uds_core": "1.14.3",
   "uds_k3d": "0.21.0-airgap",
   "kubernetes_image": "ghcr.io/defenseunicorns/uds-k3d/k3s:v1.36.4-k3s1",
