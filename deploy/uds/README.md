@@ -144,14 +144,10 @@ done
 find "$evidence" -type f -name '*.json'
 ```
 
-To inspect the inventories inside the combined bundle, run the following
-from the same shell. The UDS CLI writes the extracted reports in the working
-directory. Use an absolute bundle path.
-
-```sh
-bundle=$(realpath "$RELEASE"/uds-bundle-parse-command-arm64-*.tar.zst)
-(cd "$evidence" && uds inspect "$bundle" --architecture arm64 --sbom --extract)
-```
+With UDS CLI 0.43.0, `uds inspect --sbom --extract` on the combined
+bundle warned that no SBOMs were found in a local v1beta1 build.
+Use the package inspection above and retain the package archives alongside
+the bundle for evidence. Extraction alone does not verify signatures.
 
 Hand over the exact release checksums, image digests, package inventories,
 build instructions, scan results, findings and their disposition together.
