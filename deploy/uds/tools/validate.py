@@ -85,9 +85,11 @@ def inputs(config):
     for field in ('legacyStorage', 'requireStateMigration', 'requireStationAssignment'):
         if type(server.get(field, False)) is not bool:
             raise ValueError(field + ' must be a boolean')
-    for name in (common.get('clientSecretName', 'parse-command-oidc-client'), server.get('ssoSecret', 'parse-command-sso')):
-        if not isinstance(name, str) or not re.fullmatch(r'[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?', name):
-            raise ValueError('native OIDC requires valid Secret names')
+    for name in (common.get('clientSecretName', 'parse-command-oidc-client'),
+                 server.get('ssoSecret', 'parse-command-sso'), server.get('imapSecret', 'parse-command-imap')):
+        if (not isinstance(name, str) or len(name) > 253
+                or not all(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]*[a-z0-9])?', part) for part in name.split('.'))):
+            raise ValueError('native OIDC and IMAP require valid Secret names')
     if common.get('clientSecretName', 'parse-command-oidc-client') in {
         server.get('ssoSecret', 'parse-command-sso'), server.get('imapSecret', 'parse-command-imap')
     }:
@@ -102,11 +104,7 @@ def required_secrets(shared):
             (server.get('imapSecret', 'parse-command-imap'), ['password', 'ca.crt'])]
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--config', type=Path, default=HERE / 'uds-config.example.yaml')
-    args = parser.parse_args()
-    shared = inputs(load_config(args.config))
+def render(shared):
     documents = []
     fake = '127.0.0.1:5119/parse-command/validation@sha256:' + 'a' * 64
     with tempfile.TemporaryDirectory(prefix='parse-command-helm-') as directory:
@@ -120,44 +118,121 @@ def main():
             if name == 'config':
                 continue
             subprocess.run(['uds', 'zarf', 'dev', 'lint', str(HERE / 'packages' / name), '--architecture', 'arm64', '--set', 'VERSION=0.1.0-validation', '--set', 'NAMESPACE=' + shared['NAMESPACE'], '--set', key + '_IMAGE=' + fake, '--set', 'BOOTSTRAP_IMAGE=' + fake], check=True)
-    documents = [d for d in documents if d]
+    return [d for d in documents if d]
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def validate_storage(shared, documents):
     pvcs = [d for d in documents if d['kind'] == 'PersistentVolumeClaim']
-    expected_pvcs = set() if shared.get('SEARCH', {}).get('storage', {}).get('existingClaim') else {'parse-command-search'}
+    expected = set() if shared.get('SEARCH', {}).get('storage', {}).get('existingClaim') else {'parse-command-search'}
     if shared['SERVER'].get('legacyStorage', False):
-        expected_pvcs |= {'parse-command-' + name for name in ('custody', 'private') if not shared['SERVER'].get(name, {}).get('existingClaim')}
-    assert {p['metadata']['name'] for p in pvcs} == expected_pvcs
-    assert all(p['metadata']['annotations']['helm.sh/resource-policy'] == 'keep' for p in pvcs)
+        expected.update('parse-command-' + name for name in ('custody', 'private')
+                        if not shared['SERVER'].get(name, {}).get('existingClaim'))
+    require(sorted(p['metadata']['name'] for p in pvcs) == sorted(expected), 'Unexpected storage claims')
+    for claim in pvcs:
+        require(claim['metadata'].get('annotations', {}).get('helm.sh/resource-policy') == 'keep',
+                'Storage claims must be retained on uninstall')
+
+
+def validate_workloads(documents):
     workloads = [d for d in documents if d['kind'] in ('Deployment', 'StatefulSet', 'Job')]
+    pods = {}
     for workload in workloads:
-        pod = workload['spec']['template']['spec']
-        assert pod['nodeSelector']['kubernetes.io/arch'] == 'arm64'
-        assert pod['automountServiceAccountToken'] is False
-        assert pod['securityContext']['runAsNonRoot']
-        for container in pod['containers']:
-            security = container['securityContext']
-            assert security['allowPrivilegeEscalation'] is False and security['capabilities']['drop'] == ['ALL']
-    package = next(d for d in documents if d['kind'] == 'Package')
-    sso = package['spec']['sso'][0]
-    assert 'enableAuthserviceSelector' not in sso
-    assert sso['redirectUris'] == ['https://' + shared['COMMON']['host'] + '.' + shared['COMMON']['domain'] + '/auth/callback']
-    assert sso['secretConfig']['name'] == shared['COMMON'].get('clientSecretName', 'parse-command-oidc-client')
-    server = next(w for w in workloads if w['metadata']['name'] == 'parse-command-server')
-    environment = {v['name']: v.get('value') for v in server['spec']['template']['spec']['containers'][0]['env']}
-    assert environment['PARSE_COMMAND_AUTH_MODE'] == 'oidc'
-    assert environment['PARSE_COMMAND_DEPLOYMENT_PROFILE'] == 'uds'
-    assert environment['PARSE_COMMAND_SEARCH_SECURITY_POLICY'] == 'uds_mesh_mtls'
-    assert environment['PARSE_COMMAND_REQUIRE_STATION_ASSIGNMENT'] == str(shared['SERVER'].get('requireStationAssignment', False)).lower()
-    assert environment['PARSE_COMMAND_REQUIRE_STATE_MIGRATION'] == str(shared['SERVER'].get('requireStateMigration', False)).lower()
-    assert set((environment['PARSE_COMMAND_ADMIN_GROUP'], environment['PARSE_COMMAND_VIEWER_GROUP'])) == set(sso['groups']['anyOf'])
-    assert 'PARSE_COMMAND_PRIVATE_DB' not in environment
-    pod = server['spec']['template']['spec']
-    assert not any('persistentVolumeClaim' in volume for volume in pod['volumes'])
-    assert any(v.get('secret', {}).get('secretName') == shared['SERVER'].get('ssoSecret', 'parse-command-sso') for v in pod['volumes'])
-    assert any(r.get('remoteNamespace') == shared['COMMON'].get('idpNamespace', 'istio-tenant-gateway') and r.get('port') == shared['COMMON'].get('idpPort', 8443) for r in package['spec']['network']['allow'])
-    assert len(package['spec']['network']['expose']) == 1
-    assert package['spec']['network']['expose'][0]['service'] == 'web'
-    assert not any(r.get('remoteGenerated') == 'Anywhere' for r in package['spec']['network']['allow'])
-    assert any(d['kind'] == 'PeerAuthentication' and d['spec']['mtls']['mode'] == 'STRICT' for d in documents)
+        template = workload['spec']['template']
+        app = template['metadata']['labels']['app']
+        pod = template['spec']
+        require(app not in pods, f'Duplicate workload for {app}')
+        pods[app] = pod
+        require(pod.get('serviceAccountName') == app, f'Unexpected service account for {app}')
+        require(pod['nodeSelector'].get('kubernetes.io/arch') == 'arm64', f'{app} must select ARM64 nodes')
+        require(pod.get('automountServiceAccountToken') is False, f'{app} must disable token automount')
+        require(pod['securityContext'].get('runAsNonRoot') is True, f'{app} must run as non-root')
+        require(pod['containers'], f'No containers in {app}')
+        for container in [*pod['containers'], *pod.get('initContainers', [])]:
+            security = container.get('securityContext', {})
+            require(security.get('allowPrivilegeEscalation') is False, f'{app} permits privilege escalation')
+            capabilities = security.get('capabilities', {})
+            require(capabilities.get('drop') == ['ALL'] and not capabilities.get('add'),
+                    f'{app} must drop all capabilities')
+    require(set(pods) == {'parse-command-' + name for name in ('search', 'bootstrap', 'server', 'ui')},
+            'Expected search, bootstrap, server and UI workloads')
+    return pods['parse-command-server']
+
+
+def validate_identity(shared, package, pod):
+    common, server = shared['COMMON'], shared['SERVER']
+    require(len(package['sso']) == 1, 'Expected a single SSO client')
+    sso = package['sso'][0]
+    origin = 'https://' + common['host'] + '.' + common['domain']
+    require('enableAuthserviceSelector' not in sso, 'Authservice is incompatible with native OIDC')
+    require(sso['redirectUris'] == [origin + '/auth/callback'] and sso['webOrigins'] == [origin],
+            'Unexpected OIDC redirect or web origin')
+    client_secret = common.get('clientSecretName', 'parse-command-oidc-client')
+    require(sso['secretConfig']['name'] == client_secret, 'Unexpected OIDC client Secret')
+    client_id = common.get('clientId', 'parse-command')
+    require(sso['clientId'] == client_id, 'Unexpected OIDC client ID')
+    expected = {
+        'AUTH_MODE': 'oidc',
+        'DEPLOYMENT_PROFILE': 'uds',
+        'SEARCH_SECURITY_POLICY': 'uds_mesh_mtls',
+        'PUBLIC_URL': origin,
+        'OIDC_CLIENT_ID': client_id,
+        'ADMIN_GROUP': server.get('adminGroup', '/Parse Command/Admin'),
+        'VIEWER_GROUP': server.get('viewerGroup', '/Parse Command/Viewer'),
+        'REQUIRE_STATION_ASSIGNMENT': str(server.get('requireStationAssignment', False)).lower(),
+        'REQUIRE_STATE_MIGRATION': str(server.get('requireStateMigration', False)).lower(),
+    }
+    require(sorted(sso['groups']['anyOf']) == sorted([expected['ADMIN_GROUP'], expected['VIEWER_GROUP']]),
+            'SSO groups do not match the Admin and Viewer roles')
+    env = pod['containers'][0]['env']
+    values = {entry['name']: entry.get('value') for entry in env}
+    require(len(values) == len(env), 'Duplicate server environment variables')
+    for key, value in expected.items():
+        require(values.get('PARSE_COMMAND_' + key) == value, f'Unexpected server setting {key}')
+    require('PARSE_COMMAND_PRIVATE_DB' not in values, 'Local private database is unsupported')
+    require(not any('persistentVolumeClaim' in v for v in pod['volumes']), 'Server must use native state')
+    volumes = {v['name']: v.get('secret', {}).get('secretName') for v in pod['volumes']}
+    for name, secret in [('client', client_secret), ('sso', server.get('ssoSecret', 'parse-command-sso')),
+                         ('mail-ca', server.get('imapSecret', 'parse-command-imap'))]:
+        require(volumes.get(name) == secret, f'Unexpected {name} Secret mount')
+
+
+def validate_documents(shared, documents):
+    validate_storage(shared, documents)
+    pod = validate_workloads(documents)
+    packages = [d['spec'] for d in documents if d['kind'] == 'Package']
+    require(len(packages) == 1, 'Expected one UDS Package')
+    validate_identity(shared, packages[0], pod)
+    network = packages[0]['network']
+    common = shared['COMMON']
+    idp = {'direction': 'Egress', 'selector': {'app': 'parse-command-server'},
+           'remoteNamespace': common.get('idpNamespace', 'istio-tenant-gateway'),
+           'remoteSelector': common.get('idpSelector', {'app': 'tenant-ingressgateway'}),
+           'port': common.get('idpPort', 8443)}
+    require(idp in network['allow'], 'Missing scoped IdP egress')
+    require(len(network['expose']) == 1 and network['expose'][0]['service'] == 'web',
+            'Only the web service may be exposed')
+    require(not any(r.get('remoteGenerated') == 'Anywhere' for r in network['allow']),
+            'Unrestricted network access is forbidden')
+    peers = [d['spec'] for d in documents if d['kind'] == 'PeerAuthentication']
+    require(len(peers) == 1 and peers[0]['mtls']['mode'] == 'STRICT' and not peers[0].get('selector'),
+            'Expected namespace-wide STRICT mutual TLS')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--config', type=Path, default=HERE / 'uds-config.example.yaml')
+    args = parser.parse_args()
+    try:
+        shared = inputs(load_config(args.config))
+        documents = render(shared)
+        validate_documents(shared, documents)
+    except (KeyError, IndexError, TypeError, ValueError) as error:
+        parser.error(f'Invalid deployment configuration or manifest: {error}')
     print(f'Validated {len(documents)} rendered objects, retained search storage (optional legacy claims), four workload images, native OIDC, strict mesh policy, bounded mailbox inputs and three package definitions.')
 
 
