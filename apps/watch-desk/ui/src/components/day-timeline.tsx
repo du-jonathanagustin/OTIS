@@ -33,6 +33,7 @@ import { messageHref } from "./calendar-links";
 import { SessionVisibility } from "./session-visibility";
 import { useDisplayTime, civilDate, civilHour } from "./display-time";
 import moment from "moment-timezone";
+import { UNASSIGNED } from "./ship-calendars";
 import { commandColor, commandKeys, commandName, type Command } from "./command-roster";
 import { OptaskIcon } from "./optask-icons";
 import { structuredPayload } from "./structured-message-format";
@@ -115,6 +116,29 @@ function sourceType(message: MessageRecord) {
 function eventKey(row: ScheduleEntry) {
   return `${row.message?.sourceMessageId ?? "local-plan"}#${row.event.sourceEventId ?? String(row.event.id)}${hasText(row.resourceId) ? `:${row.resourceId}` : ""}`;
 }
+
+function showsAssignmentReview(row: ScheduleEntry) {
+  return (
+    row.resourceId === undefined &&
+    !row.commandIds?.length &&
+    !(row.sourceType === "MOVEREP" && row.reviewRequired === true)
+  );
+}
+
+function eventStyle(row: ScheduleEntry): CSSProperties {
+  const placement = row.resourceId ?? commandKeys(row.placementIds ?? row.commandIds)[0];
+  const color = commandColor(placement, row.commands);
+  // Placement can differ from applicability. Hide only the edge already explained by Review.
+  if (!row.event.isRevised && placement === UNASSIGNED && showsAssignmentReview(row)) {
+    // Replace the 5px stripe with padding to keep the original text inset.
+    return { borderLeft: "none", paddingLeft: 9 };
+  }
+  return {
+    "--ship-color": color,
+    borderLeft: `5px solid ${row.event.isRevised ? "var(--color-warning)" : color}`,
+  } as CSSProperties;
+}
+
 function EventContent({ event: row }: EventProps<ScheduleEntry>) {
   const { format: utc } = useDisplayTime();
   const disclose = useContext(WeekDisclosure);
@@ -186,18 +210,16 @@ function EventContent({ event: row }: EventProps<ScheduleEntry>) {
   );
   return (
     <div className="calendar-event-copy">
-      {row.resourceId === undefined &&
-        !(
-          row.sourceType === "MOVEREP" &&
-          row.reviewRequired === true &&
-          !((row.commandIds?.length ?? 0) > 0)
-        ) && <CommandChips ids={row.commandIds} commands={row.commands} />}
+      {row.resourceId === undefined && (row.commandIds?.length ?? 0) > 0 && (
+        <CommandChips ids={row.commandIds} commands={row.commands} />
+      )}
       {row.isNew === true && (
         <span className="calendar-new-marker" title="Unreviewed message since last watch">
           new
         </span>
       )}
       {target}
+      {showsAssignmentReview(row) && <CommandChips commands={row.commands} />}
     </div>
   );
 }
@@ -639,13 +661,7 @@ export function DayTimeline({
                 ]
                   .filter(Boolean)
                   .join(" "),
-                style: {
-                  "--ship-color": commandColor(
-                    row.resourceId ?? commandKeys(row.placementIds ?? row.commandIds)[0],
-                    commands
-                  ),
-                  borderLeft: `5px solid ${row.event.isRevised ? "var(--color-warning)" : commandColor(row.resourceId ?? commandKeys(row.placementIds ?? row.commandIds)[0], commands)}`,
-                } as CSSProperties,
+                style: eventStyle(row),
               })}
               formats={{
                 timeGutterFormat: (date) =>

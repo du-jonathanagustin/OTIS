@@ -113,9 +113,11 @@ test("long profile names wrap and keyboard edits preserve unresolved selections"
   await saved.press("Space");
   await expect(page.getByText("All message categories", { exact: true })).toBeVisible();
   await group.getByRole("checkbox", { name: /Unconfigured profile/ }).press("Space");
-  await expect(
-    page.getByText("Selected profiles currently include no message categories."),
-  ).toBeVisible();
+  const noCategories = page.getByText("Selected profiles currently include no message categories.");
+  await expect(noCategories).toBeVisible();
+  await known.press("Space");
+  await expect(summary).toHaveText("Department / watch: Unconfigured profile, " + name);
+  await expect(noCategories).toHaveCount(0);
 });
 
 test("each message tab controls the rendered panel through keyboard navigation", async ({

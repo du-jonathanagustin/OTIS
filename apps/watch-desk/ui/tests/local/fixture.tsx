@@ -1,3 +1,4 @@
+import { MessageSearchControls } from "../../src/components/message-search-controls";
 import { NavigationMenu } from "../../src/components/navigation-menu";
 import { BrowserRouter } from "react-router-dom";
 import Calendar from "../../src/pages/calendar";
@@ -90,6 +91,25 @@ createRoot(document.getElementById("root")!).render(
         scope={{ allCommands: false, commandIds: ["COMMAND-A"], includeUnassigned: true }}
         onChange={() => {}}
       />
+    ) : location.pathname === "/reader" && params.has("filters") ? (
+      <div className="search-region message-search-toolbar">
+        <div className="message-search-label">Search Message records</div>
+        <input type="search" className="input" aria-label="Search" />
+        <div className="message-search-actions">
+          <button type="button">Clear search</button>
+          <MessageSearchControls
+            fields={{ messageType: "", sender: "", fromDate: "", throughDate: "" }}
+            sort="issued_desc"
+            query=""
+            activeFilters={0}
+            optionsPending={false}
+            optionsFailed={false}
+            retryOptions={() => {}}
+            onApply={() => {}}
+            onSort={() => {}}
+          />
+        </div>
+      </div>
     ) : location.pathname === "/controls" ? (
       <BrowserRouter>
         <NavigationMenu />

@@ -172,6 +172,38 @@ test("the combined calendar keeps assignment review distinct from an empty roste
     link(name).closest(".calendar-event-copy")?.querySelector(".command-chip");
   expect(chip("Review")).toBeNull();
   expect(chip("Assigned")?.textContent).toBe("demo-tern");
+  expect(chip("Assigned")?.closest("[data-unassigned]")).toBeNull();
   expect(chip("Reviewed")?.textContent).toBe("REVIEW");
+  expect(chip("Reviewed")?.closest("[data-unassigned]")).toBeTruthy();
   expect(link("Review").title).toContain("MOVEREP action: REPORT");
+});
+
+test("the title precedes assignment review and only a redundant unassigned edge disappears", () => {
+  const view = renderWithProviders(
+    <DayTimeline
+      {...schedule}
+      messages={[
+        create(MessageRecordSchema, {
+          sourceMessageId: key,
+          events: [{ sourceEventId: "Revised", isRevised: true }],
+        }),
+      ]}
+      sourceItems={[
+        point("Unassigned", 9),
+        point("Revised", 13),
+        { ...point("Placed", 10), placementIds: ["demo-tern"] },
+        { ...point("Assigned", 11), commandIds: ["demo-tern"] },
+        { ...point("Movement", 12), sourceType: "MOVEREP", reviewRequired: true },
+      ]}
+    />
+  );
+  const link = (name: string) => view.getByRole("link", { name: name + ", source record" });
+  const edge = (name: string) => link(name).closest<HTMLElement>(".rbc-event")?.style.borderLeft;
+  expect(link("Unassigned").nextElementSibling?.textContent).toBe("REVIEW");
+  expect(edge("Unassigned")).not.toContain("5px");
+  expect(link("Placed").nextElementSibling?.textContent).toBe("REVIEW");
+  expect(edge("Placed")).toContain("5px");
+  expect(edge("Placed")).toBe(edge("Assigned"));
+  expect(edge("Movement")).toContain("5px");
+  expect(edge("Revised")).toContain("var(--color-warning)");
 });

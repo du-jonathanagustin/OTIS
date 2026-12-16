@@ -207,7 +207,13 @@ test("canonical chips use all explicit command IDs, never unit or sender", () =>
   expect(card.textContent).toBe("Fictional check");
   expect(card.title).toContain("Applicability: Unassigned");
   expect(card.title).not.toContain("Reported unit");
-  expect(card.closest(".calendar-event-copy")?.textContent).toContain("REVIEW");
+  const review = card
+    .closest(".calendar-event-copy")
+    ?.querySelector(".command-chips[data-unassigned] .command-chip");
+  expect(review?.textContent).toBe("REVIEW");
+  expect(review?.getAttribute("title")).toBe("Unassigned / needs applicability review");
+  expect(card.contains(review ?? null)).toBe(false);
+  expect(card.getAttribute("aria-label")).toBe("Fictional check, source record");
   expect(view.queryByText("MERIDIAN")).toBeNull();
   expect(message.events[0].startAt).toBeUndefined(); // presentation must not mutate the cached message
 });

@@ -787,6 +787,9 @@ main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
   .theme-control { position: absolute; top: 10px; right: 16px; }
   .message-search-label { min-width: 0; }
   .message-search-toolbar > .input { min-width: 0; width: 100%; flex-basis: 100%; }
+  .message-search-actions { position: relative; }
+  .message-search-actions .popover:has(.message-filter-form) { position: static; }
+  .message-search-actions .popover-panel:has(.message-filter-form) { left: 0; right: auto; }
   .message-acknowledgement > button { margin-left: 0; }
 }
 @media (pointer: coarse) {
