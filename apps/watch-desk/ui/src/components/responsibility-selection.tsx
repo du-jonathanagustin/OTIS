@@ -5,7 +5,7 @@ function profileSelection(profiles: ResponsibilityProfile[], selected: string[])
   const byId = new Map(profiles.map((profile) => [profile.id, profile]));
   const unknown = selected.filter((id) => !byId.has(id));
   const noCategories =
-    selected.length > 0 && !selected.some((id) => byId.get(id)?.messageTypes.length);
+    selected.length > 0 && !selected.some((id) => (byId.get(id)?.messageTypes.length ?? 0) > 0);
   return { byId, unknown, noCategories };
 }
 
