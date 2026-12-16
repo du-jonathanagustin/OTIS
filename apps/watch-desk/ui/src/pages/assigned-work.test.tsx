@@ -37,7 +37,13 @@ function task(id = "original"): WorkTask {
   };
 }
 function setup(
-  options: { coordinate?: boolean; stale?: boolean; denied?: boolean; malformed?: boolean } = {}
+  options: {
+    coordinate?: boolean;
+    stale?: boolean;
+    denied?: boolean;
+    malformed?: boolean;
+    configure?: (data: WorkList) => void;
+  } = {}
 ) {
   const original = task();
   if (options.denied) original.canAct = false;
@@ -60,6 +66,7 @@ function setup(
       },
     ],
   };
+  options.configure?.(data);
   const requests: Array<{ operation: string; body: Record<string, unknown> }> = [];
   const mock = spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
     const operation = String(url).split("/").pop()!;
@@ -197,5 +204,81 @@ test("read-only tasks and malformed service responses fail visibly", async () =>
     );
   } finally {
     setupB.close();
+  }
+});
+
+test("unassigned work retains cancellation, evidence and review state when filtered", async () => {
+  const { view, close } = setup({
+    coordinate: true,
+    configure: (data) => {
+      data.pendingSources = ["sample-a"];
+      const item = data.items[2];
+      item.start = null;
+      item.end = null;
+      item.instructionStatus = "cancelled";
+      item.personId = null;
+      item.sourceContacts = null;
+      item.reviewFlags = [];
+      item.reviewed = true;
+    },
+  });
+  try {
+    const original = within(await view.findByRole("article", { name: "Review original" }));
+    expect(original.getByText(/Local owner · P-01/)).toBeTruthy();
+    expect(original.getByText(/2026-11-10 09:00:00 UTC – 2026-11-10 09:45:00 UTC/)).toBeTruthy();
+    expect(original.getByText(/Review flags: unprojected_sets/)).toBeTruthy();
+    expect(original.getByText(/External POC/)).toBeTruthy();
+    expect(original.getByText("Review required")).toHaveClass("badge-warning");
+    expect(original.getByRole("option", { name: "Local owner" })).toHaveValue("test-user");
+    expect(view.getByText(/Awaiting parser publication: sample-a/)).toBeTruthy();
+    fireEvent.change(original.getByLabelText("Decision reason"), {
+      target: { value: "Scheduled follow-up" },
+    });
+    const save = original.getByRole("button", { name: "Save progress" });
+    expect(save).toBeDisabled();
+    fireEvent.change(original.getByLabelText("Task progress"), {
+      target: { value: "in_progress" },
+    });
+    expect(save).not.toBeDisabled();
+
+    fireEvent.change(view.getByLabelText("Show work"), { target: { value: "unassigned" } });
+    expect(view.getAllByRole("article")).toHaveLength(1);
+    const card = within(view.getByRole("article", { name: "Review unassigned" }));
+    expect(card.getByText("Version reviewed")).toHaveClass("badge-success");
+    expect(card.getByText(/Cancelled — removed from active scheduling/)).toBeTruthy();
+    expect(card.getByText(/None listed/)).toBeTruthy();
+    expect(card.queryByText(/Review flags:/)).toBeNull();
+    expect(card.getByText(/OPS · Unassigned/).textContent).not.toContain("P-01");
+  } finally {
+    close();
+  }
+});
+
+test("an unconfigured queue offers setup only to coordinators and a configured empty queue explains its filter", async () => {
+  for (const [configured, coordinate] of [
+    [false, false],
+    [false, true],
+    [true, false],
+  ]) {
+    const { view, close } = setup({
+      coordinate,
+      configure: (data) => {
+        data.configured = configured;
+        data.items = [];
+      },
+    });
+    try {
+      await view.findByLabelText("Show work");
+      expect(Boolean(view.queryByRole("button", { name: "Set up Meridian scenario" }))).toBe(
+        !configured && coordinate
+      );
+      expect(Boolean(view.queryByText("A coordinator must set up the scenario."))).toBe(
+        !configured && !coordinate
+      );
+      expect(Boolean(view.queryByText("No visible work matches this filter."))).toBe(configured);
+      expect(view.queryAllByText(/Awaiting parser publication/)).toHaveLength(0);
+    } finally {
+      close();
+    }
   }
 });

@@ -15,7 +15,8 @@ function setup(
   denyWrites = false,
   missingSources = false,
   demo = true,
-  indexedCommands: string[] = []
+  indexedCommands: string[] = [],
+  configure?: (data: ContextResponse) => void
 ) {
   const source = {
     messageKey: `sha256:${"a".repeat(64)}@fictional-r1`,
@@ -63,6 +64,7 @@ function setup(
     suggestionScope: "Bounded fictional metadata",
     defaultsSource: "fictional config",
   };
+  configure?.(data);
   const requests: ContextUpdate[] = [];
   const optionReads: string[] = [];
   const fetch = spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
@@ -348,5 +350,54 @@ test("admin selects indexed own ship and defaults without a demo roster", async 
     expect(view.queryByRole("option", { name: "USS Meridian" })).toBeNull();
   } finally {
     close();
+  }
+});
+
+test("shared settings show per-field limits, instructions, defaults and manual provenance", async () => {
+  const { view, close } = setup("admin", false, false, true, [], (data) => {
+    data.confirmations.groupCommand = {
+      actor: "fixture",
+      recordedAt: "2026-11-05T01:00:00Z",
+      sources: [],
+      confirmedHideUnassigned: false,
+    };
+  });
+  try {
+    await waitFor(() => expect(view.getByText(/Unconfirmed demo defaults/)).toBeTruthy());
+    expect(view.getByText(/Manual entry/)).toBeTruthy();
+    expect(view.getByLabelText("UTC watch turnovers").getAttribute("maxlength")).toBe("192");
+    expect(view.getByLabelText("Display ship name").getAttribute("maxlength")).toBe("128");
+    expect(view.getAllByText(/Display override only/)).toHaveLength(1);
+    expect(view.getAllByText(/Comma-separated UTC/)).toHaveLength(1);
+    expect(view.getAllByText(/Applied explicitly/)).toHaveLength(1);
+  } finally {
+    close();
+  }
+});
+
+test("limited, empty, unavailable and conflicting suggestions have distinct messages", async () => {
+  for (const state of ["empty", "unavailable", "conflict"] as const) {
+    const { view, close } = setup("admin", false, false, true, [], (data) => {
+      data.suggestionsLimited = state === "conflict";
+      if (state === "conflict") {
+        data.suggestions.push({ ...data.suggestions[0], id: "second", values: ["OTHER"] });
+      } else {
+        data.suggestions = [];
+        data.suggestionState = state === "empty" ? "available" : "unavailable";
+      }
+    });
+    try {
+      await waitFor(() => expect(view.getByText(/Bounded fictional metadata/)).toBeTruthy());
+      expect(Boolean(view.queryByText(/Limited results/))).toBe(state === "conflict");
+      expect(Boolean(view.queryByText(/Conflicting source values/))).toBe(state === "conflict");
+      expect(Boolean(view.queryByText(/Source suggestions unavailable/))).toBe(
+        state === "unavailable"
+      );
+      expect(Boolean(view.queryByText(/No suggestions in the returned metadata/))).toBe(
+        state === "empty"
+      );
+    } finally {
+      close();
+    }
   }
 });

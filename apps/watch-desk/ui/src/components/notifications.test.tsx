@@ -1,6 +1,7 @@
 import "../route-registry";
 import { expect, test, spyOn } from "bun:test";
-import { act, fireEvent, waitFor } from "@testing-library/react";
+import { TbAlertTriangle, TbCircleCheck } from "react-icons/tb";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { renderWithProviders, testSession } from "../test-utils/render";
@@ -234,4 +235,54 @@ test("empty state has no zero badge or invented reminder and timestamps always u
   expect(view.getByText("You're up to date")).toBeTruthy();
   expect(view.container.querySelector(".notification-count")).toBeNull();
   expect(notificationTime("2026-11-04T16:30:00-06:00")).toBe("04 NOV 2026 2230Z");
+});
+
+test("the visual badge caps counts, screen readers and the panel retain the total during sync", () => {
+  const view = mount({ ...page([{ ...item, context: "" }]), unread: 100, catchingUp: true });
+  try {
+    const bell = view.getByRole("button", { name: "Notifications, 100 unread" });
+    expect(bell.querySelector(".notification-count")?.textContent).toBe("99+");
+    expect(view.getByText("100 unread notifications")).toBeTruthy();
+    fireEvent.click(bell);
+    expect(view.container.querySelector(".notification-unread-total")?.textContent).toBe("100");
+    expect(
+      view.container.querySelector(".notification-unread .notification-context")?.textContent
+    ).toBe("Message traffic");
+    expect(view.getByText("Updating…")).toBeTruthy();
+  } finally {
+    view.unmount();
+    view.client.clear();
+  }
+});
+
+test("an intake failure stays pending until resolved and a recovery has no pending notice", () => {
+  for (const kind of ["failed", "recovered"] as const) {
+    for (const resolvedAt of [null, item.at]) {
+      const view = mount(page([{ ...item, unread: false, kind, resolvedAt }]));
+      try {
+        fireEvent.click(view.getByRole("button", { name: "Notifications" }));
+        const row = view.container.querySelector(".notification-read .notification-open");
+        expect(row).toBeTruthy();
+        const icon = (node: Element | null) =>
+          [...(node?.querySelectorAll("svg path") ?? [])].map((p) => p.getAttribute("d"));
+        const reference = render(kind === "failed" ? <TbAlertTriangle /> : <TbCircleCheck />);
+        const expected = icon(reference.container);
+        reference.unmount();
+        expect(expected.length).toBeGreaterThan(0);
+        expect(icon(row)).toEqual(expected);
+        fireEvent.click(row!);
+        const detail = view.container.querySelector(".notification-panel h3");
+        expect(icon(detail)).toEqual(expected);
+        expect(Boolean(view.queryByText("Recovery pending"))).toBe(
+          kind === "failed" && !resolvedAt
+        );
+        expect(Boolean(view.queryByText("Recovered 04 NOV 2026 2230Z"))).toBe(
+          kind === "failed" && Boolean(resolvedAt)
+        );
+      } finally {
+        view.unmount();
+        view.client.clear();
+      }
+    }
+  }
 });
