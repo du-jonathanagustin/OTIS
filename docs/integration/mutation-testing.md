@@ -165,14 +165,21 @@ Use an **isolated, disposable** loopback node. Load the synthetic
 first. The current message, audit, custody and search indices and the stored
 application templates must be present. The test processes can leave state
 behind when a mutant exits early. Keep production and shared data out of this
-environment. The example assumes that this temporary node listens on 19211.
+environment. The example below uses a temporary node named `otis-ci`
+listening on port 19211. Run the loader from the uninstrumented checkout.
+It uses the test tokenizer and waits for publication without opening a
+mailbox. Model inference requires the separate search deployment checks.
 
 ```sh
+(cd backend && PARSE_COMMAND_AUTH_MODE=local_demo \
+  PARSE_COMMAND_TEST_OPENSEARCH_URL=http://127.0.0.1:19211 \
+  cargo run --offline --locked -p parse-command-server --example priority_scenario -- \
+  config/priority-1/intake.json --anchor --publish-for-tests)
 python scripts/mutation/run.py rust "$work/rust" --jobs 2 --opensearch-port 19211
 python scripts/mutation/run.py rust "$work/rust" --jobs 2 --opensearch-port 19211 --isolate-failures
 ```
 
-The first command adds intake and server integration cases to the normal
+The first mutation run adds intake and server integration cases to the normal
 Rust suites. The second runs individual test cases in separate processes
 for timeouts and harness errors. Add `--rust-integration --rust-isolated`
 to the report command to include both results. A retry changes the outcome

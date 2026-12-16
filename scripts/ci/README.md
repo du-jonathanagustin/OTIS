@@ -17,7 +17,16 @@ scripts/ci/checks.sh contracts
 scripts/ci/checks.sh deploy
 ```
 
-The Rust job uses Podman. Live OpenSearch tests, external corpus tests and
+The Rust job uses Podman and the OpenSearch image pinned in the search
+Dockerfile. It runs the workspace checks, then the intake and server
+integration tests against a disposable single node. The service binds to
+loopback inside the shared test network namespace and publishes no host
+ports. The `priority_scenario --anchor --publish-for-tests` example stages
+the synthetic workflows and waits for the publisher to commit each expected
+message revision. It uses a small test tokenizer without loading a model or
+starting mail or HTTP services. The job stops the node on exit.
+
+External corpus tests and
 [mutation campaigns](../../docs/integration/mutation-testing.md) run separately.
 
 ## Build a candidate

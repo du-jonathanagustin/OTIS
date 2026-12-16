@@ -7,7 +7,17 @@ case "${1:-}" in
     # Use the same compiler and libc as the release image.
     image=$(awk '$1 == "FROM" && $2 ~ /^rust:/ {print $2; exit}' backend/Dockerfile)
     [[ $image == rust:*@sha256:* ]]
-    podman run --rm -v "$PWD:/src:ro" --workdir /src/backend \
+    # Share only the test containers' network namespace. No host port, data
+    # mount, production endpoint or credential is required for the journal.
+    search_image=$(awk '$1 == "FROM" && $2 ~ /^opensearchproject\/opensearch:/ {print $2; exit}' backend/search/opensearch/Dockerfile)
+    [[ $search_image == opensearchproject/opensearch:*@sha256:* ]]
+    search=$(podman run --detach --rm \
+      -e discovery.type=single-node -e network.host=127.0.0.1 -e cluster.name=otis-ci \
+      -e DISABLE_INSTALL_DEMO_CONFIG=true -e DISABLE_SECURITY_PLUGIN=true \
+      -e 'OPENSEARCH_JAVA_OPTS=-Xms768m -Xmx768m -XX:ActiveProcessorCount=2' \
+      "docker.io/$search_image")
+    trap 'podman stop --time 10 "$search" >/dev/null' EXIT
+    podman run --rm --network="container:$search" -v "$PWD:/src:ro" --workdir /src/backend \
       -e CARGO_TARGET_DIR=/tmp/target -e CARGO_PROFILE_TEST_DEBUG=0 \
       -e CARGO_PROFILE_DEV_DEBUG=0 -e CARGO_INCREMENTAL=0 \
       "docker.io/library/$image" sh -ec '
@@ -17,6 +27,10 @@ case "${1:-}" in
         cargo fmt --all --check
         cargo clippy --locked --workspace --all-targets -- -D warnings
         cargo test --locked --workspace
+        export PARSE_COMMAND_TEST_OPENSEARCH_URL=http://127.0.0.1:9200
+        PARSE_COMMAND_AUTH_MODE=local_demo cargo run --locked --offline -p parse-command-server \
+          --example priority_scenario -- config/priority-1/intake.json --anchor --publish-for-tests
+        cargo test --locked --offline -p parse-command-intake -p parse-command-server -- --ignored --test-threads=2
       '
     ;;
   ui)
