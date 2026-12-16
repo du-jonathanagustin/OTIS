@@ -194,6 +194,8 @@ const citation = {
   lineStart: 2,
   lineEnd: 2,
 };
+const modelEndpoint = "https://model.example.test/v1";
+const modelSecretRef = "PARSE_COMMAND_AI_SECRET_TEST";
 function watch(role: string, settings: Partial<SettingsReply["settings"]> = {}, demo = true) {
   const reply: SettingsReply = { revision: "7:1", settings: { ...shared.settings, ...settings } };
   const requests: { url: string; body: Record<string, unknown> }[] = [];
@@ -208,8 +210,8 @@ function watch(role: string, settings: Partial<SettingsReply["settings"]> = {}, 
     if (url.endsWith("/options"))
       return Response.json({
         commands: ["demo-meridian", "demo-tern"],
-        aiEndpoints: [],
-        secretRefs: [],
+        aiEndpoints: [modelEndpoint],
+        secretRefs: [modelSecretRef],
       });
     if (url.endsWith("/suggestions"))
       return Response.json({
@@ -232,6 +234,27 @@ function watch(role: string, settings: Partial<SettingsReply["settings"]> = {}, 
         ],
       });
     requests.push({ url, body });
+    if (url.endsWith("/test-ai")) return Response.json({ connected: true });
+    if (url.endsWith("/users")) {
+      const admin = body.after === null;
+      const updates = requests.filter((r) => r.url.endsWith("/update-user"));
+      const id = admin ? "first" : "second";
+      return Response.json({
+        users: [
+          {
+            id,
+            username: admin ? "Example Admin" : "Example Viewer",
+            email: id + "@example.test",
+            role: admin ? "admin" : "viewer",
+            enabled: admin || updates.at(-1)?.body.action === "enable",
+            lastLogin: admin ? "2026-11-05T09:00:00Z" : null,
+            revision: String(updates.length + 1) + ":1",
+          },
+        ],
+        nextAfter: admin ? id : null,
+      });
+    }
+    if (url.endsWith("/update-user")) return Response.json({ saved: true });
     if (url.endsWith("/changes/demo-reset"))
       return Response.json({
         lastSeenAt: "2026-11-05T06:00:00.000Z",
@@ -278,6 +301,93 @@ function watch(role: string, settings: Partial<SettingsReply["settings"]> = {}, 
     },
   };
 }
+test("Admin pages through accounts and sends the latest revision with each change", async () => {
+  const { view, requests, close } = watch("admin");
+  try {
+    fireEvent.click(await view.findByRole("button", { name: "Users" }));
+    const list = within(view.getByRole("region", { name: "Users" }));
+    expect(await list.findByText("Example Admin")).toBeTruthy();
+    expect(list.getByText("Admin")).toBeTruthy();
+    expect(list.getByText("Active")).toBeTruthy();
+    expect(list.getByText(/05 Nov 2026 09:00 UTC/)).toBeTruthy();
+    expect(list.queryByText("First page")).toBeNull();
+    fireEvent.click(list.getByRole("button", { name: "Next" }));
+    expect(await list.findByText("Example Viewer")).toBeTruthy();
+    expect(list.getByText("Viewer")).toBeTruthy();
+    expect(list.getByText("Disabled")).toBeTruthy();
+    expect(list.queryByText("Next")).toBeNull();
+    expect(requests.map((r) => r.body)).toEqual([{ after: null }, { after: "first" }]);
+    fireEvent.click(list.getByRole("button", { name: "Enable" }));
+    const disable = await list.findByRole("button", { name: "Disable" });
+    await waitFor(() => expect(disable).toBeEnabled());
+    fireEvent.click(disable);
+    expect(await list.findByText("Disabled")).toBeTruthy();
+    expect(requests.filter((r) => r.url.endsWith("/update-user")).map((r) => r.body)).toEqual([
+      { user: "second", action: "enable", revision: "1:1" },
+      { user: "second", action: "disable", revision: "2:1" },
+    ]);
+    fireEvent.click(list.getByRole("button", { name: "First page" }));
+    expect(await list.findByText("Example Admin")).toBeTruthy();
+  } finally {
+    close();
+  }
+});
+
+test("Model connection testing uses saved settings and never sends credential values", async () => {
+  const { view, requests, close } = watch("admin");
+  try {
+    fireEvent.click(await view.findByRole("button", { name: "AI" }));
+    await view.findByRole("option", { name: modelEndpoint });
+    const testConnection = view.getByRole("button", { name: "Test connection" });
+    expect(testConnection).toBeDisabled();
+    fireEvent.change(view.getByLabelText("Connection"), { target: { value: modelEndpoint } });
+    fireEvent.change(view.getByLabelText("Model"), { target: { value: "example" } });
+    fireEvent.change(view.getByLabelText("Credential"), { target: { value: modelSecretRef } });
+    expect(testConnection).toBeDisabled();
+    const leave = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(leave);
+    expect(leave.defaultPrevented).toBe(true);
+    fireEvent.click(view.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(testConnection).toBeEnabled());
+    expect(requests[0].body).toMatchObject({
+      revision: "7:1",
+      settings: { ai: { endpoint: modelEndpoint, model: "example", secretRef: modelSecretRef } },
+    });
+    fireEvent.click(testConnection);
+    expect(await view.findByText("Connected")).toBeTruthy();
+    expect(requests[1]).toEqual({ url: "/api/v1/settings/test-ai", body: {} });
+    fireEvent.change(view.getByLabelText("Connection"), { target: { value: "" } });
+    expect(view.queryByLabelText("Credential")).toBeNull();
+    expect(testConnection).toBeDisabled();
+  } finally {
+    close();
+  }
+});
+
+test("Admin can remove the last calendar command and choose a new one", async () => {
+  const { view, requests, close } = watch("admin");
+  try {
+    fireEvent.click(await view.findByRole("button", { name: "Command", exact: true }));
+    const group = within(view.getByRole("group", { name: "Calendar commands" }));
+    const first = await group.findByRole("checkbox", { name: /demo-meridian/ });
+    const second = group.getByRole("checkbox", { name: /demo-tern/ });
+    const own = view.getByLabelText("Own ship");
+    expect(view.getByRole("option", { name: "Not set" })).toBeTruthy();
+    expect(group.queryByText("No commands available.")).toBeNull();
+    fireEvent.click(first);
+    expect(own).toHaveValue("demo-meridian");
+    expect(view.queryByRole("option", { name: "Not set" })).toBeNull();
+    fireEvent.click(first);
+    expect(own).toHaveValue("");
+    fireEvent.click(second);
+    fireEvent.click(view.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests).toHaveLength(1));
+    expect(requests[0].body.settings).toMatchObject({ commandIds: ["demo-tern"] });
+  } finally {
+    close();
+  }
+});
+
 test("Header shows own ship and operation from shared settings", async () => {
   const { view, close } = watch("viewer", {
     shipName: "",

@@ -10,6 +10,13 @@ requires clients to send the user's current `stationRevision` as the string
 user after HTTP 409 and review the change before saving again. The parsed
 message ICD and stored counter format are unchanged.
 
+### Security
+
+- The server uses RSA 0.10.0 through a [pinned OpenID Connect revision](https://github.com/ramosbugs/openidconnect-rs/commit/b2ed575efc89cce89a7e6dfc8a51362d9fa98fd4)
+  addressing [RUSTSEC-2023-0071](https://rustsec.org/advisories/RUSTSEC-2023-0071.html).
+  Offline builders need the Git source in addition to registry archives.
+  The release check verifies the exact Git reference in the source SBOM.
+
 ### Fixes
 
 - Timeline and search filters compare timestamps at the same UTC precision.

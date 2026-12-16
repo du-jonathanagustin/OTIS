@@ -200,6 +200,14 @@ test("pinned session groups additions, navigates to the event date, and records 
     expect(view.getByText("Since you were last here · 05 NOV 2026 0812Z")).toBeTruthy();
     expect(view.container.querySelector("details")!.open).toBe(true);
     expect(view.getByText(/1 new · 2 need review · 0 of 3 reviewed/)).toBeTruthy();
+    expect(view.container.querySelector("summary")?.textContent).toContain("1 without sent time");
+    expect(view.container.querySelector("summary")?.textContent).not.toContain("hidden");
+    expect(view.getAllByText("No scheduled events in this message.")).toHaveLength(2);
+    expect(view.getByText("Ship assignment is not set.")).toBeTruthy();
+    expect(view.queryByText(/Event list is limited/)).toBeNull();
+    expect(view.getByRole("region", { name: "New tasking" }).textContent).toContain(
+      "FICTIONAL COMMAND · Sent"
+    );
     expect(
       within(view.getByRole("region", { name: "New tasking" })).getByRole("link", {
         name: "Fictional tasking",
@@ -231,6 +239,9 @@ test("pinned session groups additions, navigates to the event date, and records 
     const single = requests.find((r) => r.path.endsWith("/review"));
     expect(single?.body).toEqual({ messageKeys: [key] });
     expect(view.getByRole("checkbox", { name: "Reviewed: Fictional tasking" })).toBeChecked();
+    expect(view.getByTitle("Reviewed 05 NOV 2026 1000Z").closest("li")).toHaveClass(
+      "turnover-reviewed"
+    );
     expect(view.queryByText(/crypto changeover/)).toBeNull();
     deny = true;
     await act(async () => {
@@ -286,6 +297,7 @@ test("session fallback basis is explicit and UTC picker remains an alternative",
         ).toBeTruthy()
       );
       await waitFor(() => expect(view.getByRole("button", { name: "Apply UTC" })).toBeTruthy());
+      expect(view.getByLabelText("Since (UTC)")).toHaveValue("05 NOV 2026 0800Z");
       await act(async () => {
         fireEvent.change(view.getByLabelText("Since (UTC)"), {
           target: { value: "05 NOV 2026 0900Z" },
@@ -297,6 +309,8 @@ test("session fallback basis is explicit and UTC picker remains an alternative",
       await waitFor(() =>
         expect(requests.some((r) => r.since === "2026-11-05T09:00:00.000Z")).toBe(true)
       );
+      expect(view.getByText("Since 05 NOV 2026 0900Z")).toBeTruthy();
+      expect(view.getByLabelText("Since (UTC)")).toHaveValue("05 NOV 2026 0900Z");
     } finally {
       view.unmount();
       client.clear();

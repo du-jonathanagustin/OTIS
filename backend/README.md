@@ -34,6 +34,13 @@ Use the Rust version pinned in the [builder](Dockerfile) for workspace
 checks. The parser SDK declares Rust 1.85 and the server declares 1.88.
 Run these commands from the backend directory with Cargo on PATH.
 
+Before moving a build offline, run `cargo fetch --locked` on a connected
+builder with the same Cargo home. Preserve both the registry and Git caches.
+The [OpenID Connect revision](https://github.com/ramosbugs/openidconnect-rs/commit/b2ed575efc89cce89a7e6dfc8a51362d9fa98fd4)
+uses RSA 0.10.0 while retaining the package version 4.1.0. Verify the source
+revision in `Cargo.lock` and the [release inventory](../scripts/ci/README.md#build-a-candidate)
+when updating or mirroring the dependency.
+
 ```sh
 cargo test --workspace --locked --offline
 cargo clippy --workspace --all-targets --locked --offline -- -D warnings

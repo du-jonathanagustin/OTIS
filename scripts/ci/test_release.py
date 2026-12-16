@@ -46,6 +46,38 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, r"Cargo.lock: pkg:cargo/lib@1\.2\.3\+4"):
                 release.check_lockfiles(root, [row])
 
+    def test_cargo_git_dependency_requires_one_exact_distribution_at_the_lockfile(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "backend").mkdir()
+            revision = "0123456789abcdef" * 2 + "01234567"
+            origin = f"git+https://example.test/lib.git?rev={revision}#{revision}"
+            lock = root / "backend/Cargo.lock"
+            lock.write_text(f'[[package]]\nname="lib"\nversion="1.2.3"\nsource="{origin}"\n')
+            ref = {"type": "distribution", "url": origin}
+            row = {"purl": "pkg:cargo/lib@1.2.3", "externalReferences": [ref],
+                   "properties": [{"name": "syft:location:0:path", "value": "/backend/Cargo.lock"}]}
+            release.check_lockfiles(root, [row])
+            for refs in ([], [dict(ref, type="website")], [dict(ref, url=origin[:-1] + "a")],
+                         [dict(ref, url=origin.replace("example.test", "other.test"))], [ref, ref]):
+                with self.subTest(refs=refs), self.assertRaisesRegex(ValueError, "Git origin"):
+                    release.check_lockfiles(root, [dict(row, externalReferences=refs)])
+            with self.assertRaisesRegex(ValueError, "Git origin"):
+                release.check_lockfiles(root, [row, row])
+            with self.assertRaisesRegex(ValueError, "omits packages"):
+                release.check_lockfiles(root, [dict(row, properties=[])])
+
+    def test_cargo_rejects_floating_or_mismatched_revisions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            lock = Path(temp) / "Cargo.lock"
+            rev = "a" * 40
+            for suffix in [f"#{rev}", f"?branch=main#{rev}", "?rev=abc#abc",
+                           f"?rev={rev}#{'b' * 40}"]:
+                lock.write_text('[[package]]\nname="lib"\nversion="1.0.0"\n'
+                                f'source="git+https://example.test/lib.git{suffix}"\n')
+                with self.subTest(suffix=suffix), self.assertRaisesRegex(ValueError, "unpinned"):
+                    list(release.locked_packages(lock))
+
     @patch("release.subprocess.check_output")
     def test_bun_packages_must_appear_at_each_lockfile(self, read):
         read.return_value = json.dumps({"alias": ["@types/test@2.0.0", "", {}, "sha512-..."],

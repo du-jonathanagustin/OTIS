@@ -52,12 +52,21 @@ cmp "$out/first/otis-0.3.0-rc.1.tgz" "$out/second/otis-0.3.0-rc.1.tgz"
 
 The input is the Git archive of HEAD. Uncommitted changes are excluded.
 The build checks Syft's source inventory against the backend Cargo registry
-dependencies, each Bun lockfile and each Go module's archive checksums in
+and Git dependencies, each Bun lockfile and each Go module's archive checksums in
 `go.sum`. It includes development dependencies. A checksum ending in
 `/go.mod` covers only module metadata and does not require a package entry.
 The pinned Bun binary reads lockfiles without installing packages. Local
 workspaces are reviewed as source. A missing package or version prevents signing.
 Only chart bytes are compared because CycloneDX includes scan metadata.
+
+For a Git dependency, pin the full commit in the Cargo manifest. The release
+check requires an HTTPS source with identical requested and resolved commits
+in the lockfile. It checks that a single matching CycloneDX component at that
+lockfile lists the exact source as its distribution reference. The package
+name and version alone can match a different registry release. Prime both
+the registry and Git caches with `cargo fetch --locked` before an offline
+build. Review license notices from the pinned Git tree.
+
 Extract the GitHub artifact into an empty directory. Using a trusted checkout,
 set `ARTIFACT` to that directory, `COMMIT` to the approved 40-character SHA
 and `VERSION` to the requested version. Verify the manifest signature

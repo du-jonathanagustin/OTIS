@@ -328,3 +328,83 @@ fn using_a_suggestion_goes_through_the_audited_settings_write() {
     }
     assert_eq!(payload["dismissed"], json!(["context:fictional"]));
 }
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn account_pages_and_access_changes_use_the_displayed_revision() {
+    let app = support::app().await;
+    let store = &app.private.state;
+    let admin = role_identity("admin").unwrap();
+    settings::ensure_demo_user(store, &admin).await.unwrap();
+    let list = |after: Option<String>| {
+        settings::execute(
+            &app,
+            &admin,
+            "users",
+            Request {
+                after,
+                ..Default::default()
+            },
+        )
+    };
+    let add = |i| {
+        let mut viewer = role_identity("viewer").unwrap();
+        viewer.owner = format!("demo:viewer-{i:02}");
+        async move { settings::ensure_demo_user(store, &viewer).await.unwrap() }
+    };
+    for i in 1..50 {
+        add(i).await;
+    }
+    store.refresh().await.unwrap();
+    let full = list(None).await.unwrap();
+    let users = full["users"].as_array().unwrap();
+    assert_eq!(users.len(), 50);
+    assert!(full["nextAfter"].is_null());
+    assert_eq!(users[0]["id"], admin.owner);
+    assert_eq!(users[49]["id"], "demo:viewer-49");
+    add(50).await;
+    store.refresh().await.unwrap();
+    let first = list(None).await.unwrap();
+    assert_eq!(first["users"], full["users"]);
+    assert_eq!(first["nextAfter"], users[49]["id"]);
+    let second = list(Some(first["nextAfter"].as_str().unwrap().into()))
+        .await
+        .unwrap();
+    assert_eq!(second["users"].as_array().unwrap().len(), 1);
+    assert_eq!(second["users"][0]["id"], "demo:viewer-50");
+    assert!(second["nextAfter"].is_null());
+    assert!(
+        list(Some("z".repeat(256))).await.unwrap()["users"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        list(Some("z".repeat(257))).await.unwrap_err().code,
+        "invalid_argument"
+    );
+
+    let change = |index: usize, action: &str| {
+        let request = Request {
+            user: Some(users[index]["id"].as_str().unwrap().into()),
+            revision: Some(users[index]["revision"].as_str().unwrap().into()),
+            action: Some(action.into()),
+            ..Default::default()
+        };
+        settings::execute(&app, &admin, "update-user", request)
+    };
+    assert_eq!(
+        change(0, "disable").await.unwrap_err().code,
+        "invalid_argument"
+    );
+    assert_eq!(change(1, "disable").await.unwrap()["saved"], true);
+    assert_eq!(change(1, "enable").await.unwrap_err().code, "aborted");
+    let account = store.get("user", "demo:viewer-01").await.unwrap().unwrap();
+    let payload = account.record.payload;
+    assert_eq!(payload["enabled"], false);
+    assert_eq!(payload["epoch"], 1);
+    assert_eq!(payload["access_audit"].as_array().unwrap().len(), 1);
+    assert_eq!(payload["access_audit"][0]["action"], "disable");
+    assert_eq!(payload["access_audit"][0]["actor"], admin.owner);
+    support::cleanup(store).await;
+}
