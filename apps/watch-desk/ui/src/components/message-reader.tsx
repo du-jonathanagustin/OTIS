@@ -62,7 +62,7 @@ export function MessageReader({ message }: { message: MessageRecord }) {
                 key={view}
                 id={`${id}-${view}`}
                 role="tab"
-                aria-controls={`${id}-panel-${view}`}
+                aria-controls={`${id}-panel`}
                 aria-selected={tab === view}
                 tabIndex={tab === view ? 0 : -1}
                 className={`tab ${tab === view ? "tab-active" : ""}`}
@@ -90,12 +90,7 @@ export function MessageReader({ message }: { message: MessageRecord }) {
               </button>
             ))}
           </div>
-          <div
-            role="tabpanel"
-            id={`${id}-panel-${tab}`}
-            aria-labelledby={`${id}-${tab}`}
-            tabIndex={0}
-          >
+          <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${tab}`} tabIndex={0}>
             {tab === "parsed" ? (
               <section aria-label="Parsed Message">
                 <StructuredMessage message={message} />

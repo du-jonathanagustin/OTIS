@@ -53,8 +53,8 @@ export function MessageScopeEditor({
         <div className="space-y-2">
           {options.isPending && <p role="status">Loading command choices…</p>}
           {options.isError && (
-            <p role="alert">
-              Command choices unavailable. Saved selections are retained.{" "}
+            <p role="alert" className="settings-load-error">
+              <span>Command choices unavailable. Saved selections are retained.</span>
               <button className="btn btn-xs" type="button" onClick={() => void options.refetch()}>
                 Retry command choices
               </button>

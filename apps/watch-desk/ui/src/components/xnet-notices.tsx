@@ -52,11 +52,12 @@ function XnetNoticeItems({ items }: { items: XnetNotice[] }) {
           return (
             <li
               key={notice.id}
+              tabIndex={-1}
               className={`xnet-notice ${prominent && !hasText(notice.clearedAt) ? "xnet-prominent" : "xnet-quiet"}`}
             >
               <strong>
                 {hasText(notice.clearedAt)
-                  ? `HIGH (fictional) traffic notice for ${ship} · ${notice.payload.count} messages · ${notice.payload.highestPrecedence}`
+                  ? `HIGH (fictional) traffic notice for ${ship} · ${notice.payload.count} ${notice.payload.count === 1 ? "message" : "messages"} · ${notice.payload.highestPrecedence}`
                   : xnetTitle(notice, ship)}
               </strong>
               <span title={notice.payload.latestWaitingAt}>
@@ -82,7 +83,11 @@ function XnetNoticeItems({ items }: { items: XnetNotice[] }) {
                       size="sm"
                       disabled={acknowledge.isPending}
                       aria-label={`Acknowledge traffic notice for ${ship}`}
-                      onClick={() => acknowledge.mutate(notice)}
+                      onClick={(event) => {
+                        // The button disappears on success. Keep keyboard focus in this row.
+                        if (event.detail === 0) event.currentTarget.closest("li")?.focus();
+                        acknowledge.mutate(notice);
+                      }}
                     >
                       Acknowledge
                     </AppButton>

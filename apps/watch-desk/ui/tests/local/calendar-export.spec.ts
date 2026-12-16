@@ -7,7 +7,7 @@ test("download preserves UTC bounds and stable source identity without search st
   await panel.open("&mode=oidc");
   await expect(panel.sync).toHaveCount(0);
   await expect(panel.dialog.getByLabel("From (UTC)")).toHaveValue("2026-11-05");
-  await expect(panel.preview.getByRole("status")).toHaveText("2 events from 1 messages selected");
+  await expect(panel.preview.getByRole("status")).toHaveText("2 events from 1 message selected");
   await expect(panel.preview).toContainText("1 without a time, not included");
   const { name, contents } = await panel.save();
   expect(name).toBe("otis-optasks-20261105.ics");
@@ -28,7 +28,9 @@ test("ship and event filters constrain the file and reset on reopen", async ({ p
   await expect(panel.choice("Ships", "Tern")).toBeChecked();
   await panel.choice("Ships", "Tern").uncheck();
   await expect(panel.download).toBeDisabled();
+  await expect(panel.preview.getByRole("status")).toHaveText("0 events from 0 messages selected");
   await panel.choice("Ships", "Finch").check();
+  await expect(panel.preview.getByRole("status")).toHaveText("1 event from 1 message selected");
   await panel.choice("Event types", "Inspection").uncheck();
   await expect(panel.download).toBeDisabled();
   await panel.choice("Event types", "Inspection").check();

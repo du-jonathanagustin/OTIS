@@ -97,6 +97,11 @@ export function NotificationPanel({ identity }: { identity: string }) {
     setOpen(false);
     trigger.current?.focus();
   }
+  function markRead(selection: Parameters<typeof mark.mutate>[0]) {
+    // Keep Escape inside the panel when the read action is disabled or removed.
+    heading.current?.focus({ preventScroll: true });
+    mark.mutate(selection);
+  }
   async function openItem(item: DeskNotification) {
     if (item.unread) {
       // Move focus before disabling the row so Escape still reaches the panel.
@@ -210,7 +215,7 @@ export function NotificationPanel({ identity }: { identity: string }) {
                 aria-label="Mark all as read"
                 title="Mark all as read"
                 disabled={ordinaryUnread === 0 || mark.isPending || feed.isError || !first}
-                onClick={() => first && mark.mutate({ through: first.watermark })}
+                onClick={() => first && markRead({ through: first.watermark })}
               >
                 <TbChecks aria-hidden="true" />
               </AppButton>
@@ -240,7 +245,7 @@ export function NotificationPanel({ identity }: { identity: string }) {
                 type="button"
                 variant="ghost"
                 size="xs"
-                onClick={() => mark.mutate(mark.variables)}
+                onClick={() => markRead(mark.variables)}
               >
                 <TbRefresh aria-hidden="true" /> Retry
               </AppButton>
@@ -398,7 +403,7 @@ export function NotificationPanel({ identity }: { identity: string }) {
                             disabled={mark.isPending}
                             aria-label={`Mark as read: ${title}`}
                             title="Mark as read"
-                            onClick={() => mark.mutate({ id: item.id, version: item.version })}
+                            onClick={() => markRead({ id: item.id, version: item.version })}
                           >
                             <TbCheck aria-hidden="true" />
                           </AppButton>

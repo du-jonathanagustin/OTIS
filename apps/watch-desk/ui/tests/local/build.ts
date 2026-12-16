@@ -17,7 +17,14 @@ const result = await Bun.build({
         });
         // The real session module imports timezone validation, outside this fixture.
         build.onResolve({ filter: /^moment-timezone$/ }, ({ importer }) => {
-          if (importer.endsWith("/components/session.tsx"))
+          if (
+            importer.endsWith("/components/session.tsx") ||
+            importer.endsWith("/components/display-time.ts")
+          )
+            return { path: import.meta.dir + "/page-boundaries.tsx" };
+        });
+        build.onResolve({ filter: /^\.\.\/hooks\/useIdentity$/ }, ({ importer }) => {
+          if (importer.endsWith("/components/notifications.tsx"))
             return { path: import.meta.dir + "/page-boundaries.tsx" };
         });
         const boundaries = new Set([
@@ -38,7 +45,8 @@ const result = await Bun.build({
           "message-acknowledgement",
         ]);
         build.onResolve({ filter: /.*/ }, ({ path, importer }) => {
-          if (!/\/(pages\/calendar|components\/message-reader)\.tsx$/.test(importer)) return;
+          const page = /\/(pages\/calendar|components\/message-(reader|search-card))\.tsx$/;
+          if (!page.test(importer)) return;
           if (boundaries.has(path.split("/").at(-1)!))
             return { path: import.meta.dir + "/page-boundaries.tsx" };
           if (

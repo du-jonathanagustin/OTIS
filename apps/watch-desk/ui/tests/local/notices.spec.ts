@@ -44,11 +44,14 @@ test("later traffic requires versioned acknowledgement and failed writes stay ac
   await notices.open("LOW");
   await expect(notices.list).toContainText("new traffic since acknowledgement");
   await expect(notices.list).toContainText("2 messages · ROUTINE · since 0800Z");
-  await notices.acknowledge.click();
+  await notices.acknowledge.press("Enter");
   await expect(notices.banner.getByRole("alert")).toContainText("Could not acknowledge");
-  await notices.acknowledge.click();
+  await page.keyboard.press("Tab");
+  await expect(notices.acknowledge).toBeFocused();
+  await notices.acknowledge.press("Enter");
   await expect(notices.list).toContainText("Acknowledged by you at 1010Z");
   await expect(notices.acknowledge).toHaveCount(0);
+  await expect(notices.list.getByRole("listitem")).toBeFocused();
   await expect(notices.banner.getByRole("alert")).toHaveCount(0);
   const expected = { shipId: "Tern", id: "synthetic-1", version: 3 };
   expect(requests).toEqual([expected, expected]);
@@ -62,7 +65,16 @@ test("cleared notices appear only in history and HIGH omits the notice feed", as
   await page.route(origin + "/api/v1/xnet/list", (route) => {
     reads++;
     return route.fulfill({
-      json: { items: [{ ...notice, clearedAt: "2026-11-05T11:00:00Z", unread: false }] },
+      json: {
+        items: [
+          {
+            ...notice,
+            payload: { ...notice.payload, count: 1 },
+            clearedAt: "2026-11-05T11:00:00Z",
+            unread: false,
+          },
+        ],
+      },
     });
   });
   await notices.open("LOW");
@@ -70,6 +82,7 @@ test("cleared notices appear only in history and HIGH omits the notice feed", as
   await expect(history).toBeVisible();
   await expect(notices.list).toHaveCount(0);
   await history.click();
+  await expect(notices.list).toContainText("1 message · ROUTINE");
   await expect(notices.list).toContainText("cleared 1100Z");
   await expect(notices.acknowledge).toHaveCount(0);
   const before = reads;

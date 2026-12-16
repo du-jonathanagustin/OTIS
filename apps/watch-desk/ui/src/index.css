@@ -33,7 +33,6 @@
 .notification-panel { position: absolute; top: calc(100% + 10px); right: 0; width: 400px; max-width: calc(100vw - 24px); max-height: min(560px, calc(100dvh - 100px)); display: flex; flex-direction: column; overflow: hidden; z-index: 60; background: var(--color-base-100); color: var(--color-base-content); border: 1px solid var(--color-base-300); border-radius: 12px; box-shadow: 0 12px 36px #0003; text-align: left; font-size: 13px; }
 .notification-heading { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--color-base-300); flex-shrink: 0; }
 .notification-heading h2 { font-size: 14px; font-weight: 650; }
-.notification-heading h2:focus { outline: none; }
 .notification-heading-actions { margin-left: auto; display: flex; gap: 4px; }
 .notification-heading-actions, .notification-panel :is(.notification-icon-button, .notification-mark) { flex: none; }
 .notification-panel :is(.notification-icon-button, .notification-mark) { display: inline-grid; place-items: center; width: 32px; height: 32px; min-height: 32px; padding: 0; color: var(--color-base-content); }
@@ -134,6 +133,8 @@ body { background: var(--brand-canvas); background-attachment: fixed; color: var
 .account { justify-self: end; display: flex; align-items: center; gap: 8px; }
 .account button:hover { background: var(--brand-selection); }
 .account [role="menu"] { color: var(--color-base-content); }
+.profile-text { min-width: 0; overflow-wrap: anywhere; }
+.settings-load-error { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .account :focus-visible { outline-color: var(--brand-focus); }
 .header-settings-button { width: 36px; height: 36px; min-height: 36px; padding: 8px; border-radius: 6px; flex-shrink: 0; }
 .desk-header .popover-trigger, .header-settings-button { color: inherit; }
@@ -474,6 +475,8 @@ main:has(.calendar-page) { flex: 1; width: 100%; min-height: 0; padding: 16px 32
 .message-viewer { position: relative; min-width: 0; border: 1px solid var(--color-base-300); background: var(--color-base-100); }
 .message-viewer-close { position: absolute; top: 8px; right: 8px; z-index: 1; width: 28px; height: 28px; padding: 5px; }
 .message-viewer-close svg { width: 16px; height: 16px; }
+.message-viewer > .xnet-message-status { padding: 0 44px 0 24px; }
+@media (max-width: 700px) { .message-viewer > .xnet-message-status { padding-left: 16px; } }
 .message-viewer .message-reader > header { padding-right: 24px; }
 .message-viewer > p[role="status"], .message-viewer > [role="alert"] { padding: 24px; }
 
@@ -771,7 +774,6 @@ main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
 .status-pill { border-radius: var(--radius-selector); font: 13px/1.5 var(--font-mono); }
 .status-pill-review { background: var(--brand-warning-bg); }
 .record-entry .record-card-subject { font-size: 15px; }
-.record-card-originator { font-family: var(--font-ship-stack); letter-spacing: .025em; }
 
 @media (max-width: 960px) {
   .desk-header { height: auto; min-height: 64px; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 8px 16px; }
