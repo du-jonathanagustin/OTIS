@@ -1,0 +1,77 @@
+import { NavigationMenu } from "../../src/components/navigation-menu";
+import { BrowserRouter } from "react-router-dom";
+import Calendar from "../../src/pages/calendar";
+import { MessageReader } from "../../src/components/message-reader";
+import { create } from "@bufbuild/protobuf";
+import { MessageRecordSchema } from "../../src/gen/app/v1/models_pb";
+import records from "../journey/fixtures/inspect-message-records.json";
+import { useState } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createRoot } from "react-dom/client";
+import { XnetBanner } from "../../src/components/xnet-notices";
+import { CalendarOutlook } from "../../src/components/calendar-outlook";
+import { ShipsSidebar } from "../../src/components/ships-sidebar";
+import { useCommands } from "../../src/components/command-roster";
+import { roster } from "./roster";
+
+function ShipSelection() {
+  const result = useCommands();
+  const defaults = () => new Set(["unit:tern"]);
+  const [selection, setSelection] = useState<Set<string> | undefined>(defaults);
+  return (
+    <>
+      <ShipsSidebar
+        roster={result.data}
+        selected={selection}
+        pending={result.isPending}
+        error={result.error?.message}
+        retry={() => void result.refetch()}
+        onChange={setSelection}
+        onReset={() => setSelection(defaults())}
+      />
+      {result.data && (
+        <CalendarOutlook
+          date="2026-11-05"
+          commands={result.data.commands}
+          selectedShips={selection}
+          dataset="canonical"
+        />
+      )}
+    </>
+  );
+}
+
+const source = records.message_records[0];
+const record = create(MessageRecordSchema, {
+  sourceMessageId: source.source_message_id,
+  subject: source.subject,
+  rawText: source.raw_text,
+  processingStatus: source.processing_status,
+  events: [],
+});
+
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={new QueryClient()}>
+    {location.pathname === "/controls" ? (
+      <BrowserRouter>
+        <NavigationMenu />
+        <Calendar />
+      </BrowserRouter>
+    ) : location.pathname === "/reader" ? (
+      <BrowserRouter>
+        <MessageReader message={record} />
+      </BrowserRouter>
+    ) : location.pathname === "/notices" ? (
+      <XnetBanner />
+    ) : location.pathname === "/ships" ? (
+      <ShipSelection />
+    ) : (
+      <CalendarOutlook
+        date="2026-11-05"
+        commands={roster.commands.slice(0, 2)}
+        selectedShips={new Set(["unit:tern"])}
+        dataset="canonical"
+      />
+    )}
+  </QueryClientProvider>,
+);

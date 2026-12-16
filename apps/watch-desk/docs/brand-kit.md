@@ -7,9 +7,9 @@ dialogs. This UI guide complements the approved
 [OTIS mascot and artwork guide](branding/otis/README.md), which owns the original
 artwork, runtime assets, and mascot usage rules.
 
-Use the compact mascot in navigation and sign-in, and reserve the full emblem
-for larger areas such as About OTIS. Preserve the artwork's aspect ratio and
-colors across all appearances. This guide describes the application-owned
+Use the compact mascot in navigation and the full master artwork on both
+the sign-in screen and About OTIS. Preserve the artwork's aspect ratio
+and colors across all appearances. This guide describes the application-owned
 implementation; `ark/` remains a read-only framework dependency. The application
 directory remains `apps/watch-desk/`.
 

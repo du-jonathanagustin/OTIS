@@ -1,3 +1,5 @@
+import { MessageRecordsPage } from "./pages/messages";
+import { DeskNavigation } from "./pages/navigation";
 import { test, expect } from "@playwright/test";
 import { withEphemeralStack } from "../../../ark/pipeline/journey-stack";
 
@@ -10,13 +12,14 @@ test("private drafts reset on session signals and remain hidden during verificat
     await page.setViewportSize({ width: 1440, height: 1100 });
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto(stack.url);
-    await page.getByRole("link", { name: "Message records", exact: true }).click();
-    await page.getByRole("button", { name: /FICTIONAL-DRAFT-001/ }).click();
-    const editor = page.getByRole("textbox", { name: "Acknowledgement text" });
+    await new DeskNavigation(page).openMessages();
+    const messages = new MessageRecordsPage(page);
+    await messages.openRecord("Fictional revised watch", "FICTIONAL-DRAFT-001");
+    const editor = messages.draftText;
     await expect(editor).toHaveValue("");
     await editor.fill("Saved private acknowledgement");
-    await page.getByRole("button", { name: "Save draft", exact: true }).click();
-    await expect(page.getByText("Saved · Unsent", { exact: true })).toBeVisible({ timeout: 2000 });
+    await messages.saveDraft.click();
+    await expect(messages.savedUnsent).toBeVisible({ timeout: 2000 });
     await editor.fill("Unsaved text must not survive a session change");
     let release!: () => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
@@ -27,7 +30,7 @@ test("private drafts reset on session signals and remain hidden during verificat
     await page.evaluate(() => window.dispatchEvent(new MessageEvent("message", { data: { type: "ark-auth-changed" } })));
     await expect(page.getByText("Private preparation hidden while account verification is unavailable.")).toBeVisible();
     await expect(editor).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Save draft", exact: true })).toHaveCount(0);
+    await expect(messages.saveDraft).toHaveCount(0);
     release();
     await expect(editor).toHaveValue("Saved private acknowledgement");
     await page.unroute("**/app.v1.AppService/GetIdentity");

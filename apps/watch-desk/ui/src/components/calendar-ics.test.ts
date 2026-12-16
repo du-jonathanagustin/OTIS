@@ -31,7 +31,6 @@ const base: CalendarIcsEvent = {
 const options = {
   now: new Date("2026-11-04T20:01:02.345Z"),
   origin: "https://otis.example",
-  returnTo: "/calendar?date=2026-11-05",
 };
 function generate(events: CalendarIcsEvent[]) {
   return generateCalendarIcs(filterCalendarIcsEvents(events, { from, to }).events, options);
@@ -93,7 +92,7 @@ test("description links to the source and includes a sent DTG only if loaded", (
   const text = unfold(generate([event]));
   expect(text).toContain("CATEGORIES:USNS Tern,USS Example\\, B,communications check\r\n");
   expect(text).toContain(
-    "Source message: Demo\\, only\\; tasking\\nhttps://otis.example/messages?record=fictional-message%40r1&returnTo=%2Fcalendar%3Fdate%3D2026-11-05"
+    "Source message: Demo\\, only\\; tasking\\nhttps://otis.example/messages?record=fictional-message%40r1&returnTo=%2Fcalendar\\n"
   );
   expect(text).toContain("\\nOTIS calendar export. Verify against the source.\r\n");
   expect(text).not.toContain("Sent DTG:");

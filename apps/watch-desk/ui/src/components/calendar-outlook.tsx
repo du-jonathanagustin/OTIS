@@ -30,7 +30,6 @@ interface OutlookProps {
   selectedShips?: ReadonlySet<string>;
   commands: readonly Command[];
   dataset: Dataset;
-  returnTo: string;
 }
 
 /** Mount only while open: every opening starts from the current sidebar and day. */
@@ -55,7 +54,7 @@ export function CalendarOutlook(props: OutlookProps) {
   );
 }
 
-function OutlookPanel({ date, selectedShips, commands, dataset, returnTo }: OutlookProps) {
+function OutlookPanel({ date, selectedShips, commands, dataset }: OutlookProps) {
   const demo = useSession().session?.authMode === "local_demo";
   const [ships, setShips] = useState<Set<string> | undefined>(() =>
     selectedShips === undefined ? undefined : new Set(selectedShips)
@@ -116,7 +115,6 @@ function OutlookPanel({ date, selectedShips, commands, dataset, returnTo }: Outl
     return generateCalendarIcs(preview?.events ?? [], {
       now: new Date(),
       origin: window.location.origin,
-      returnTo,
     });
   }
   async function sync() {

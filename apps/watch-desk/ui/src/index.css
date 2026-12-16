@@ -130,7 +130,6 @@ body { background: var(--brand-canvas); background-attachment: fixed; color: var
 .wordmark-title small { display: inline; margin-top: 0; }
 .wordmark small { overflow: hidden; text-overflow: ellipsis; display: block; font-size: 12px; font-weight: 400; color: var(--brand-header-muted); margin-top: 2px; }
 .otis-mark { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--brand-trim); object-fit: cover; }
-.session-otis-mark { width: 88px; height: 88px; border-radius: 50%; }
 .header-clock { justify-self: center; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .account { justify-self: end; display: flex; align-items: center; gap: 8px; }
 .account button:hover { background: var(--brand-selection); }
@@ -634,6 +633,38 @@ main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
   justify-content: center;
   gap: 16px;
   min-height: 100vh;
+  min-height: 100svh;
+  padding: 24px;
+  width: 100%;
+  background: var(--brand-canvas);
+}
+.sign-in {
+  grid-template-columns: minmax(0, 21rem);
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.sign-in header {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding-bottom: 8px;
+}
+.session-otis-mark {
+  width: min(100%, 58vw, clamp(7rem, 32svh, 16.5rem));
+  height: auto;
+  margin-bottom: 12px;
+}
+.sign-in h1 {
+  font-size: 2rem;
+  line-height: 1.2;
+  letter-spacing: .04em;
+}
+@media (max-height: 32rem) {
+  .sign-in { gap: 8px; padding-block: 12px; }
+  .sign-in header { padding-bottom: 0; }
+  .session-otis-mark { width: min(100%, 28svh); margin-bottom: 0; }
+  .sign-in h1 { font-size: 1.5rem; }
 }
 @media (max-width: 600px) {
   .settings-content fieldset {
@@ -741,8 +772,6 @@ main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
 .status-pill-review { background: var(--brand-warning-bg); }
 .record-entry .record-card-subject { font-size: 15px; }
 .record-card-originator { font-family: var(--font-ship-stack); letter-spacing: .025em; }
-.session-gate { padding: 24px; width: 100%; background: var(--brand-canvas); }
-.session-gate h1 { padding-bottom: 12px; }
 
 @media (max-width: 960px) {
   .desk-header { height: auto; min-height: 64px; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 8px 16px; }

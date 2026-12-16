@@ -1,7 +1,9 @@
+import "../route-registry";
 import { expect, spyOn, test } from "bun:test";
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderWithProviders } from "../test-utils/render";
+import Calendar from "../pages/calendar";
 import { CalendarOutlook } from "./calendar-outlook";
 import type { Command } from "./command-roster";
 import type { SourceRequest, TimelineItem } from "./source-data";
@@ -64,7 +66,6 @@ function mount(selectedShips: Set<string> | undefined = new Set(["unit:demo-tern
         selectedShips={selectedShips}
         commands={commands}
         dataset="canonical"
-        returnTo="/calendar?date=2026-11-05"
       />
     </QueryClientProvider>
   );
@@ -185,6 +186,88 @@ test("panel prefills ships, filters types, downloads a calendar, and explains an
     click.mockRestore();
     urls.mockRestore();
     revoke.mockRestore();
+    fetch.mockRestore();
+  }
+});
+
+test("calendar search stays in navigation while download and sync use only the export selection", async () => {
+  const route =
+    "/calendar?date=2026-11-05&ships=%5B%22unit%3Ademo-tern%22%5D" +
+    "&q=communications&%71=second-search&unknown=first-value&unknown=private%26q%3Dnested%2Bvalue";
+  const requests: SourceRequest[] = [];
+  const synced: string[] = [];
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (String(url) === "/api/v1/commands/list") {
+      return Response.json({
+        commands,
+        source: "fictional",
+        version: "test",
+        provenance: "fictional",
+        assignmentEnabled: false,
+      });
+    }
+    if (String(url) === "/api/v1/calendar/outlook-sync") {
+      synced.push(JSON.parse(String(init?.body)).ics);
+      return Response.json({ synced: 1, created: 1, updated: 0 });
+    }
+    if (String(url) === "/api/v1/messages/timeline") {
+      const request = JSON.parse(String(init?.body)) as SourceRequest;
+      requests.push(request);
+      const data = payload();
+      // Search returns only the first point. Export needs a separate, unsearched window.
+      if (request.query) data.meta.timelineItems = [check];
+      return Response.json(data);
+    }
+    return Response.json({});
+  });
+  const downloads: Blob[] = [];
+  const urls = spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+    downloads.push(blob as Blob);
+    return "blob:export";
+  });
+  const click = spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = renderWithProviders(
+    <QueryClientProvider client={client}>
+      <Calendar />
+    </QueryClientProvider>,
+    { route }
+  );
+  try {
+    const source = await view.findByRole("link", { name: "communications check, source record" });
+    const target = new URL(source.getAttribute("href")!, window.location.origin);
+    const back = new URL(target.searchParams.get("returnTo")!, target.origin);
+    expect(back.pathname).toBe("/calendar");
+    expect(back.searchParams.getAll("q")).toEqual(["communications", "second-search"]);
+    expect(back.searchParams.getAll("unknown")).toEqual(["first-value", "private&q=nested+value"]);
+
+    fireEvent.click(view.getByRole("button", { name: "Export calendar" }));
+    const dialog = within(view.getByRole("dialog"));
+    await dialog.findByText("2 events from 1 messages selected");
+    expect(requests).toContainEqual({
+      dataset: "canonical",
+      from: "2026-11-05T00:00:00.000Z",
+      to: "2026-11-13T00:00:00.000Z",
+    });
+    fireEvent.click(dialog.getByRole("checkbox", { name: "communications check" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Download .ics" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Sync demo calendar" }));
+    await waitFor(() => expect(synced).toHaveLength(1));
+    expect(downloads).toHaveLength(1);
+    for (const file of [await downloads[0].text(), synced[0]]) {
+      const text = file.replace(/\r\n /g, "");
+      expect(text.match(/^UID:.+/gm)).toEqual(["UID:fictional-outlook%40r1#a2@otis.local"]);
+      expect(text).toContain("SUMMARY:crypto changeover · USNS Tern");
+      expect(text).toContain(
+        `${window.location.origin}/messages?record=fictional-outlook%40r1&returnTo=%2Fcalendar\\n`
+      );
+      expect(text).not.toMatch(/communications|second-search|unknown|first-value|private|nested/);
+    }
+  } finally {
+    view.unmount();
+    client.clear();
+    click.mockRestore();
+    urls.mockRestore();
     fetch.mockRestore();
   }
 });
@@ -328,7 +411,6 @@ test("an explicitly empty sidebar stays empty and opening with all ships checks 
           selectedShips={selected}
           commands={commands}
           dataset="canonical"
-          returnTo="/calendar"
         />
       </QueryClientProvider>
     );

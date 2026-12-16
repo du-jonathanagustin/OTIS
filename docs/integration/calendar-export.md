@@ -3,13 +3,17 @@
 Choose **Export calendar** on the Calendar page. The panel starts with the
 current date and selected ships. Choose an inclusive UTC range of up to 42
 days, then review the event count and preview. Event type and ship filters
-apply to this export. Calendar search terms do not carry over. Narrow the
-range if the source reports partial results.
+apply to this export. Calendar search terms do not filter the export.
+Review the preview even if the calendar itself shows fewer events. Narrow
+the range if the source reports partial results.
 
 **Download .ics** works offline. Import the file in a calendar application
 that accepts iCalendar, including Outlook. Each event includes a stable UID
 derived from its message revision and event ID, the source title and a link
-back to OTIS. Treat the exported file as a copy of source information.
+back to OTIS. Both the download and demo sync link to the source record
+with a fixed return path of `/calendar`. The link omits the calendar page's
+query parameters. Links within OTIS still restore your view and search.
+Treat the exported file as a copy of source information.
 Untimed items are counted and excluded. A point appears as a 30-minute
 calendar block. Intervals keep their supplied endpoints. Recurrences are
 individual occurrences in the requested window.

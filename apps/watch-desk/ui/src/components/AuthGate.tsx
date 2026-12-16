@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { beginSessionAccess } from "./session-access";
 import { SessionVisibility } from "./session-visibility";
-import otisIcon from "../assets/otis/otis-favicon.png";
+import otisSeal from "../assets/otis/otis-logo.png";
 import { AppButton } from "./ui";
 import { BrowserPreferenceScope } from "./calendar-preference-context";
 import {
@@ -187,17 +187,30 @@ export function AuthGate({ children }: { children: ReactNode }) {
         </SessionVisibility.Provider>
       ) : null}
       {state !== "ready" ? (
-        <main className="session-gate">
-          <img className="session-otis-mark" src={otisIcon} width={88} height={88} alt="" />
-          <h1>OTIS</h1>
-          <p>Operational Tasking Integration System</p>
+        <main className="session-gate sign-in">
+          <header>
+            <img
+              className="session-otis-mark"
+              src={otisSeal}
+              width={264}
+              height={264}
+              alt="Keeping the Watch — a sea otter wearing a headset and holding a watch log"
+            />
+            <h1>OTIS</h1>
+            <p>Operational Tasking Integration System</p>
+          </header>
           {state === "loading" || state === "checking" ? (
             <p role="status">Signing in…</p>
+          ) : state === "error" ? (
+            <>
+              <p role="alert">Sign-in unavailable.</p>
+              <AppButton variant="primary" onClick={() => void check(false, true)}>
+                Retry
+              </AppButton>
+            </>
           ) : (
             <>
-              <p role="alert">
-                {state === "error" ? "Sign-in unavailable." : "Sign in to continue."}
-              </p>
+              <p role="alert">Sign in to continue.</p>
               <a
                 className="btn btn-primary"
                 href={`/auth/login?return=${encodeURIComponent(window.location.pathname + window.location.search)}`}

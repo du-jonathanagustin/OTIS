@@ -41,6 +41,8 @@ case "${1:-}" in
     bun --no-env-file --config=ark/pipeline/bunfig.toml --tsconfig-override=ark/pipeline/tsconfig.json \
       test --preload ./ark/pipeline/test-setup.ts --timeout 15000 ./ui/src
     NODE_ENV=production bun --no-env-file --config=ark/pipeline/bunfig.toml ark/pipeline/build-ui.ts
+    # Sign-in and About must ship the owner-revised patch unchanged.
+    cmp docs/branding/otis/otis-patch-master.png ui/build/assets/otis-logo-*.png
     # Ship the original license texts even when the bundler renames assets.
     for notice in docs/licenses/milsymbol.md ui/src/assets/{fonts/ibm-plex-mono,maps}/LICENSE.txt; do
       match=$(find ui/build/assets -type f -exec cmp -s "$notice" {} \; -print -quit)
