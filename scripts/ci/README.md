@@ -35,12 +35,14 @@ Run the workflow manually on `main` with a version such as `0.3.0-rc.1`.
 The candidate job runs after all checks pass. It builds twice, compares
 the packaged charts, attests the checksum manifest and uploads an artifact.
 It creates no tag and deploys nothing. For a local unsigned build with
-Python 3.12 or later, use a new output directory.
+Python 3.12 or later and Go 1.27.3, use a new output directory. Allow Go to
+fetch dependencies or prepopulate the module cache for both Go modules.
 
 ```sh
 tools=$(mktemp -d)
 scripts/ci/install-tools.sh "$tools" release
 export PATH="$tools:$PATH"
+export GOWORK=off
 out=$(mktemp -d)
 python3 scripts/ci/release.py --version 0.3.0-rc.1 --output "$out/first"
 python3 scripts/ci/release.py --version 0.3.0-rc.1 --output "$out/second"
@@ -50,7 +52,9 @@ cmp "$out/first/otis-0.3.0-rc.1.tgz" "$out/second/otis-0.3.0-rc.1.tgz"
 
 The input is the Git archive of HEAD. Uncommitted changes are excluded.
 The build checks Syft's source inventory against the backend Cargo registry
-dependencies and each Bun lockfile, including development dependencies.
+dependencies, each Bun lockfile and each Go module's archive checksums in
+`go.sum`. It includes development dependencies. A checksum ending in
+`/go.mod` covers only module metadata and does not require a package entry.
 The pinned Bun binary reads lockfiles without installing packages. Local
 workspaces are reviewed as source. A missing package or version prevents signing.
 Only chart bytes are compared because CycloneDX includes scan metadata.

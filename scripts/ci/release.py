@@ -39,6 +39,15 @@ def digest(path):
 
 
 def locked_packages(lock):
+    if lock.name == "go.sum":
+        # A /go.mod checksum covers only a manifest, not a module archive.
+        packages = set()
+        for line in lock.read_text().splitlines():
+            module, version, _ = line.split()
+            if not version.endswith("/go.mod"):
+                packages.add(f"pkg:golang/{module}@{version}")
+        return packages
+
     if lock.name == "Cargo.lock":
         with lock.open("rb") as stream:
             packages = tomllib.load(stream)["package"]
@@ -58,8 +67,11 @@ def check_lockfiles(source, components):
         for prop in component.get("properties", []):
             if re.fullmatch(r"syft:location:\d+:path", prop["name"]):
                 by_path.setdefault(prop["value"], set()).add(unquote(component.get("purl", "")))
-    for lock in [source / "backend/Cargo.lock", *sorted(source.rglob("bun.lock"))]:
-        path = "/" + lock.relative_to(source).as_posix()
+    for lock in [source / "backend/Cargo.lock", *sorted(source.rglob("bun.lock")),
+                 *sorted(source.rglob("go.sum"))]:
+        # Syft attributes Go packages to the associated module manifest.
+        manifest = lock.with_name("go.mod") if lock.name == "go.sum" else lock
+        path = "/" + manifest.relative_to(source).as_posix()
         missing = locked_packages(lock) - by_path.get(path, set())
         if missing:
             raise ValueError(f"Source SBOM omits packages from {path}: {', '.join(sorted(missing))}")
