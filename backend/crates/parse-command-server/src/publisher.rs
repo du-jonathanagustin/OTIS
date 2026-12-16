@@ -1396,3 +1396,6 @@ mod outbox_tests {
         assert!(delivery(&row).is_err());
     }
 }
+
+#[cfg(test)]
+mod tests;
