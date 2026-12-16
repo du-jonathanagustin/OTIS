@@ -181,9 +181,12 @@ snapshot import source; neither Rust runtime crate depends on SQLite.
    each live database, including WAL state, to external private snapshot files.
 3. Run the migration without `--apply` to inspect counts. Rehearse against isolated
    hidden indices. Never use live mutable SQLite files with `immutable=1`.
-4. Run with `--apply` for the destination indices. Creates are idempotent and existing
-   documents must match exactly. Each batch is read back and compared. Snapshot and
-   normalized-content hashes are recorded; completion markers are written last.
+4. Use distinct hidden indices and the OpenSearch origin URL without credentials,
+   a path or redirects. Run with `--apply`. The importer verifies both schemas and
+   checks for incompatible completion markers before importing records. It compares
+   each batch with the stored documents and refreshes both indices before writing
+   completion markers with snapshot and normalized-content hashes. If interrupted,
+   retry with the same snapshots. Wait for both markers before starting the server.
 5. Set `PARSE_COMMAND_REQUIRE_STATE_MIGRATION=true` for an adopted deployment and
    start the coordinated release. This prevents workers starting with an incomplete
    import. Verify counts, cursor, drafts, histories, search and intake after restart.

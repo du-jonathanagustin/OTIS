@@ -12,6 +12,10 @@ message ICD and stored counter format are unchanged.
 
 ### Fixes
 
+- State migration checks both destinations before importing records and requires
+  successful readback and refresh of both indices before recording completion.
+- Rendered UDS manifest validation still runs under optimized Python.
+
 - Chart panning follows one pointer and ignores zero-width views.
 - The API rejects malformed assignment counters and incomplete OIDC callbacks.
 - A completed state scan cannot silently restart at the first record.

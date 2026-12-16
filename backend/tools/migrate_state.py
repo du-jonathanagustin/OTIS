@@ -303,55 +303,110 @@ def convert(private, custody, preserve_oidc=False):
         return list(result.values())
     return unique(state), unique(queue)
 
+def validate_index(index):
+    if not re.fullmatch(r'\.parse-command-[a-z0-9.-]+', index) or len(index) > 120:
+        raise ValueError('Invalid hidden index name')
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError('Unexpected redirect from migration target')
+
+
 class Target:
     def __init__(self, url):
-        parsed=urllib.parse.urlparse(url)
-        if parsed.scheme not in ('http','https') or parsed.username or parsed.password or parsed.query or parsed.fragment: raise ValueError('Invalid endpoint')
-        self.url=url.rstrip('/')
-        self.opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        parsed = urllib.parse.urlsplit(url)
+        if (parsed.scheme not in ('http', 'https') or not parsed.hostname
+                or parsed.username is not None or parsed.password is not None
+                or parsed.query or parsed.fragment or parsed.path not in ('', '/')
+                or parsed.port == 0):
+            raise ValueError('Invalid endpoint')
+        self.url = url.rstrip('/')
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+
     def request(self, method, path, data=None, content='application/json'):
         body = data if isinstance(data, bytes) else encoded(data) if data is not None else None
-        req=urllib.request.Request(self.url+path, body, {'Content-Type':content}, method=method)
+        req = urllib.request.Request(self.url + path, body, {'Content-Type': content}, method=method)
         try:
-            with self.opener.open(req, timeout=30) as response: return response.status,json.load(response)
-        except urllib.error.HTTPError as error: return error.code,json.load(error)
-    def provision(self,index):
-        if not index.startswith('.parse-command-') or not all(c in '.-abcdefghijklmnopqrstuvwxyz0123456789' for c in index): raise ValueError('Invalid hidden index name')
-        definition=json.loads((pathlib.Path(__file__).parents[1]/'crates/parse-command-state/state-index.json').read_text())
-        code,value=self.request('PUT','/'+index,definition)
-        if code not in (200,201) and value.get('error',{}).get('type')!='resource_already_exists_exception': raise ValueError('Cannot provision hidden index')
-        code,value=self.request('GET','/'+index)
-        actual=value.get(index,{})
-        if actual.get('settings',{}).get('index',{}).get('hidden')!='true' or actual.get('mappings')!=definition['mappings']: raise ValueError('Target schema mismatch')
-    def import_verify(self,index,rows):
-        for offset in range(0,len(rows),50):
-            batch=rows[offset:offset+50]
-            lines=[]
-            for row in batch: lines += [encoded({'create':{'_index':index,'_id':identity(row['kind'],row['key'])}}),encoded(row)]
-            code,value=self.request('POST','/_bulk',b'\n'.join(lines)+b'\n','application/x-ndjson')
-            if code!=200 or len(value.get('items',[]))!=len(batch) or any(item['create']['status'] not in (201,409) for item in value['items']): raise ValueError('Import write failed; safe to retry')
-            code,value=self.request('POST','/'+index+'/_mget',{'ids':[identity(r['kind'],r['key']) for r in batch]})
-            if code!=200 or len(value.get('docs',[]))!=len(batch): raise ValueError('Import verification failed')
-            for expected,actual in zip(batch,value['docs']):
-                if encoded(actual.get('_source')) != encoded(expected): raise ValueError('Existing target differs: '+expected['kind']+'; refusing overwrite')
-        self.request('POST','/'+index+'/_refresh')
+            with self.opener.open(req, timeout=30) as response:
+                return response.status, json.load(response)
+        except urllib.error.HTTPError as error:
+            with error:
+                return error.code, json.load(error)
+
+    def provision(self, index):
+        validate_index(index)
+        definition = json.loads((pathlib.Path(__file__).parents[1] /
+                                 'crates/parse-command-state/state-index.json').read_text())
+        code, value = self.request('PUT', '/' + index, definition)
+        if code in (200, 201):
+            if value.get('acknowledged') is not True:
+                raise ValueError('Unacknowledged index creation')
+        elif code != 400 or value.get('error', {}).get('type') != 'resource_already_exists_exception':
+            raise ValueError('Cannot provision hidden index')
+        code, value = self.request('GET', '/' + index)
+        actual = value.get(index, {})
+        if (code != 200 or actual.get('settings', {}).get('index', {}).get('hidden') != 'true'
+                or actual.get('mappings') != definition['mappings']):
+            raise ValueError('Target schema mismatch')
+
+    def check_marker(self, index, marker):
+        key = identity(marker['kind'], marker['key'])
+        code, value = self.request('GET', f'/{index}/_doc/{key}')
+        if code == 404 and value.get('found') is False:
+            return
+        if code != 200 or encoded(value.get('_source')) != encoded(marker):
+            raise ValueError('Cannot verify a matching migration marker')
+
+    def import_verify(self, index, rows):
+        for offset in range(0, len(rows), 50):
+            batch = rows[offset:offset + 50]
+            ids = [identity(r['kind'], r['key']) for r in batch]
+            lines = []
+            for key, row in zip(ids, batch):
+                lines.extend([encoded({'create': {'_index': index, '_id': key}}), encoded(row)])
+            code, value = self.request('POST', '/_bulk', b'\n'.join(lines) + b'\n', 'application/x-ndjson')
+            if (code != 200 or len(value.get('items', [])) != len(batch)
+                    or any(item['create']['status'] not in (201, 409) for item in value['items'])):
+                raise ValueError('Import write failed; safe to retry')
+            code, value = self.request('POST', '/' + index + '/_mget', {'ids': ids})
+            if code != 200 or len(value.get('docs', [])) != len(batch):
+                raise ValueError('Import verification failed')
+            for expected, actual in zip(batch, value['docs']):
+                if encoded(actual.get('_source')) != encoded(expected):
+                    raise ValueError('Existing target differs: ' + expected['kind'] + '; refusing overwrite')
+        code, value = self.request('POST', '/' + index + '/_refresh')
+        if code != 200 or value.get('_shards', {}).get('failed') != 0:
+            raise ValueError('Index refresh failed; retry with the same snapshots')
+
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--private',required=True);p.add_argument('--custody',required=True)
     p.add_argument('--url',default='http://127.0.0.1:9200');p.add_argument('--state-index',required=True);p.add_argument('--custody-index',required=True);p.add_argument('--apply',action='store_true')
     p.add_argument('--preserve-oidc-owners', action='store_true', help='Preserve issuer-scoped oidc:<SHA256> owners only from reviewed, trusted UDS snapshots; never map by name/email')
-    args=p.parse_args();private=snapshot(args.private);custody=snapshot(args.custody)
+    args = p.parse_args()
+    indices = (args.state_index, args.custody_index)
+    for index in indices:
+        validate_index(index)
+    if args.state_index == args.custody_index:
+        raise ValueError('State and custody require distinct indices')
+    target = Target(args.url)
+    private, custody = snapshot(args.private), snapshot(args.custody)
     state,queue=convert(private,custody,preserve_oidc=args.preserve_oidc_owners)
     fingerprint=digest(pathlib.Path(args.private).read_bytes()+pathlib.Path(args.custody).read_bytes())
     report={'snapshot_sha256':fingerprint,'source_counts':{'private':{k:len(v) for k,v in private.items()},'custody':{k:len(v) for k,v in custody.items()}},'records':{'private':len(state),'custody':len(queue)},'content_sha256':{'private':digest(encoded(state)),'custody':digest(encoded(queue))},'invalidated':sorted(EXPIRED_PRIVATE), 'compatibility':['local demo platform_admin maps to admin; user/viewer map to viewer', 'native auth sessions and search windows must be recreated']}
     if args.preserve_oidc_owners:
         report['owner_policy'] = 'preserve_reviewed_oidc'
     if args.apply:
-        target=Target(args.url)
-        for index,rows in [(args.state_index,state),(args.custody_index,queue)]:
-            target.provision(index);target.import_verify(index,rows)
-        for index in [args.state_index,args.custody_index]: target.import_verify(index,[record('migration','sqlite-to-opensearch-v1',report,state='complete')])
+        marker = record('migration', 'sqlite-to-opensearch-v1', report, state='complete')
+        for index in indices:
+            target.provision(index)
+            target.check_marker(index, marker)
+        target.import_verify(args.state_index, state)
+        target.import_verify(args.custody_index, queue)
+        for index in indices:
+            target.import_verify(index, [marker])
     print(json.dumps(report,indent=2))
 
 if __name__=='__main__': main()

@@ -85,6 +85,8 @@ class MigrationTests(unittest.TestCase):
         row = dict(message_id=body_id, revision='demo-r1', core=json.dumps(dict(id=body_id, revision='demo-r1', command_ids=fixture['commandIds'])))
         event = dict(kind='demo_command_assignment', payload=dict(version=catalog['version'], fixture=fixture['file'], command_ids=fixture['commandIds']))
         source = {'projections': [row], 'audit_outbox': [dict(message_id=body_id, revision='demo-r1', document=json.dumps(event))]}
+        source['message_availability'] = [
+            self.available(message_id=body_id, revision='demo-r1', command_ids=json.dumps(fixture['commandIds']))]
         self.assertTrue(list(migration.routing_records(source))[0]['payload']['demoFixtureAssignments'])
         event['payload']['version'] = 'unverified-older-catalog'
         source['audit_outbox'][0]['document'] = json.dumps(event)
@@ -130,8 +132,11 @@ class MigrationTests(unittest.TestCase):
         policy = dict(policyId='approved-v1', commandIds=['SHIP-A'])
         audit = dict(id='audit-1', message_id=body_id, revision='r1', kind='source_routing_applied', payload=dict(receipt_id='receipt-1', policy_id='approved-v1'))
         source = dict(receipts=[receipt], identity=[dict(account_id='demo-inbox', host='mailserver', port=143, username='inbox@invalid', mailbox='INBOX', revision='r1')], projections=[dict(self.projection(['SHIP-A']), selected_sequence=1, subject_conflict=0, delivery_state='pending')], source_routing_revisions=[dict(revision='r1', fingerprint=migration.digest(migration.encoded(policy)), policy_id='approved-v1', command_ids='["SHIP-A"]')], audit_outbox=[dict(id='audit-1', message_id=body_id, revision='r1', receipt_id='receipt-1', document=json.dumps(audit), delivery_state='pending')])
+        source['custody_events'] = [dict(sequence=1, receipt_id='receipt-1', state='parsed',
+                                         code='done', at=receipt['received_at'])]
         _, queue = migration.convert({}, source)
         rows = {(r['kind'], r['key']): r for r in queue}
+        self.assertEqual(rows['custody_event', 'receipt-1:0']['source'], body_id + '@r1')
         retained = rows['receipt', 'receipt-1']['payload']
         self.assertEqual(migration.base64.b64decode(retained['raw']), raw)
         self.assertEqual(retained['metadata'], {})
@@ -145,6 +150,46 @@ class MigrationTests(unittest.TestCase):
         source['receipts'][0]['raw_hash'] = 'sha256:' + '0' * 64
         with self.assertRaisesRegex(ValueError, 'Receipt hash mismatch'):
             migration.convert({}, source)
+
+    def test_immutable_routing_is_checked_for_each_revision(self):
+        policy = dict(policyId='approved', commandIds=['SHIP-A'])
+        first = self.available()
+        later = self.available(revision='r2', command_ids='[]', sequence=10)
+        source = dict(source_routing_revisions=[dict(revision='r1', policy_id='approved',
+                      command_ids=first['command_ids'], fingerprint=migration.digest(migration.encoded(policy)))],
+                      message_availability=[first], message_availability_versions=[later])
+        self.assertEqual([r['payload']['commandIds'] for r in migration.routing_records(source)], [['SHIP-A'], []])
+        later['command_ids'] = first['command_ids']
+        with self.assertRaisesRegex(ValueError, 'Immutable availability disagrees'):
+            list(migration.routing_records(source))
+
+    def test_notification_members_stay_with_their_own_group(self):
+        first = dict(id=1, group_key='first', source_key='first@r1', kind='update', context='test',
+                     at='2026-11-05T12:00:00Z', detail='synthetic', resolved_at=None, count=1, version=2)
+        second = dict(first, id=2, group_key='second', source_key='second@r2')
+        member = dict(notification_id=1, source_key='first@r1', subject='synthetic',
+                      context='test', at=first['at'], version=2)
+        state, _ = migration.convert(dict(notifications=[first, second], notification_members=[member]), {})
+        groups = {r['key']: r['payload']['members'] for r in state if r['kind'] == 'notification'}
+        self.assertEqual(list(groups['first']), ['first'])
+        self.assertEqual(groups['first']['first']['messageKey'], 'first@r1')
+        self.assertEqual(groups['second'], {})
+
+    def test_identical_records_collapse_but_conflicting_identities_fail(self):
+        item = dict(id=1, source_key='source@r1')
+        state, _ = migration.convert({'identities': [item, item]}, {})
+        self.assertEqual([r['order'] for r in state if r['kind'] == 'identity'], [1])
+        with self.assertRaisesRegex(ValueError, 'Conflicting migration identity'):
+            migration.convert({'identities': [item, dict(item, id=2)]}, {})
+
+    def test_publications_keep_the_parent_message_key(self):
+        job = dict(id='body', kind='message', source='{"id":"first","revision":"r1"}',
+                   target='test', state='pending', checksum='test', attempts=1,
+                   published_at=None, last_error=None, next_attempt=0)
+        audit = dict(job, kind='audit', source='{"id":"event","message_id":"second","revision":"r2"}')
+        _, queue = migration.convert({}, {'publication_jobs': [job, audit]})
+        self.assertEqual({r['key']: r['source'] for r in queue if r['kind'] == 'publication'},
+                         {'message:body': 'first@r1', 'audit:body': 'second@r2'})
 
     def test_target_create_only_retry_verifies_and_never_overwrites(self):
         class SyntheticTarget(migration.Target):
@@ -164,7 +209,7 @@ class MigrationTests(unittest.TestCase):
                 if path.endswith('/_mget'):
                     return 200, {'docs': [{'_source': self.documents.get(key)} for key in data['ids']]}
                 if path.endswith('/_refresh'):
-                    return 200, {}
+                    return 200, {'_shards': {'failed': 0}}
                 raise AssertionError('Unexpected target operation')
         target = SyntheticTarget()
         expected = migration.record('user', 'demo:dev-user', {'enabled': False})
