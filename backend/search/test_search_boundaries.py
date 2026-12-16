@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import query
 import search_config as search
 import verify_offline as offline
 
@@ -26,6 +27,25 @@ class SearchParameters(unittest.TestCase):
             with self.subTest(options=options), self.assertRaises(ValueError):
                 search.parameters("library", **options)
 
+    def test_template_selection_rejects_partial_results(self):
+        result = {"took": 3, "hits": {"hits": [{"_score": 1, "_source": {"id": "note"}}]}}
+        with patch.object(query, "request", return_value=result) as send:
+            for mode in ("keyword", "semantic", "hybrid"):
+                response = query.search(mode, "library")
+                self.assertEqual(response["hits"], [{"score": 1, "id": "note"}])
+                method, path, params = send.call_args.args
+                self.assertEqual(method, "POST")
+                self.assertEqual(params["id"], search.TEMPLATE_PREFIX + mode + "-v1")
+                self.assertIn("allow_partial_search_results=false", path)
+                self.assertEqual("search_pipeline=" in path, mode == "hybrid")
+            with self.assertRaises(ValueError):
+                query.search("unknown", "library")
+            self.assertEqual(send.call_count, 3)
+            for incomplete in [{"timed_out": True}, {"_shards": {"failed": 1}}]:
+                send.return_value = dict(result, **incomplete)
+                with self.assertRaisesRegex(RuntimeError, "search_incomplete"):
+                    query.search("keyword", "library")
+
     def test_issue_times_require_an_ordered_utc_range(self):
         start, end = "2026-02-01T00:00:00Z", "2026-02-01T00:00:01Z"
         params = search.parameters("library", issued_from=start, issued_to=end)
@@ -37,7 +57,7 @@ class SearchParameters(unittest.TestCase):
 
 
 class OfflineCheck(unittest.TestCase):
-    def run_probe(self, *, networks=None, vector=None, task="COMPLETED", hits=True, timed_out=False):
+    def run_probe(self, *, networks=None, vector=None, task="COMPLETED", hits=True, timed_out=False, conflict=None):
         if networks is None:
             networks = {"parse-command_application": {"Aliases": ["opensearch", "local-search"]}}
         if vector is None:
@@ -60,6 +80,8 @@ class OfflineCheck(unittest.TestCase):
             body = json.loads(args[args.index("--data-binary") + 1]) if method == "POST" else None
             if url.endswith("/_deploy"):
                 self.assertEqual(body, {})
+                if conflict:
+                    return json.dumps({"error": conflict}) + "\n409"
                 response = {"task_id": "task"}
             elif url.endswith("/tasks/task"):
                 response = {"state": task}
@@ -97,6 +119,12 @@ class OfflineCheck(unittest.TestCase):
             ("network", "connect", "--alias", "opensearch", "--alias", "local-search",
              "parse-command_application", "fixture"),
         ])
+
+    def test_only_already_deployed_allows_the_probe_to_continue_after_conflict(self):
+        self.assertEqual(self.run_probe(conflict="Already deployed")["offline_inference"], "passed")
+        with self.assertRaisesRegex(RuntimeError, "offline_deploy_http_409"):
+            self.run_probe(conflict="version conflict")
+        self.assertEqual(self.network_calls[-1][1], "connect")
 
     def test_failures_restore_every_network_alias(self):
         for options, message in [({"vector": []}, "inference"), ({"vector": [float("nan")] * 384}, "inference"),
