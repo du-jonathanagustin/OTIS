@@ -1,0 +1,31 @@
+apiVersion: zarf.dev/v1beta1
+kind: ZarfPackageConfig
+metadata:
+  name: parse-command-opensearch
+  description: Disconnected Linux ARM64 Parse Command opensearch
+  version: "[[ .VERSION ]]"
+components:
+- name: uds-config
+  charts:
+  - name: parse-command-config
+    local:
+      path: ../../charts/config
+    namespace: "[[ .NAMESPACE ]]"
+  actions:
+    onDeploy:
+      onSuccess:
+      - cmd: "./zarf tools kubectl wait namespace [[ .NAMESPACE ]] --for=jsonpath='{.metadata.labels.istio-injection}'=enabled --timeout=120s"
+        description: Wait for UDS sidecar injection before creating application pods
+- name: opensearch
+  charts:
+  - name: parse-command-opensearch
+    local:
+      path: ../../charts/opensearch
+    namespace: "[[ .NAMESPACE ]]"
+    valuesFiles:
+    - path: images.yaml
+  images:
+  - name: "[[ .SEARCH_IMAGE ]]"
+    source: registry
+  - name: "[[ .BOOTSTRAP_IMAGE ]]"
+    source: registry

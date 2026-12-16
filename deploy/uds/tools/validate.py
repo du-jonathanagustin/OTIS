@@ -117,7 +117,11 @@ def render(shared):
             documents += json.loads(output('uds', 'zarf', 'tools', 'yq', 'eval-all', '-o=json', '[.]', str(rendered)))
             if name == 'config':
                 continue
-            subprocess.run(['uds', 'zarf', 'dev', 'lint', str(HERE / 'packages' / name), '--architecture', 'arm64', '--set', 'VERSION=0.1.0-validation', '--set', 'NAMESPACE=' + shared['NAMESPACE'], '--set', key + '_IMAGE=' + fake, '--set', 'BOOTSTRAP_IMAGE=' + fake], check=True)
+            package = Path(directory) / name
+            package.mkdir()
+            (package / 'zarf.tpl.yaml').write_text((HERE / 'packages' / name / 'zarf.tpl.yaml').read_text())
+            subprocess.run(['uds', 'zarf', 'dev', 'template', str(package), '--set', 'VERSION=0.1.0-validation', '--set', 'NAMESPACE=' + shared['NAMESPACE'], '--set', key + '_IMAGE=' + fake, '--set', 'BOOTSTRAP_IMAGE=' + fake], check=True)
+            subprocess.run(['uds', 'zarf', 'dev', 'lint', str(package / 'zarf.gen.yaml'), '--architecture', 'arm64'], check=True)
     return [d for d in documents if d]
 
 

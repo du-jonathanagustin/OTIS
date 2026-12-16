@@ -103,9 +103,11 @@ def main():
     packages = destination / 'packages'
     packages.mkdir(exist_ok=True)
     for name in ['opensearch', 'server', 'ui']:
-        command = ['uds', 'zarf', 'package', 'create', str(source / 'packages' / name), '--confirm', '--architecture', 'arm64', '--plain-http', '--output', str(packages), '--set', 'VERSION=' + args.version, '--set', 'NAMESPACE=' + args.namespace]
-        command += [part for k, v in images.items() for part in ['--set', k + '=' + v]]
-        run(*command)
+        package = source / 'packages' / name
+        template = ['uds', 'zarf', 'dev', 'template', str(package), '--set', 'VERSION=' + args.version, '--set', 'NAMESPACE=' + args.namespace]
+        template += [part for k, v in images.items() for part in ['--set', k + '=' + v]]
+        run(*template)
+        run('uds', 'zarf', 'package', 'create', str(package / 'zarf.gen.yaml'), '--confirm', '--architecture', 'arm64', '--plain-http', '--output', str(packages))
     verify_packages(packages, args.version, args.namespace, images)
     bundle = destination / 'bundle'
     bundle.mkdir(exist_ok=True)

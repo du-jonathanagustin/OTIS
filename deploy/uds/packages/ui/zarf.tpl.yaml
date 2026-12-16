@@ -1,0 +1,18 @@
+apiVersion: zarf.dev/v1beta1
+kind: ZarfPackageConfig
+metadata:
+  name: parse-command-ui
+  description: Disconnected Linux ARM64 Parse Command ui
+  version: "[[ .VERSION ]]"
+components:
+- name: ui
+  charts:
+  - name: parse-command-ui
+    local:
+      path: ../../charts/ui
+    namespace: "[[ .NAMESPACE ]]"
+    valuesFiles:
+    - path: images.yaml
+  images:
+  - name: "[[ .UI_IMAGE ]]"
+    source: registry

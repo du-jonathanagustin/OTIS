@@ -1,0 +1,18 @@
+apiVersion: zarf.dev/v1beta1
+kind: ZarfPackageConfig
+metadata:
+  name: parse-command-server
+  description: Disconnected Linux ARM64 Parse Command server
+  version: "[[ .VERSION ]]"
+components:
+- name: server
+  charts:
+  - name: parse-command-server
+    local:
+      path: ../../charts/server
+    namespace: "[[ .NAMESPACE ]]"
+    valuesFiles:
+    - path: images.yaml
+  images:
+  - name: "[[ .SERVER_IMAGE ]]"
+    source: registry
