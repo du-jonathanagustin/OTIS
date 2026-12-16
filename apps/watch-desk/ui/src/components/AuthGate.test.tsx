@@ -2,8 +2,25 @@ import { test, expect, spyOn, setSystemTime, jest } from "bun:test";
 import { useState } from "react";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils/render";
+import otisSeal from "../assets/otis/otis-logo.png";
 import { AuthGate } from "./AuthGate";
 import { Modal } from "./modal";
+
+test("the signed-out screen identifies OTIS and uses the full-size patch", async () => {
+  const fetch = spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 401 }));
+  const view = renderWithProviders(<AuthGate>Private messages</AuthGate>);
+  try {
+    await view.findByRole("link", { name: "Sign in" });
+    expect(view.getByRole("heading", { level: 1, name: "OTIS" })).toBeTruthy();
+    expect(view.getByText("Operational Tasking Integration System")).toBeTruthy();
+    const seal = view.getByRole("img", { name: /Keeping the Watch.*sea otter/i });
+    expect(seal.getAttribute("src")).toBe(otisSeal);
+  } finally {
+    view.unmount();
+    fetch.mockRestore();
+  }
+});
+
 test("authentication gate never shows private content on network errors", async () => {
   const fetch = spyOn(globalThis, "fetch").mockRejectedValue(new Error("offline"));
   const view = renderWithProviders(

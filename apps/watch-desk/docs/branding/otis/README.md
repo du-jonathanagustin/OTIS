@@ -14,9 +14,10 @@ history; the application does not use the earlier mascot illustration.
 
 Runtime files live in `ui/src/assets/otis/`, relative to the application root:
 
-- `otis-logo.png`: an exact copy of the current master, shared by the header,
-  sign-in screen, and About page.
-- `otis-favicon.png`: a 64 × 64 resize of the same artwork for browser tabs.
+- Sign-in and About use `otis-logo.png`, an exact copy of the current master.
+  The UI build check compares the bundled image with the master byte for byte.
+  Keep the accessible name on the sign-in image and the full name in the page text.
+- The header and browser tab use `otis-favicon.png`, a 64 × 64 resize.
 
 The logo is imported by application code and emitted as a local hashed asset by
 Ark's existing bundler. The favicon is embedded as a PNG data URI in
@@ -24,7 +25,8 @@ Ark's existing bundler. The favicon is embedded as a PNG data URI in
 with `otis-favicon.png`. No external asset host or framework changes are needed.
 
 When replacing the master, copy it to `otis-logo.png`, regenerate the favicon,
-and update its data URI. Preserve the image's aspect ratio and transparency.
+and update its data URI. Check sign-in at desktop and narrow phone widths,
+including the unavailable state. Preserve the image's aspect ratio and transparency.
 Current favicon generation, from the repository root on macOS:
 
 ```sh
