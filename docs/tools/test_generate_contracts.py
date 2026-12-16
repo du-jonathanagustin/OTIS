@@ -1,10 +1,33 @@
 """Offline regression checks for the generated adapter surface."""
+from pathlib import Path
+import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 
 import generate_contracts as gen
 
 
 class ContractsTest(unittest.TestCase):
+    def test_check_never_writes_missing_or_outdated_bindings(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(patch.object(gen, "UI", folder / "client.ts"))
+        self.enterContext(patch.object(gen, "SERVER", folder / "server.rs"))
+        self.enterContext(patch.object(gen, "typescript", return_value="client"))
+        self.enterContext(patch.object(gen, "rust", return_value="server"))
+        with patch.object(sys, "argv", ["generate_contracts.py", "--check"]):
+            with self.assertRaisesRegex(SystemExit, "Stale client.ts"):
+                gen.main()
+            self.assertFalse(gen.UI.exists())
+        with patch.object(sys, "argv", ["generate_contracts.py"]):
+            gen.main()
+        with patch.object(sys, "argv", ["generate_contracts.py", "--check"]):
+            gen.main()
+            gen.SERVER.write_text("old")
+            with self.assertRaisesRegex(SystemExit, "Stale server.rs"):
+                gen.main()
+            self.assertEqual(gen.SERVER.read_text(), "old")
+
     def test_checked_in_output(self):
         for path, generate in [(gen.UI, gen.typescript), (gen.SERVER, gen.rust)]:
             with self.subTest(path=path):
