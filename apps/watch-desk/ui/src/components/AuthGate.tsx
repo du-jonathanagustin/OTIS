@@ -193,11 +193,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <p>Operational Tasking Integration System</p>
           {state === "loading" || state === "checking" ? (
             <p role="status">Signing in…</p>
+          ) : state === "error" ? (
+            <>
+              <p role="alert">Sign-in unavailable.</p>
+              <AppButton variant="primary" onClick={() => void check(false, true)}>
+                Retry
+              </AppButton>
+            </>
           ) : (
             <>
-              <p role="alert">
-                {state === "error" ? "Sign-in unavailable." : "Sign in to continue."}
-              </p>
+              <p role="alert">Sign in to continue.</p>
               <a
                 className="btn btn-primary"
                 href={`/auth/login?return=${encodeURIComponent(window.location.pathname + window.location.search)}`}

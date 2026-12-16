@@ -13,12 +13,57 @@ test("authentication gate never shows private content on network errors", async 
   );
   try {
     await waitFor(() => expect(view.getByRole("alert").textContent).toBe("Sign-in unavailable."));
+    expect(view.queryAllByRole("link")).toHaveLength(0);
+    expect(view.getByRole("button", { name: "Retry" })).toBeTruthy();
     expect(view.queryByText("Private messages")).toBeNull();
   } finally {
     view.unmount();
     fetch.mockRestore();
   }
 });
+
+test("a gateway outage offers only Retry until the server confirms sign-in is needed", async () => {
+  let finish!: (response: Response) => void;
+  const retry = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const fetch = spyOn(globalThis, "fetch")
+    .mockResolvedValueOnce(new Response("Bad Gateway", { status: 502 }))
+    .mockReturnValueOnce(retry)
+    .mockResolvedValueOnce(new Response(null, { status: 401 }));
+  const view = renderWithProviders(
+    <AuthGate>
+      <p>Private messages</p>
+    </AuthGate>
+  );
+  try {
+    expect((await view.findByRole("alert")).textContent).toBe("Sign-in unavailable.");
+    expect(view.queryAllByRole("link")).toHaveLength(0);
+    expect(view.queryByText("Private messages")).toBeNull();
+
+    fireEvent.click(view.getByRole("button", { name: "Retry" }));
+    expect(view.getByRole("status").textContent).toBe("Signing in…");
+    expect(view.queryAllByRole("link")).toHaveLength(0);
+    expect(view.queryAllByRole("button")).toHaveLength(0);
+    expect(fetch.mock.calls[1]?.[0]).toBe("/auth/session");
+    expect(fetch.mock.calls[1]?.[1]?.method).toBe("GET");
+
+    await act(async () => {
+      finish(new Response(null, { status: 401 }));
+      await retry;
+    });
+    const link = await view.findByRole("link", { name: "Sign in" });
+    const returnTo = window.location.pathname + window.location.search;
+    expect(link.getAttribute("href")).toBe(`/auth/login?return=${encodeURIComponent(returnTo)}`);
+    expect(fetch.mock.calls[2]?.[0]).toBe("/auth/refresh");
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(view.queryByText("Private messages")).toBeNull();
+  } finally {
+    view.unmount();
+    fetch.mockRestore();
+  }
+});
+
 test("authentication gate accepts only a current server session", async () => {
   const fetch = spyOn(globalThis, "fetch").mockImplementation(
     async () =>
