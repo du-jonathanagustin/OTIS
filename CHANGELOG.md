@@ -12,6 +12,8 @@ message ICD and stored counter format are unchanged.
 
 ### Fixes
 
+- Legacy routing migration rejects partial scans, repeated cursors and failed
+  shard refreshes before creating a routing policy.
 - State migration checks both destinations before importing records and requires
   successful readback and refresh of both indices before recording completion.
 - Optimized Python retains all UDS manifest, bootstrap and search checks.

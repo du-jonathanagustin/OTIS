@@ -1,4 +1,7 @@
+from contextlib import redirect_stdout
 import copy
+import io
+import json
 import unittest
 from unittest import mock
 import migrate_routing
@@ -55,6 +58,95 @@ class RetainedRoutingTests(unittest.TestCase):
             validate_records([row], 'r1')
         with self.assertRaisesRegex(ValueError, 'Invalid interpretation'):
             binding('r*')
+
+
+class RoutingScanTests(unittest.TestCase):
+    index = '.parse-command-test-custody'
+
+    def setUp(self):
+        self.target = mock.Mock(spec=migrate_routing.Target)
+        self.target.request.side_effect = self.respond
+        self.scans = 0
+        self.pages = []
+        self.bound = None
+        self.extra = {}
+
+    def respond(self, method, path, data=None):
+        if path == '/' + self.index:
+            return 200, {self.index: {'settings': {'index': {'hidden': 'true'}}}}
+        if '/_doc/' in path:
+            self.assertEqual(method, 'GET')
+            if self.bound and path.endswith(identity('source_routing_revision', 'r1')):
+                return 200, {'found': True, '_source': self.bound}
+            return 404, {'found': False}
+        self.assertEqual((method, path), ('POST', '/' + self.index + '/_search?allow_partial_search_results=false'))
+        self.assertNotIn('payload.raw', data['_source'])
+        if 'search_after' not in data:
+            self.scans += 1
+        self.pages.append(data.get('search_after'))
+        self.assertLess(len(self.pages), 10, 'cursor did not advance')
+        key = 'inbox'
+        row = {'kind': 'mailbox_identity', 'key': key, 'payload': {'revision': 'r1'}}
+        hits = [] if 'search_after' in data else [{'_source': row, 'sort': ['mailbox_identity', key]}]
+        return 200, {'timed_out': False, '_shards': {'failed': 0}, 'hits': {'hits': hits}, **self.extra}
+
+    def run_cli(self, *options):
+        args = ['migrate_routing', '--custody-index', self.index, '--revision', 'r1', *options]
+        with (mock.patch('sys.argv', args), mock.patch.object(migrate_routing, 'Target', return_value=self.target),
+              redirect_stdout(io.StringIO()) as stdout):
+            migrate_routing.main()
+        return json.loads(stdout.getvalue())
+
+    def test_apply_repeats_the_full_scan_and_dry_run_never_writes(self):
+        dry = self.run_cli()
+        self.assertFalse(dry['already_bound'])
+        self.assertFalse(dry['applied'])
+        self.assertEqual(dry['counts']['mailboxes'], 1)
+        self.target.import_verify.assert_not_called()
+        self.target.refresh.assert_not_called()
+        self.assertEqual(self.run_cli('--apply'), dict(dry, applied=True))
+        self.assertEqual(self.pages, [None, ['mailbox_identity', 'inbox']] * 3)
+        self.target.refresh.assert_called_once_with(self.index)
+        self.target.import_verify.assert_called_once_with(self.index, [binding('r1')])
+        self.bound = binding('r1')
+        self.assertTrue(self.run_cli()['already_bound'])
+
+    def test_rejects_incomplete_pages_even_if_empty(self):
+        for failure in ({'timed_out': True}, {'timed_out': None}, {'terminated_early': True},
+                        {'_shards': {'failed': 1}}, {'_shards': {}}):
+            self.extra = {**failure, 'hits': {'hits': []}}
+            with self.subTest(failure=failure), self.assertRaisesRegex(ValueError, 'Incomplete custody'):
+                self.run_cli('--apply')
+        self.target.import_verify.assert_not_called()
+
+    def test_scan_must_advance_in_the_requested_order(self):
+        row = {'kind': 'mailbox_identity', 'key': 'a', 'payload': {'revision': 'r1'}}
+        hit = {'_source': row, 'sort': ['mailbox_identity', 'a']}
+        for page in ([hit, hit], [{'_source': row}], [dict(hit, sort=['mailbox_identity', 'b'])]):
+            self.extra = {'hits': {'hits': page}}
+            self.pages = []
+            with self.subTest(page=page), self.assertRaisesRegex(ValueError, 'cursor'):
+                self.run_cli('--apply')
+            self.assertEqual(self.pages, [None])
+        self.target.import_verify.assert_not_called()
+
+    def test_concurrent_binding_and_failed_refresh_prevent_import(self):
+        self.target.refresh.side_effect = ValueError('refresh failed')
+        with self.assertRaisesRegex(ValueError, 'refresh failed'):
+            self.run_cli('--apply')
+        self.target.refresh.side_effect = lambda index: setattr(self, 'bound', binding('r1'))
+        with self.assertRaisesRegex(ValueError, 'Custody changed'):
+            self.run_cli('--apply')
+        self.bound = binding('different')
+        with self.assertRaisesRegex(ValueError, 'Existing binding differs'):
+            self.run_cli('--apply')
+        self.target.import_verify.assert_not_called()
+
+    def test_missing_index_is_not_a_missing_record(self):
+        self.target.request.side_effect = None
+        self.target.request.return_value = 404, {'error': {'type': 'index_not_found_exception'}}
+        with self.assertRaisesRegex(ValueError, 'Cannot inspect'):
+            migrate_routing.get_record(self.target, self.index, 'server_lease', 'application')
 
 
 class WriterLeaseTests(unittest.TestCase):

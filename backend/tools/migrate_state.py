@@ -375,6 +375,9 @@ class Target:
             for expected, actual in zip(batch, value['docs']):
                 if encoded(actual.get('_source')) != encoded(expected):
                     raise ValueError('Existing target differs: ' + expected['kind'] + '; refusing overwrite')
+        self.refresh(index)
+
+    def refresh(self, index):
         code, value = self.request('POST', '/' + index + '/_refresh')
         if code != 200 or value.get('_shards', {}).get('failed') != 0:
             raise ValueError('Index refresh failed; retry with the same snapshots')

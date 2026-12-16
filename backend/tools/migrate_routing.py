@@ -74,7 +74,7 @@ def validate_records(rows, revision):
 
 def get_record(target, index, kind, key):
     code, value = target.request('GET', '/' + index + '/_doc/' + identity(kind, key))
-    if code == 404:
+    if code == 404 and value.get('found') is False:
         return None
     if code != 200 or not value.get('found'):
         raise ValueError('Cannot inspect retained state')
@@ -115,18 +115,25 @@ def inspect(target, index, revision):
         query = {'size': 10, '_source': FIELDS, 'query': {'terms': {'kind': KINDS}}, 'sort': ['kind', 'key']}
         if after is not None:
             query['search_after'] = after
-        code, result = target.request('POST', '/' + index + '/_search', query)
-        if code != 200:
-            raise ValueError('Cannot inspect retained records')
+        code, result = target.request('POST', '/' + index + '/_search?allow_partial_search_results=false', query)
+        if (code != 200 or result.get('timed_out') is not False or result.get('terminated_early')
+                or result.get('_shards', {}).get('failed') != 0):
+            raise ValueError('Incomplete custody search; refusing migration')
         hits = result.get('hits', {}).get('hits')
         if not isinstance(hits, list):
             raise ValueError('Invalid custody search response')
         if not hits:
             break
-        rows.extend(h['_source'] for h in hits)
+        for hit in hits:
+            row = hit['_source']
+            cursor = hit.get('sort')
+            if (cursor != [row.get('kind'), row.get('key')] or not isinstance(row.get('key'), str)
+                    or (after is not None and cursor <= after)):
+                raise ValueError('Invalid or repeated custody cursor')
+            rows.append(row)
+            after = cursor
         if len(rows) > 200000:
             raise ValueError('Scan exceeds 200000 records; explicit archival review required')
-        after = hits[-1]['sort']
     counts = validate_records(rows, revision)
     return {'revision': revision, 'policy': 'unrouted', 'already_bound': old is not None,
             'counts': counts, 'snapshot_sha256': digest(encoded(rows))}, expected
@@ -142,9 +149,7 @@ def main():
     target = Target(args.url)
     report, expected = inspect(target, args.custody_index, args.revision)
     if args.apply:
-        code, _ = target.request('POST', '/' + args.custody_index + '/_refresh')
-        if code != 200:
-            raise ValueError('Cannot refresh custody before proof scan')
+        target.refresh(args.custody_index)
         second, _ = inspect(target, args.custody_index, args.revision)
         if report != second:
             raise ValueError('Custody changed during inspection; stop every writer and retry')
