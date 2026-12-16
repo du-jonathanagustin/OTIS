@@ -54,6 +54,8 @@ class PlatformTests(unittest.TestCase):
         root = TOOLS.parent
         profile = json.loads((root / 'profiles/local-arm64.json').read_text())
         pins = json.loads((root / 'versions.json').read_text())
+        self.assertEqual(profile['udsCli'], pins['uds_cli'])
+        self.assertEqual(profile['embeddedZarf'], pins['embedded_zarf'])
         self.assertEqual(profile['udsCore'], pins['uds_core'])
         self.assertEqual(profile['platformBundle'], 'oci://ghcr.io/defenseunicorns/packages/uds/bundles/k3d-core-slim-dev:' + pins['uds_core'])
         require_platform([row(name, pins['uds_core']) for name in profile['requiredCorePackages']], pins['uds_core'])

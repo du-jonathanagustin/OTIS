@@ -20,8 +20,8 @@ installs a demo mailbox, or connects to a public model service.
 | Component | Pin |
 | --- | --- |
 | Architecture | Linux ARM64 only |
-| UDS CLI | 0.38.0 |
-| Zarf | 0.86.0, embedded in `uds zarf` (standalone 0.82.0 is not used) |
+| UDS CLI | 0.43.0 |
+| Zarf | 1.1.0, embedded in `uds zarf` (use the embedded binary) |
 | UDS Core | 1.14.3, base + identity layers with Keycloak |
 | Local platform | Official `k3d-core-slim-dev:1.14.3`, UDS K3d 0.21.0-airgap |
 | Kubernetes in that profile | `v1.36.4-k3s1` |
@@ -115,7 +115,7 @@ it does not need the build registry or the source tree to install. Recheck
 
 ## Release inventory and handoff
 
-Zarf 0.86.0 creates Syft JSON SBOMs during package creation by default. Keep
+Zarf 1.1.0 creates Syft JSON SBOMs during package creation by default. Keep
 generation enabled. The application builder checks the reports embedded in
 each package against the locked image references. Search and bootstrap travel
 together, with one more report each for server and UI. A missing, duplicate,

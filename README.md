@@ -153,7 +153,7 @@ Istio namespace. It shares workload templates with the UDS bundle.
 Deploy the UDS platform first, then install the OTIS application bundle into it.
 The application bundle contains the UI, Rust server, OpenSearch and local model
 bootstrap. It requires **Linux ARM64** nodes and **UDS Core 1.14.3** with Keycloak.
-Use **UDS CLI 0.38.0** and its embedded **Zarf 0.86.0** (`uds zarf`), plus
+Use **UDS CLI 0.43.0** and its embedded **Zarf 1.1.0** (`uds zarf`), plus
 `kubectl`, **Python 3.14+** and Helm. Building packages also requires Git and
 Docker/BuildKit with Linux ARM64 support. Pins are recorded in
 [`deploy/uds/versions.json`](deploy/uds/versions.json).

@@ -6,8 +6,8 @@
   "kubernetesImage": "ghcr.io/defenseunicorns/uds-k3d/k3s:v1.36.4-k3s1",
   "udsCore": "1.14.3",
   "udsK3d": "0.21.0-airgap",
-  "udsCli": "0.38.0",
-  "embeddedZarf": "0.86.0",
+  "udsCli": "0.43.0",
+  "embeddedZarf": "1.1.0",
   "domain": "uds.dev",
   "warning": "The upstream platform bundle deletes a same-named cluster. Do not redeploy it over existing data. This repository does not run it automatically.",
   "requiredCorePackages": [
