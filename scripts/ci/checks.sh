@@ -9,13 +9,16 @@ case "${1:-}" in
     [[ $image == rust:*@sha256:* ]]
     # Share only the test containers' network namespace. No host port, data
     # mount, production endpoint or credential is required for the journal.
-    search_image=$(awk '$1 == "FROM" && $2 ~ /^opensearchproject\/opensearch:/ {print $2; exit}' backend/search/opensearch/Dockerfile)
-    [[ $search_image == opensearchproject/opensearch:*@sha256:* ]]
+    search_image=$(awk '$1 == "FROM" && $2 ~ /^ghcr[.]io\/du-jonathanagustin\/otis-opensearch-base:/ {print $2; exit}' backend/search/opensearch/Dockerfile)
+    if ! [[ $search_image =~ ^ghcr[.]io/du-jonathanagustin/otis-opensearch-base:[A-Za-z0-9_.-]+@sha256:[0-9a-f]{64}$ ]]; then
+    echo "Expected a digest-pinned GHCR OpenSearch image" >&2
+    exit 1
+  fi
     search=$(podman run --detach --rm \
       -e discovery.type=single-node -e network.host=127.0.0.1 -e cluster.name=otis-ci \
       -e DISABLE_INSTALL_DEMO_CONFIG=true -e DISABLE_SECURITY_PLUGIN=true \
       -e 'OPENSEARCH_JAVA_OPTS=-Xms768m -Xmx768m -XX:ActiveProcessorCount=2' \
-      "docker.io/$search_image")
+      "$search_image")
     trap 'podman stop --time 10 "$search" >/dev/null' EXIT
     podman run --rm --network="container:$search" -v "$PWD:/src:ro" --workdir /src/backend \
       -e CARGO_TARGET_DIR=/tmp/target -e CARGO_PROFILE_TEST_DEBUG=0 \

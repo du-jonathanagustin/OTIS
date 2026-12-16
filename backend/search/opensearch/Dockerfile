@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-FROM opensearchproject/opensearch:3.9.0@sha256:3b55f6b6249cfdb92b52ee59adc8a266203ba9ef9f5d82544fad6f1af2f3609e AS opensaml-build
+# Byte-identical mirror of opensearchproject/opensearch:3.9.0, pinned to the upstream index digest.
+FROM ghcr.io/du-jonathanagustin/otis-opensearch-base:3.9.0-3b55f6b6@sha256:3b55f6b6249cfdb92b52ee59adc8a266203ba9ef9f5d82544fad6f1af2f3609e AS opensaml-build
 USER 0
 ENV JAVA_HOME=/usr/share/opensearch/jdk
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
@@ -19,7 +20,7 @@ RUN --mount=type=cache,id=otis-opensaml-gradle,target=/root/.gradle \
       /build/libs/opensaml/build/libs/opensaml-3.9.0.0-all.jar \
       /tmp/rebuild/dependencies.lock.json /root/.gradle/caches/modules-2/files-2.1
 
-FROM opensearchproject/opensearch:3.9.0@sha256:3b55f6b6249cfdb92b52ee59adc8a266203ba9ef9f5d82544fad6f1af2f3609e
+FROM ghcr.io/du-jonathanagustin/otis-opensearch-base:3.9.0-3b55f6b6@sha256:3b55f6b6249cfdb92b52ee59adc8a266203ba9ef9f5d82544fad6f1af2f3609e
 ARG TARGETARCH
 # These package versions address the two Amazon Linux findings in the ARM64 scan.
 USER 0
