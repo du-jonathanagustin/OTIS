@@ -100,7 +100,17 @@ function SuggestionList({
     staleTime: 15_000,
   });
   async function act(operation: "use-suggestion" | "dismiss-suggestion", suggestion: string) {
-    if (query.isError || pending || dirty || !hasText(revision)) {
+    // A click can reach an old render after denial or a batched recovery.
+    // Only act on the exact successful snapshot that supplied this button.
+    const live = client.getQueryState<SuggestionsReply>(queryKey);
+    if (
+      live?.status !== "success" ||
+      live.data !== query.data ||
+      query.isError ||
+      pending ||
+      dirty ||
+      !hasText(revision)
+    ) {
       return;
     }
     const owner = access.current;
