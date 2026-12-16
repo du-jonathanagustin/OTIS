@@ -9,6 +9,7 @@ work=$(mktemp -d)
 cd "$work"
 fetch() {
   curl --proto '=https' --proto-redir '=https' --retry 3 --fail --location --silent --show-error "$1" -o "$2"
+  sha256sum "$2" >&2
   printf '%s  %s\n' "$3" "$2" | sha256sum --check --strict
 }
 fetch https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz helm.tar.gz \
