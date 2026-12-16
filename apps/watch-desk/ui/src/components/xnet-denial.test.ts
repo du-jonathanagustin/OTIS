@@ -41,12 +41,15 @@ const denials = {
 };
 
 // Only fetch is substituted. Both sessionFetch and accountRequest see the real Response.
+// These cases own the session gate and global fetch until their finally blocks run.
 for (const read of reads) {
   for (const status of [401, 403]) {
     for (const [kind, reply] of Object.entries(denials)) {
-      test(`${read.path} rejects ${status} before decoding the ${kind} body`, async () => {
+      test.serial(`${read.path} rejects ${status} before decoding the ${kind} body`, async () => {
         const response = reply(status);
         const json = spyOn(response, "json");
+        // A clone can be consumed without setting bodyUsed on the original response.
+        const clone = spyOn(response, "clone");
         const fetch = spyOn(globalThis, "fetch").mockResolvedValue(response);
         const access = beginSessionAccess();
         try {
@@ -64,16 +67,18 @@ for (const read of reads) {
           expect(failure.constructor).toBe(AccountRequestError);
           expect(failure.status).toBe(status);
           expect(failure.message).toBe("Notice access denied.");
+          expect(clone).not.toHaveBeenCalled();
         } finally {
           access.release();
           fetch.mockRestore();
+          clone.mockRestore();
           json.mockRestore();
         }
       });
     }
   }
 
-  test(`${read.path} still decodes an outage and a subsequent successful response`, async () => {
+  test.serial(`${read.path} still decodes an outage and the next successful response`, async () => {
     const outage = Response.json({ message: "Retry later" }, { status: 503 });
     const success = Response.json({ items: [] });
     const fetch = spyOn(globalThis, "fetch")
