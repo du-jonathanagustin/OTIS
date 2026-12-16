@@ -46,15 +46,22 @@ def main():
             raise RuntimeError('isolated search did not become ready; inspect retained test volume/events')
         def bootstrap():
             value = output('docker', 'run', '--rm', '--pull=never', '--network', network, '--read-only', '--cap-drop=ALL', '--security-opt=no-new-privileges', '--memory=256m', '--tmpfs', '/tmp:rw,nosuid,nodev,mode=1777,size=32m', '-e', 'PARSE_COMMAND_OPENSEARCH_URL=http://opensearch:9200', images['BOOTSTRAP_IMAGE'])
-            return json.loads(value.splitlines()[-1])
+            report = json.loads(value.splitlines()[-1])
+            if report.get('actual_inference') != 'ready' or report.get('dimension') != 384:
+                raise RuntimeError('Expected successful 384-dimensional inference')
+            model = report.get('model_id')
+            if not isinstance(model, str) or not model.strip():
+                raise RuntimeError('Missing bootstrap model ID')
+            return model
         ready()
-        first, second = bootstrap(), bootstrap()
-        assert first['model_id'] == second['model_id']
+        model_id = bootstrap()
+        if bootstrap() != model_id:
+            raise RuntimeError('Model ID changed during repeated bootstrap')
         run('docker', 'restart', search, stdout=subprocess.DEVNULL)
         ready()
-        third = bootstrap()
-        assert first['model_id'] == third['model_id'] and third['actual_inference'] == 'ready'
-        print(json.dumps({'verified': 'isolated_offline_bootstrap_repeat_and_restart', 'dimension': third['dimension'], 'model_id_stable': True, 'retainedTestVolume': volume}))
+        if bootstrap() != model_id:
+            raise RuntimeError('Model ID changed after restart')
+        print(json.dumps({'verified': 'isolated_offline_bootstrap_repeat_and_restart', 'dimension': 384, 'model_id_stable': True, 'retainedTestVolume': volume}))
     except Exception:
         if container:
             logs = subprocess.run(['docker', 'logs', '--tail', '80', container], capture_output=True, text=True)

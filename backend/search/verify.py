@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 """Live contract checks using synthetic records in a disposable local index."""
-import copy
 import hashlib
 import json
-import math
 
 from deploy import HERE, preflight, request, tokenizer
 from load_narratives import chunks
@@ -20,20 +18,26 @@ def main():
     parts = list(chunks(long_text, codec))
     covered = set()
     for start, end, piece in parts:
-        assert long_text[start:end] == piece
-        assert len(codec.encode(piece).ids) <= 256 and len(piece.encode()) <= 8192
+        if long_text[start:end] != piece:
+            raise RuntimeError('Passage does not match the source slice')
+        if len(codec.encode(piece).ids) > 256 or len(piece.encode()) > 8192:
+            raise RuntimeError('Passage exceeds the model input budget')
         covered.update(range(start, end))
-    assert parts[-1][1] == len(long_text)
-    assert all(i in covered for i, c in enumerate(long_text) if not c.isspace())
+    if not parts or parts[-1][1] != len(long_text):
+        raise RuntimeError('Missing final passage')
+    if any(i not in covered for i, c in enumerate(long_text) if not c.isspace()):
+        raise RuntimeError('Lost source text between passages')
 
     bad_model = ingest_pipeline('deliberately-unregistered-verification-model')
     result = request('POST', '/_ingest/pipeline/_simulate', {
         'pipeline': bad_model, 'docs': [{'_index': state['index'], '_id': 'failure-probe', '_source': {'text': 'Retain this text on inference failure.'}}]
     })['docs'][0]['doc']['_source']
-    assert result['embedding_status'] == 'failed' and 'embedding' not in result and result['text']
+    if result['embedding_status'] != 'failed' or 'embedding' in result or not result['text']:
+        raise RuntimeError('Inference failure must preserve unembedded text')
     missing = request('POST', '/_ingest/pipeline/' + INGEST + '/_simulate', {
         'docs': [{'_source': {}}]})['docs'][0]
-    assert 'error' in missing
+    if 'error' not in missing:
+        raise RuntimeError('Ingest accepted missing text')
 
     index = 'parse-command-search-verification-v1'
     definition = index_definition(model_id, state['model_sha256'])
@@ -73,16 +77,21 @@ def main():
                 result = request('POST', '/' + index + '/_search/template' + suffix, {
                     'id': TEMPLATE_PREFIX + mode + '-v1',
                     'params': parameters('communications handover', **filters)})
-                assert not result.get('timed_out') and result['_shards']['failed'] == 0
+                if result.get('timed_out') or result['_shards']['failed'] != 0:
+                    raise RuntimeError('Incomplete verification search')
                 hits = result['hits']['hits']
-                assert len(hits) == expected, (mode, label, len(hits), expected)
-                assert all('embedding' not in h['_source'] for h in hits)
+                if len(hits) != expected:
+                    raise RuntimeError(f'{mode}/{label}: expected {expected} hits, got {len(hits)}')
+                if any('embedding' in hit['_source'] for hit in hits):
+                    raise RuntimeError('Search returned an embedding')
                 checks.append(mode + ':' + label)
         query = 'radio "},"size":999999,"query":{"match_all":{}}'
         rendered = request('POST', '/_render/template', {
             'id': TEMPLATE_PREFIX + 'keyword-v1', 'params': parameters(query)})['template_output']
-        assert rendered['size'] == 20
-        assert rendered['query']['bool']['must'][0]['multi_match']['query'] == query
+        if rendered['size'] != 20:
+            raise RuntimeError('Unexpected search result limit')
+        if rendered['query']['bool']['must'][0]['multi_match']['query'] != query:
+            raise RuntimeError('Template changed the query text')
         for rejected in ({'size': 100000}, {'command_ids': 'ALPHA'},
                          {'issued_from': 'today'}, {'types': ['x' * 257]}):
             try:

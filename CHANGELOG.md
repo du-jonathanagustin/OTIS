@@ -14,7 +14,10 @@ message ICD and stored counter format are unchanged.
 
 - State migration checks both destinations before importing records and requires
   successful readback and refresh of both indices before recording completion.
-- Rendered UDS manifest validation still runs under optimized Python.
+- Optimized Python retains all UDS manifest, bootstrap and search checks.
+  Bootstrap requires the same model and 384-dimensional inference on each run.
+- Search verification checks the current v2 keyword alternatives and the
+  embedding readiness filter before checking hybrid rank scores.
 
 - Chart panning follows one pointer and ignores zero-width views.
 - The API rejects malformed assignment counters and incomplete OIDC callbacks.
