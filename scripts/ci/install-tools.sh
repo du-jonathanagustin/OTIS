@@ -15,8 +15,8 @@ fetch https://get.helm.sh/helm-v3.19.0-linux-amd64.tar.gz helm.tar.gz \
   a7f81ce08007091b86d8bd696eb4d86b8d0f2e1b9f6c714be62f82f96a594496
 tar -xzf helm.tar.gz linux-amd64/helm
 install -m 0755 linux-amd64/helm "$out/helm"
-fetch https://github.com/defenseunicorns/uds-cli/releases/download/v0.38.0/uds-cli_v0.38.0_Linux_amd64 uds \
-  85e745bb957c5be8e40cf781b79382b7a2cb7bffdd02832e1adc2124e5035414
+fetch https://github.com/defenseunicorns/uds-cli/releases/download/v0.43.0/uds-cli_v0.43.0_Linux_amd64 uds \
+  085dfb9a46cb9ae354ce3dc3a00b54a9858915420b1885520d327d5f54d17599
 install -m 0755 uds "$out/uds"
 if [[ ${2:-} == release ]]; then
   fetch https://registry.npmjs.org/@oven/bun-linux-x64/-/bun-linux-x64-1.4.5.tgz bun.tar.gz \
