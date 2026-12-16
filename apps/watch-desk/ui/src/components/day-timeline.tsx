@@ -120,7 +120,7 @@ function eventKey(row: ScheduleEntry) {
 function showsAssignmentReview(row: ScheduleEntry) {
   return (
     row.resourceId === undefined &&
-    !row.commandIds?.length &&
+    (row.commandIds?.length ?? 0) === 0 &&
     !(row.sourceType === "MOVEREP" && row.reviewRequired === true)
   );
 }

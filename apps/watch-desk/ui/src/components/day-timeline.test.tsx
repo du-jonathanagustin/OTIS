@@ -164,6 +164,7 @@ test("the combined calendar keeps assignment review distinct from an empty roste
         movement,
         { ...movement, ...point("Assigned", 11), reviewRequired: true, commandIds: ["demo-tern"] },
         { ...movement, ...point("Reviewed", 12) },
+        { ...movement, ...point("Empty", 13), commandIds: [] },
       ]}
     />
   );
@@ -175,6 +176,8 @@ test("the combined calendar keeps assignment review distinct from an empty roste
   expect(chip("Assigned")?.closest("[data-unassigned]")).toBeNull();
   expect(chip("Reviewed")?.textContent).toBe("REVIEW");
   expect(chip("Reviewed")?.closest("[data-unassigned]")).toBeTruthy();
+  expect(chip("Empty")?.textContent).toBe("REVIEW");
+  expect(chip("Empty")?.closest("[data-unassigned]")).toBeTruthy();
   expect(link("Review").title).toContain("MOVEREP action: REPORT");
 });
 
