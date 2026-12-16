@@ -17,7 +17,15 @@ def yaml_json(data):
     return json.loads(subprocess.check_output(
         ['uds', 'zarf', 'tools', 'yq', '-o=json', '.'], input=data))
 
+def yaml_documents(data):
+    return json.loads(subprocess.check_output(['uds', 'zarf', 'tools', 'yq', 'eval-all', '-o=json', '[.]'], input=data))
 
+def package_definition(data):
+    documents = yaml_documents(data)
+    matches = [d for d in documents if isinstance(d, dict) and d.get('apiVersion') == 'zarf.dev/v1beta1']
+    if len(matches) != 1 or matches[0].get('kind') != 'ZarfPackageConfig':
+        raise ValueError('Expected exactly one v1beta1 ZarfPackageConfig')
+    return matches[0]
 def verify_transfer(bundle, namespace):
     """Check the two inputs used by the installer before accessing Kubernetes."""
     directory = bundle.parent
@@ -53,19 +61,19 @@ def verify_component(archive, component, namespace, values):
     """Match the single chart declared by each OTIS component to its archive."""
     name = component['name']
     charts = component.get('charts', [])
-    if component.get('required') is not True or len(charts) != 1:
+    if component.get('optional', False) is not False or len(charts) != 1:
         raise ValueError(f'{name}: expected a required component with one chart')
     chart = charts[0]
     expected = 'parse-command-config' if name == 'uds-config' else f'parse-command-{name}'
     if chart.get('name') != expected or chart.get('namespace') != namespace:
         raise ValueError(f'{name}: incorrect chart name or namespace')
-    if chart.get('valuesFiles', []) != (['images.yaml'] if values else []):
+    if chart.get('valuesFiles', []) != ([{'path': 'images.yaml'}] if values else []):
         raise ValueError(f'{name}: incorrect chart values references')
-    if sorted(component.get('images', [])) != sorted(values.values()):
+    if any(not isinstance(i, dict) or i.get('source', 'registry') != 'registry' or not isinstance(i.get('name'), str) for i in component.get('images', [])) or sorted(i['name'] for i in component.get('images', [])) != sorted(values.values()):
         raise ValueError(f'{name}: packaged image inventory differs from lock')
     payload = read_member(archive, f'components/{name}.tar')
     with tarfile.open(fileobj=io.BytesIO(payload)) as nested:
-        chart_id = f"{expected}-{chart['version']}"
+        chart_id = expected
         read_member(nested, f'{name}/charts/{chart_id}.tgz')
         files = [m for m in nested if m.isfile() and '/values/' in m.name]
         if len(files) != len(chart.get('valuesFiles', [])):
@@ -75,32 +83,29 @@ def verify_component(archive, component, namespace, values):
 
 
 def verify_sboms(archive, expected):
-    """Check pinned Zarf's embedded Syft JSON against the release image lock."""
-    bundles = [m for m in archive if m.name == 'sboms.tar' and m.isfile()]
-    if len(bundles) != 1:
-        raise ValueError('Expected one embedded Zarf sboms.tar')
+    """Check Zarf's embedded Syft image JSON against the release image lock."""
     inventory = {}
-    with tarfile.open(fileobj=archive.extractfile(bundles[0]), mode='r|*') as sboms:
-        for member in sboms:
-            if not member.isfile() or not member.name.endswith('.json'):
-                continue
-            doc = json.load(sboms.extractfile(member))
-            source = doc.get('source', {})
-            if source.get('type') != 'image':
-                continue
-            ref = source.get('metadata', {}).get('userInput')
-            if ref not in expected or ref in inventory:
-                raise ValueError('Unexpected or duplicate image SBOM')
-            if source.get('version') != ref.partition('@')[2]:
-                raise ValueError('Image SBOM digest differs from lock')
-            artifacts = doc.get('artifacts')
-            if not isinstance(artifacts, list) or not artifacts:
-                raise ValueError('Missing or empty package inventory in image SBOM')
-            inventory[ref] = len(artifacts)
+    for member in archive:
+        if not member.name.startswith('sboms/images/') or not member.name.endswith('.json'):
+            continue
+        if not member.isfile():
+            raise ValueError('Invalid embedded image SBOM entry')
+        doc = json.load(archive.extractfile(member))
+        source = doc.get('source', {})
+        if source.get('type') != 'image':
+            raise ValueError('Invalid image SBOM source')
+        ref = source.get('metadata', {}).get('userInput')
+        if ref not in expected or ref in inventory:
+            raise ValueError('Unexpected or duplicate image SBOM')
+        if source.get('version') != ref.partition('@')[2]:
+            raise ValueError('Image SBOM digest differs from lock')
+        artifacts = doc.get('artifacts')
+        if not isinstance(artifacts, list) or not artifacts:
+            raise ValueError('Missing or empty package inventory in image SBOM')
+        inventory[ref] = len(artifacts)
     if set(inventory) != set(expected):
         raise ValueError('Missing image SBOM for a locked image')
     return inventory
-
 
 def verify_packages(directory, version, namespace, images):
     keys = {'BOOTSTRAP_IMAGE', 'SEARCH_IMAGE', 'SERVER_IMAGE', 'UI_IMAGE'}
@@ -112,7 +117,7 @@ def verify_packages(directory, version, namespace, images):
     for name, key in [('opensearch', 'SEARCH'), ('server', 'SERVER'), ('ui', 'UI')]:
         path = directory / f'zarf-package-parse-command-{name}-arm64-{version}.tar.zst'
         with tarfile.open(path) as archive:
-            definition = yaml_json(read_member(archive, 'zarf.yaml'))
+            definition = package_definition(read_member(archive, 'zarf.yaml'))
             metadata = definition['metadata']
             if (metadata.get('name') != f'parse-command-{name}'
                     or metadata.get('version') != version or metadata.get('architecture') != 'arm64'):

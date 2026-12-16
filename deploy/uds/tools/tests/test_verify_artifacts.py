@@ -1,4 +1,4 @@
-"""Zarf 0.86 embeds a tar of Syft JSON reports, including one per image."""
+"""Zarf 1.1 embeds Syft image JSON directly under sboms/images."""
 from contextlib import redirect_stdout
 import hashlib
 import io
@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from verify_artifacts import verify_packages, verify_sboms, verify_transfer
+from verify_artifacts import verify_packages, verify_sboms, verify_transfer, package_definition
 
 SEARCH = 'registry.invalid/search@sha256:' + 'a' * 64
 BOOTSTRAP = 'registry.invalid/bootstrap@sha256:' + 'b' * 64
@@ -37,15 +37,14 @@ def archive(entries):
 
 
 def verify(docs):
-    files = [(f'{i}.json', json.dumps(doc).encode()) for i, doc in enumerate(docs)]
-    bundles = [('sboms.tar', archive(files))] if files else []
-    with tarfile.open(fileobj=io.BytesIO(archive(bundles))) as package:
+    files = [(f'sboms/images/{i}.json', json.dumps(doc).encode()) for i, doc in enumerate(docs)]
+    with tarfile.open(fileobj=io.BytesIO(archive(files))) as package:
         return verify_sboms(package, {SEARCH, BOOTSTRAP})
 
 
 class PackageInventoryTests(unittest.TestCase):
     def test_both_search_and_bootstrap_are_accounted_for_by_digest(self):
-        reports = [image(BOOTSTRAP), {'source': {'type': 'directory'}}, image(SEARCH)]
+        reports = [image(BOOTSTRAP), image(SEARCH)]
         self.assertEqual(verify(reports), {SEARCH: 1, BOOTSTRAP: 1})
 
     def test_absent_duplicate_empty_and_unrelated_reports_fail(self):
@@ -55,7 +54,8 @@ class PackageInventoryTests(unittest.TestCase):
                      [image(SEARCH), image(BOOTSTRAP.replace('bootstrap', 'other'))],
                      [image(SEARCH), dict(image(BOOTSTRAP), artifacts=[])],
                      [image(SEARCH), dict(image(BOOTSTRAP), artifacts={})],
-                     [image(SEARCH), bad_digest]]:
+                     [image(SEARCH), bad_digest],
+                     [image(SEARCH), {'source': {'type': 'directory'}}]]:
             with self.subTest(docs=docs), self.assertRaises(ValueError):
                 verify(docs)
 
@@ -101,28 +101,27 @@ def write_package(directory, name, edit=None):
     values = {'image': IMAGES['SEARCH_IMAGE' if name == 'opensearch' else name.upper() + '_IMAGE']}
     if name == 'opensearch':
         values['bootstrapImage'] = BOOTSTRAP
-    chart = {'name': 'parse-command-' + name, 'version': '0.1.0', 'namespace': 'otis',
-             'valuesFiles': ['images.yaml']}
-    component = {'name': name, 'required': True, 'images': list(values.values()), 'charts': [chart]}
-    definition = {'metadata': {'name': chart['name'], 'version': '1.2.3', 'architecture': 'arm64'},
-                  'components': [component]}
-    chart_id = chart['name'] + '-' + chart['version']
+    chart = {'name': 'parse-command-' + name, 'namespace': 'otis', 'valuesFiles': [{'path': 'images.yaml'}]}
+    component = {'name': name, 'images': [{'name': ref, 'source': 'registry'} for ref in values.values()], 'charts': [chart]}
+    definition = {'apiVersion': 'zarf.dev/v1beta1', 'kind': 'ZarfPackageConfig', 'metadata': {'name': chart['name'], 'version': '1.2.3', 'architecture': 'arm64'}, 'components': [component]}
+    chart_id = chart['name']
     files = [(f'{name}/charts/{chart_id}.tgz', b'chart'),
              (f'{name}/values/{chart_id}-0', json.dumps(values).encode())]
     nested = []
     if name == 'opensearch':
-        config = {'name': 'parse-command-config', 'version': '0.1.0', 'namespace': 'otis'}
-        definition['components'].insert(0, {'name': 'uds-config', 'required': True, 'charts': [config]})
+        config = {'name': 'parse-command-config', 'namespace': 'otis'}
+        definition['components'].insert(0, {'name': 'uds-config', 'charts': [config]})
         nested.append(('components/uds-config.tar', archive([
-            ('uds-config/charts/parse-command-config-0.1.0.tgz', b'chart')])))
+            ('uds-config/charts/parse-command-config.tgz', b'chart')])))
     if edit:
         edit(definition, files)
     nested.append((f'components/{name}.tar', archive(files)))
-    reports = [(f'{key}.json', json.dumps(image(ref)).encode()) for key, ref in values.items()]
-    nested.extend([('sboms.tar', archive(reports)), ('zarf.yaml', json.dumps(definition).encode())])
+    reports = [(f'sboms/images/{key}.json', json.dumps(image(ref)).encode()) for key, ref in values.items()]
+    nested.extend(reports + [('zarf.yaml', json.dumps([{'apiVersion': 'zarf.dev/v1alpha1'}, definition]).encode())])
     (directory / f'zarf-package-parse-command-{name}-arm64-1.2.3.tar.zst').write_bytes(archive(nested))
 
 
+@patch('verify_artifacts.yaml_documents', json.loads)
 @patch('verify_artifacts.yaml_json', json.loads)
 class PackageStructureTests(unittest.TestCase):
     def setUp(self):
@@ -135,6 +134,13 @@ class PackageStructureTests(unittest.TestCase):
     def check(self, images=IMAGES):
         with redirect_stdout(io.StringIO()):
             verify_packages(self.directory, '1.2.3', 'otis', images)
+    def test_package_definition_requires_one_v1beta1(self):
+        valid = {'apiVersion': 'zarf.dev/v1beta1', 'kind': 'ZarfPackageConfig'}
+        legacy = {'apiVersion': 'zarf.dev/v1alpha1'}
+        self.assertEqual(package_definition(json.dumps([legacy, valid]).encode()), valid)
+        for docs in [[], [legacy], [valid, valid], [dict(valid, kind='Other')]]:
+            with self.subTest(docs=docs), self.assertRaises(ValueError):
+                package_definition(json.dumps(docs).encode())
 
     def test_all_packages_and_digest_pins_are_required(self):
         self.check()
@@ -154,12 +160,15 @@ class PackageStructureTests(unittest.TestCase):
 
     def test_components_must_include_the_right_chart_and_images(self):
         for edit in [
-            lambda c: c.update(required=False),
+            lambda c: c.update(optional=True),
             lambda c: c['charts'].clear(),
             lambda c: c['charts'][0].update(name='other'),
             lambda c: c['charts'][0].update(namespace='other'),
             lambda c: c['charts'][0].pop('valuesFiles'),
             lambda c: c['images'].append(c['images'][0]),
+            lambda c: c['images'][0].update(source='file'),
+            lambda c: c['images'][0].pop('name'),
+            lambda c: c['charts'][0]['valuesFiles'][0].update(path='other'),
         ]:
             with self.subTest(edit=edit), self.assertRaises(ValueError):
                 write_package(self.directory, 'server', lambda d, files: edit(d['components'][0]))
