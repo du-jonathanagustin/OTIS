@@ -1,20 +1,56 @@
-import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { accountRequest, usePermission } from "./session";
-import { useResponsibilities, type ResponsibilityProfile } from "./responsibility-data";
+import { useLayoutEffect, useRef, useState } from "react";
+import { hashKey, useQueryClient } from "@tanstack/react-query";
+import { accountRequest, usePermission, useSession } from "./session";
+import {
+  CatalogDenied,
+  responsibilityQueryKey,
+  useResponsibilities,
+  type ResponsibilityProfile,
+} from "./responsibility-data";
 type Draft = Omit<ResponsibilityProfile, "id"> & { id?: string };
 const empty: Draft = { name: "", kind: "department", messageTypes: [] };
 export function ResponsibilitiesAdmin() {
   const allowed = usePermission("users:manage");
-  const result = useResponsibilities(allowed);
+  const { session } = useSession();
+  const userId = session?.user?.id;
+  if (!allowed || userId === undefined) {
+    return null;
+  }
+  return <ProfileEditor key={userId} userId={userId} />;
+}
+function ProfileEditor({ userId }: { userId: string }) {
+  const result = useResponsibilities();
   const client = useQueryClient();
+  // Async writes may outlive the catalog access that opened their editor.
+  const editor = useRef({ generation: 0 });
   const [draft, setDraft] = useState<Draft>(empty);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  if (!allowed) {
-    return null;
-  }
+  // The editor owns a copy of the selected profile. Discard it even if a
+  // batched recovery replaces the denial before React renders the error.
+  useLayoutEffect(() => {
+    const access = editor.current;
+    const key = hashKey([...responsibilityQueryKey, userId]);
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
+      if (
+        event.type === "updated" &&
+        event.query.queryHash === key &&
+        event.action.type === "error" &&
+        event.action.error instanceof CatalogDenied
+      ) {
+        access.generation++;
+        setSaving(false);
+        setDraft(empty);
+        setError("");
+        setMessage("");
+      }
+    });
+    return () => {
+      access.generation++;
+      unsubscribe();
+    };
+  }, [client, userId]);
   const categories = [
     ...new Set([...(result.data?.messageTypes ?? []), ...draft.messageTypes]),
   ].sort();
@@ -24,6 +60,9 @@ export function ResponsibilitiesAdmin() {
     setError("");
   }
   async function save() {
+    const access = editor.current;
+    const owner = access.generation;
+    const current = () => owner === access.generation;
     setSaving(true);
     setMessage("");
     setError("");
@@ -40,20 +79,37 @@ export function ResponsibilitiesAdmin() {
           }),
         }
       );
+      if (!current()) {
+        return;
+      }
       setDraft(empty);
       setMessage("Responsibility saved. People can select it in Account & settings.");
-      await client.invalidateQueries({ queryKey: ["briefing-responsibilities"] });
-      await client.invalidateQueries({ queryKey: ["shift-briefing"] });
-      await client.resetQueries({ queryKey: ["parse-command-source"] });
-      await client.resetQueries({ queryKey: ["parse-command-evidence"] });
+      // Each invalidation can itself produce a denial or a change of user.
+      for (const key of ["briefing-responsibilities", "shift-briefing"]) {
+        if (!current()) {
+          return;
+        }
+        await client.invalidateQueries({ queryKey: [key] });
+      }
+      for (const key of ["parse-command-source", "parse-command-evidence"]) {
+        if (!current()) {
+          return;
+        }
+        await client.resetQueries({ queryKey: [key] });
+      }
     } catch (reason) {
+      if (!current()) {
+        return;
+      }
       setError(
         reason instanceof Error
           ? reason.message
           : "Responsibility could not be saved. Please retry."
       );
     } finally {
-      setSaving(false);
+      if (current()) {
+        setSaving(false);
+      }
     }
   }
   return (
