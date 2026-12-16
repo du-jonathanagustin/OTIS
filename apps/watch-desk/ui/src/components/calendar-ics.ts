@@ -226,7 +226,7 @@ export function calendarIcsUid(event: Pick<CalendarIcsEvent, "messageKey" | "fac
 
 export function generateCalendarIcs(
   events: readonly TimedIcsEvent[],
-  options: { now: Date; origin: string; returnTo: string }
+  options: { now: Date; origin: string }
 ) {
   const lines = [
     "BEGIN:VCALENDAR",
@@ -238,7 +238,8 @@ export function generateCalendarIcs(
     const description = [
       `Source message: ${event.messageTitle}`,
       ...(hasText(event.sentDtg) ? [`Sent DTG: ${event.sentDtg}`] : []),
-      `${options.origin}${messageHref(event.messageKey, options.returnTo)}`,
+      // Calendar files can leave OTIS. Keep the user's search and navigation state in the app.
+      `${options.origin}${messageHref(event.messageKey, "/calendar")}`,
       "OTIS calendar export. Verify against the source.",
     ].join("\n");
     lines.push(

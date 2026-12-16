@@ -225,7 +225,6 @@ function CalendarPage() {
             selectedShips={ships}
             commands={roster.isError ? [] : (roster.data?.commands ?? [])}
             dataset={dataset}
-            returnTo={returnTo}
           />
           <div className="join" aria-label="Calendar view">
             <AppButton
