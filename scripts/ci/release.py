@@ -2,6 +2,7 @@
 """Build a versioned Helm candidate and evidence from one committed source tree."""
 
 import argparse
+from collections import defaultdict
 import gzip
 import hashlib
 import json
@@ -39,40 +40,64 @@ def digest(path):
 
 
 def locked_packages(lock):
+    """Yield each expected package URL and any required Git distribution reference."""
     if lock.name == "go.sum":
         # A /go.mod checksum covers only a manifest, not a module archive.
-        packages = set()
         for line in lock.read_text().splitlines():
             module, version, _ = line.split()
             if not version.endswith("/go.mod"):
-                packages.add(f"pkg:golang/{module}@{version}")
-        return packages
+                yield f"pkg:golang/{module}@{version}", None
+        return
 
     if lock.name == "Cargo.lock":
         with lock.open("rb") as stream:
             packages = tomllib.load(stream)["package"]
-        return {f"pkg:cargo/{p['name']}@{p['version']}" for p in packages
-                if p.get("source", "").startswith("registry+")}
+        for package in packages:
+            source = package.get("source")
+            if source is None:  # Workspace and local path dependencies.
+                continue
+            purl = f"pkg:cargo/{package['name']}@{package['version']}"
+            if source.startswith("registry+"):
+                yield purl, None
+            elif re.fullmatch(r"git\+https://[^?#]+\?rev=([0-9a-f]{40})#\1", source):
+                yield purl, source
+            else:
+                raise ValueError(f"Unsupported or unpinned Cargo source for {purl}")
+        return
 
     # Bun lockfiles allow trailing commas. Parse them as data without installing packages.
     reader = "console.log(JSON.stringify(Bun.JSONC.parse(await Bun.file(process.argv[1]).text()).packages))"
     entries = json.loads(subprocess.check_output(["bun", "--no-env-file", "-e", reader, str(lock)]))
-    return {"pkg:npm/" + entry[0] for entry in entries.values() if "@workspace:" not in entry[0]}
+    for entry in entries.values():
+        if "@workspace:" not in entry[0]:
+            yield "pkg:npm/" + entry[0], None
 
 
 def check_lockfiles(source, components):
     """Each lockfile must account for its own packages, even if versions overlap."""
-    by_path = {}
+    by_path = defaultdict(list)
     for component in components:
-        for prop in component.get("properties", []):
-            if re.fullmatch(r"syft:location:\d+:path", prop["name"]):
-                by_path.setdefault(prop["value"], set()).add(unquote(component.get("purl", "")))
+        purl = unquote(component.get("purl", ""))
+        locations = {p["value"] for p in component.get("properties", [])
+                     if re.fullmatch(r"syft:location:\d+:path", p["name"])}
+        for path in locations:
+            by_path[path, purl].append(component)
     for lock in [source / "backend/Cargo.lock", *sorted(source.rglob("bun.lock")),
                  *sorted(source.rglob("go.sum"))]:
         # Syft attributes Go packages to the associated module manifest.
         manifest = lock.with_name("go.mod") if lock.name == "go.sum" else lock
         path = "/" + manifest.relative_to(source).as_posix()
-        missing = locked_packages(lock) - by_path.get(path, set())
+        missing = set()
+        for purl, git_source in locked_packages(lock):
+            matches = by_path.get((path, purl))
+            if not matches:
+                missing.add(purl)
+            elif git_source:
+                # A Git checkout can have the same name and version as a published crate.
+                refs = [ref.get("url") for match in matches
+                        for ref in match.get("externalReferences", []) if ref.get("type") == "distribution"]
+                if len(matches) != 1 or refs != [git_source]:
+                    raise ValueError(f"Source SBOM has ambiguous or incorrect Git origin for {purl}")
         if missing:
             raise ValueError(f"Source SBOM omits packages from {path}: {', '.join(sorted(missing))}")
 
