@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { accountRequest, useSession } from "./session";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { AccountRequestError, useSession } from "./session";
+import { sessionFetch } from "./session-access";
 
 export interface ResponsibilityProfile {
   id: string;
@@ -33,8 +34,36 @@ function isResponsibility(value: unknown): value is ResponsibilityProfile {
     stringList(item.messageTypes)
   );
 }
+export class CatalogDenied extends Error {}
+
 export async function readResponsibilities(signal?: AbortSignal): Promise<ResponsibilityCatalog> {
-  const value = await accountRequest<unknown>("/api/v1/briefing/responsibilities", { signal });
+  const response = await sessionFetch("/api/v1/briefing/responsibilities", {
+    signal,
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+  });
+  // Never wait for an error body or display a server-supplied denial message.
+  if (response.status === 401 || response.status === 403) {
+    throw new CatalogDenied("Access to profiles was denied.");
+  }
+  let value: unknown;
+  try {
+    value = await response.json();
+  } catch {
+    throw new Error("The server returned an unexpected response. Please retry.");
+  }
+  // Preserve accountRequest's ordinary errors after handling access denial.
+  if (!response.ok) {
+    throw new AccountRequestError(
+      value !== null &&
+        typeof value === "object" &&
+        "message" in value &&
+        typeof value.message === "string"
+        ? value.message
+        : "The request could not be completed. Please retry.",
+      response.status
+    );
+  }
   if (
     value === null ||
     typeof value !== "object" ||
@@ -60,9 +89,20 @@ export async function readResponsibilities(signal?: AbortSignal): Promise<Respon
 }
 export function useResponsibilities(enabled = true) {
   const { session } = useSession();
+  const client = useQueryClient();
   return useQuery({
     queryKey: [...responsibilityQueryKey, session?.user?.id],
-    queryFn: ({ signal }) => readResponsibilities(signal),
+    queryFn: async ({ signal, queryKey }) => {
+      try {
+        return await readResponsibilities(signal);
+      } catch (error) {
+        if (!signal.aborted && error instanceof CatalogDenied) {
+          // Replace the shared snapshot without modifying saved selection IDs.
+          client.setQueryData<ResponsibilityCatalog | null>(queryKey, null, { updatedAt: 0 });
+        }
+        throw error;
+      }
+    },
     enabled,
     retry: false,
     staleTime: 30_000,

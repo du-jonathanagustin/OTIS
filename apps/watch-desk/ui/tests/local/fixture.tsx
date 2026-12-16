@@ -13,6 +13,15 @@ import { CalendarOutlook } from "../../src/components/calendar-outlook";
 import { ShipsSidebar } from "../../src/components/ships-sidebar";
 import { useCommands } from "../../src/components/command-roster";
 import { roster } from "./roster";
+import { contractRequest } from "../../src/components/contract-request";
+import { AccountRequestError } from "../../src/components/session";
+import { AccountRequestError as adapterError } from "./services";
+
+// Expose the bundled request path only in the isolated contract probe.
+if (location.pathname === "/notices" && new URLSearchParams(location.search).has("probe")) {
+  if (adapterError !== AccountRequestError) throw new Error("Different session error classes");
+  Object.assign(window, { noticeProbe: { contractRequest, AccountRequestError } });
+}
 
 function ShipSelection() {
   const result = useCommands();

@@ -56,7 +56,13 @@ export function NotificationPanel({ identity }: { identity: string }) {
   const panelId = useId();
   const location = useLocation();
   const navigate = useNavigate();
-  const feed = useNotifications(identity);
+  // A batched retry can replace the error before the panel renders it.
+  // Discard the fallback selection and invalidate any read still opening it.
+  const denialVersion = useRef(0);
+  const feed = useNotifications(identity, () => {
+    denialVersion.current++;
+    setSelected(null);
+  });
   const network = useDeskNetwork();
   const xnet = useXnetNotices();
   const xnetItems = !network || network === "HIGH" ? [] : (xnet.data?.items ?? []);
@@ -95,6 +101,7 @@ export function NotificationPanel({ identity }: { identity: string }) {
     if (item.unread) {
       // Move focus before disabling the row so Escape still reaches the panel.
       const openedFrom = heading.current;
+      const version = denialVersion.current;
       openedFrom?.focus({ preventScroll: true });
       try {
         await mark.mutateAsync({ id: item.id, version: item.version });
@@ -103,7 +110,7 @@ export function NotificationPanel({ identity }: { identity: string }) {
       }
       // A dismissed panel (even if reopened) no longer owns this navigation.
       // The read itself still completes and refreshes the unread count.
-      if (!openedFrom || heading.current !== openedFrom) {
+      if (!openedFrom || heading.current !== openedFrom || version !== denialVersion.current) {
         return;
       }
     }

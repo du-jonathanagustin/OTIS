@@ -1,8 +1,28 @@
 import { useState } from "react";
+import { AccountRequestError } from "../../src/components/session";
+import { sessionFetch as request } from "../../src/components/session-access";
+
+export { AccountRequestError, accountRequest } from "../../src/components/session";
 
 const params = new URLSearchParams(location.search);
 export const useSession = () => ({ session: { authMode: params.get("mode") } });
-export const sessionFetch = window.fetch.bind(window);
+// Keep the real contract builder, request options and account decoder. The
+// Playwright-only base predates the immediate Xnet denial check.
+export async function sessionFetch(input: RequestInfo | URL, init?: RequestInit) {
+  const response = await request(input, init);
+  if (
+    (input === "/api/v1/xnet/list" || input === "/api/v1/xnet/message") &&
+    (response.status === 401 || response.status === 403)
+  ) {
+    throw new AccountRequestError("Notice access denied.", response.status);
+  }
+  // Only the synthetic acknowledgement retry uses a 200 error envelope.
+  if (input === "/api/v1/xnet/acknowledge" && response.ok) {
+    const data = await response.clone().json();
+    if (data?.error) throw new Error(data.error);
+  }
+  return response;
+}
 export const readJson = (response: Response) => response.json();
 // The shared UI module also imports a badge unused by the export dialog.
 export function StatusBadge(): never {
@@ -43,13 +63,6 @@ export const sourceScopeKey = () => "fictional";
 export const useSettings = () => ({ deskNetwork: params.get("desk") });
 export function settingsRequest(): never {
   throw Error("Unexpected settings write");
-}
-export async function contractRequest(operation: string, body: unknown) {
-  const [method, path] = operation.split(" ");
-  const response = await fetch(path, { method, body: JSON.stringify(body) });
-  const data = await response.json();
-  if (data.error) throw Error(data.error);
-  return data;
 }
 export class SourceError extends Error {}
 

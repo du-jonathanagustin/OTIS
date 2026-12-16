@@ -6,6 +6,7 @@ import type { DeskNetwork } from "./xnet-data";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  readXnetItems,
   useDeskScope,
   useAcknowledgeXnet,
   useDeskNetwork,
@@ -174,8 +175,10 @@ export function XnetMessageStatus({
   }, [messageKey, eligible, desk, client, retry]);
   const notices = useQuery({
     queryKey: ["xnet", desk, "message", messageKey, ...scope],
-    queryFn: ({ signal }) =>
-      contractRequest("POST /api/v1/xnet/message", { key: messageKey }, { signal }),
+    queryFn: (context) =>
+      readXnetItems(context, (signal) =>
+        contractRequest("POST /api/v1/xnet/message", { key: messageKey }, { signal })
+      ),
     enabled: eligible,
     retry: false,
     staleTime: 5000,

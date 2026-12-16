@@ -1,6 +1,7 @@
 import { useSettings } from "./settings-data";
 import { sessionFetch } from "./session-access";
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useLayoutEffect } from "react";
+import { hashKey, useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { readJson, sourceScopeKey } from "./source-data";
 
 import { useSession } from "./session";
@@ -47,23 +48,62 @@ export async function notificationRequest<T>(
     body: JSON.stringify(body),
     signal,
   });
+  if (
+    (operation === "list" || operation === "members") &&
+    (response.status === 401 || response.status === 403)
+  ) {
+    throw new FeedDenied();
+  }
   return (await readJson(response)) as unknown as T;
 }
-export function useNotifications(identity: string) {
+class FeedDenied extends Error {}
+
+export function useNotifications(identity: string, onDenied?: () => void) {
   const { session } = useSession();
   const { deskNetwork } = useSettings();
+  const client = useQueryClient();
+  const scope = [
+    session?.user?.id ?? "anonymous",
+    sourceScopeKey(session),
+    ...(deskNetwork ? [deskNetwork] : []),
+  ];
+  const queryKey = ["notifications", identity, "list", ...scope];
+  const feedHash = hashKey(queryKey);
+  // A shared fetch has only one query function. Every mounted panel must
+  // discard its own selection, even if recovery precedes the next render.
+  useLayoutEffect(() => {
+    if (!onDenied) {
+      return;
+    }
+    return client.getQueryCache().subscribe((event) => {
+      if (
+        event.type === "updated" &&
+        event.query.queryHash === feedHash &&
+        event.action.type === "error" &&
+        event.action.error instanceof FeedDenied
+      ) {
+        onDenied();
+      }
+    });
+  }, [client, feedHash, onDenied]);
   return useInfiniteQuery({
-    queryKey: [
-      "notifications",
-      identity,
-      "list",
-      session?.user?.id ?? "anonymous",
-      sourceScopeKey(session),
-      ...(deskNetwork ? [deskNetwork] : []),
-    ],
+    queryKey,
     initialPageParam: null as number | null,
-    queryFn: ({ pageParam, signal }) =>
-      notificationRequest<NotificationPage>("list", { before: pageParam }, signal),
+    queryFn: async ({ pageParam, signal }) => {
+      try {
+        return await notificationRequest<NotificationPage>("list", { before: pageParam }, signal);
+      } catch (error) {
+        if (!signal.aborted && error instanceof FeedDenied) {
+          // The same group ID may return after recovery. Retire its old
+          // members and in-flight requests only in this denied scope.
+          client.removeQueries({
+            queryKey: ["notifications", identity, "members"],
+            predicate: (query) => hashKey(query.queryKey.slice(4)) === hashKey(scope),
+          });
+        }
+        throw error;
+      }
+    },
     getNextPageParam: (last) => last.nextBefore ?? undefined,
     staleTime: 10_000,
     gcTime: 60_000,

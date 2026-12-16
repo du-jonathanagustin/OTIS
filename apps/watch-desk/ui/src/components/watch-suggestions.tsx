@@ -1,9 +1,9 @@
 import { hasText } from "./text-value";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { hashKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { messageHref } from "./calendar-links";
-import { settingsRequest, type SettingsReply } from "./settings-data";
+import { useSettingsReadScope, settingsRequest, type SettingsReply } from "./settings-data";
 
 export interface ContextCitation {
   messageKey: string;
@@ -40,46 +40,99 @@ function Citation({ source }: { source: ContextCitation }) {
     </Link>
   );
 }
-/** Operation and exercise names found in messages, with line citations. Use and
- * Dismiss write through the audited shared-settings update. */
-export function WatchSuggestions({
-  active,
-  current,
-  revision,
-  dirty,
-  onSaved,
-}: {
+interface WatchSuggestionsProps {
   active: boolean;
   current: string;
   revision?: string;
   dirty: boolean;
   onSaved: (reply: SettingsReply) => void;
-}) {
+}
+/** Suggestions and their citations come from scoped messages. Only the
+ * originating view may apply the result of an audited settings write. */
+export function WatchSuggestions(props: WatchSuggestionsProps) {
+  const scope = useSettingsReadScope();
+  return props.active ? <SuggestionList key={scope} {...props} scope={scope} /> : null;
+}
+function SuggestionList({
+  scope,
+  current,
+  revision,
+  dirty,
+  onSaved,
+}: WatchSuggestionsProps & { scope: string }) {
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState("");
+  const client = useQueryClient();
+  const access = useRef({ generation: 0 });
+  const queryKey = ["settings", "suggestions", scope];
+  const queryHash = hashKey(queryKey);
+  useLayoutEffect(() => {
+    const owner = access.current;
+    // settingsRequest replaces the exact denied snapshot with null before
+    // throwing. Observe that write even if recovery is batched with denial.
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
+      if (
+        event.type === "updated" &&
+        event.query.queryHash === queryHash &&
+        event.action.type === "success" &&
+        event.action.data === null
+      ) {
+        owner.generation++;
+        setPending(false);
+        setFailure("");
+      }
+    });
+    return () => {
+      owner.generation++;
+      unsubscribe();
+    };
+  }, [client, queryHash]);
   const query = useQuery({
-    queryKey: ["settings", "suggestions"],
-    queryFn: async () => {
-      const reply = await settingsRequest<SuggestionsReply>("suggestions");
+    queryKey,
+    queryFn: async (context) => {
+      const reply = await settingsRequest<SuggestionsReply>("suggestions", {}, context);
       if (!Array.isArray(reply.suggestions)) {
         throw new Error("Suggestions response is invalid");
       }
       return reply;
     },
-    enabled: active,
     retry: false,
     staleTime: 15_000,
   });
   async function act(operation: "use-suggestion" | "dismiss-suggestion", suggestion: string) {
+    // A click can reach an old render after denial or a batched recovery.
+    // Only act on the exact successful snapshot that supplied this button.
+    const live = client.getQueryState<SuggestionsReply>(queryKey);
+    if (
+      live?.status !== "success" ||
+      live.data !== query.data ||
+      query.isError ||
+      pending ||
+      dirty ||
+      !hasText(revision)
+    ) {
+      return;
+    }
+    const owner = access.current;
+    const generation = owner.generation;
+    const currentAction = () => owner.generation === generation;
     setPending(true);
     setFailure("");
     try {
-      onSaved(await settingsRequest<SettingsReply>(operation, { suggestion, revision }));
+      const saved = await settingsRequest<SettingsReply>(operation, { suggestion, revision });
+      if (!currentAction()) {
+        return;
+      }
+      onSaved(saved);
       await query.refetch();
     } catch (error) {
-      setFailure(error instanceof Error ? error.message : "Could not save. Retry.");
+      if (currentAction()) {
+        setFailure(error instanceof Error ? error.message : "Could not save. Retry.");
+      }
     } finally {
-      setPending(false);
+      if (currentAction()) {
+        setPending(false);
+      }
     }
   }
   const data = query.data;
@@ -144,7 +197,11 @@ export function WatchSuggestions({
               className="btn btn-primary btn-sm"
               aria-label={`Use ${suggestion.values.join(", ")}`}
               disabled={
-                pending || dirty || !hasText(revision) || !((suggestion.sources?.length ?? 0) > 0)
+                query.isError ||
+                pending ||
+                dirty ||
+                !hasText(revision) ||
+                !((suggestion.sources?.length ?? 0) > 0)
               }
               onClick={() => {
                 void act("use-suggestion", suggestion.id);
@@ -156,7 +213,7 @@ export function WatchSuggestions({
               type="button"
               className="btn btn-outline btn-sm context-suggestion-dismiss"
               aria-label={`Dismiss ${suggestion.values.join(", ")}`}
-              disabled={pending || dirty || !hasText(revision)}
+              disabled={query.isError || pending || dirty || !hasText(revision)}
               onClick={() => {
                 void act("dismiss-suggestion", suggestion.id);
               }}

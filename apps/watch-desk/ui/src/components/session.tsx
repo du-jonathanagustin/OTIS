@@ -117,6 +117,14 @@ export async function accountRequest<T>(path: string, init: RequestInit = {}): P
     credentials: "same-origin",
     headers: { "Content-Type": "application/json", ...init.headers },
   });
+  // Notice queries must revoke cached rows as soon as the status arrives.
+  // An incomplete denial body may never finish decoding.
+  if (
+    (path === "/api/v1/xnet/list" || path === "/api/v1/xnet/message") &&
+    (response.status === 401 || response.status === 403)
+  ) {
+    throw new AccountRequestError("Notice access denied.", response.status);
+  }
   let data: unknown;
   try {
     data = await response.json();
