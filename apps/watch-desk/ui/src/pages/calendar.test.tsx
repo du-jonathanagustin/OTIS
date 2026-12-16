@@ -2,6 +2,7 @@ import "../route-registry";
 import { expect, spyOn, test } from "bun:test";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useLocation, useNavigationType } from "react-router-dom";
 import { create } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { renderWithProviders, testSession } from "../test-utils/render";
@@ -119,9 +120,19 @@ test("actual UTC month lengths, exact fractions and keyboard day controls", () =
   expect(moveMonth("2026-12-31", 1)).toBe("2027-01-01");
   expect(moveMonth("2026-03-31", -1)).toBe("2026-02-01");
 });
+function CalendarLocation() {
+  const location = useLocation();
+  const method = useNavigationType();
+  return (
+    <span hidden data-testid="calendar-location" data-method={method}>
+      {location.search}
+    </span>
+  );
+}
+
 async function withCalendar(
   route: string,
-  assertions: (view: ReturnType<typeof renderWithProviders>) => void
+  assertions: (view: ReturnType<typeof renderWithProviders>) => void | Promise<void>
 ) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const fetch = spyOn(globalThis, "fetch").mockImplementation(async (url) =>
@@ -140,15 +151,16 @@ async function withCalendar(
   const view = renderWithProviders(
     <QueryClientProvider client={client}>
       <Calendar />
+      <CalendarLocation />
     </QueryClientProvider>,
     { route }
   );
   try {
-    assertions(view);
+    await assertions(view);
     await waitFor(() => {
       const timeline = client
         .getQueryCache()
-        .find({ queryKey: ["parse-command-source", "timeline"], exact: false });
+        .find({ queryKey: ["parse-command-source", "timeline"], exact: false, type: "active" });
       expect(timeline?.state.status).toBe("success");
       expect(timeline?.state.fetchStatus).toBe("idle");
       // Compare a scalar: serializing Happy DOM nodes on each retry blocks its task queue.
@@ -261,6 +273,52 @@ test("calendar mounts controls and truthful loading", async () => {
     expect(view.getByRole("status").textContent).toContain("Loading schedule");
   });
 });
+test("calendar navigation preserves filters and uses civil days, weeks and months", async () => {
+  await withCalendar(
+    "/calendar?date=2020-12-31&interval=30&q=review&focusFact=old",
+    async (view) => {
+      const button = (name: string) => view.getByRole("button", { name, exact: true });
+      const date = view.getByLabelText("UTC date");
+      const location = view.getByTestId("calendar-location");
+      const params = () => new URLSearchParams(location.textContent ?? "");
+      const heading = () => view.container.querySelector("#schedule-heading")?.textContent;
+      expect(heading()).toBe("Thursday, 31 December 2020");
+      expect(view.container.querySelector(".timeline-section")).not.toHaveClass("is-today");
+      expect(view.container.querySelectorAll(".rbc-time-gutter .rbc-timeslot-group").length).toBe(
+        48
+      );
+      expect(button("Combined")).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(button("Side by side"));
+      expect(button("Side by side")).toHaveAttribute("aria-pressed", "true");
+      expect(button("Combined")).toHaveAttribute("aria-pressed", "false");
+      fireEvent.click(button("Next day"));
+      expect(date).toHaveValue("2021-01-01");
+      await waitFor(() => expect(params().get("date")).toBe("2021-01-01"));
+      expect(location).toHaveAttribute("data-method", "PUSH");
+      expect(params().get("view")).toBe("day");
+      expect(params().get("shipLayout")).toBe("side");
+      expect(params().get("interval")).toBe("30");
+      expect(params().get("q")).toBe("review");
+      expect(params().has("focusFact")).toBe(false);
+      fireEvent.click(button("Week"));
+      expect(view.container.querySelector(".calendar-page-week")).toBeTruthy();
+      expect(view.queryByRole("button", { name: "Combined" })).toBeNull();
+      expect(heading()).toBe("27 Dec 2020 – 02 Jan 2021");
+      fireEvent.click(button("Previous week"));
+      expect(date).toHaveValue("2020-12-25");
+      fireEvent.click(button("Month"));
+      expect(heading()).toBe("December 2020");
+      fireEvent.click(button("Next month"));
+      expect(date).toHaveValue("2021-01-01");
+      fireEvent.change(date, { target: { value: "2024-02-29" } });
+      expect(heading()).toBe("February 2024");
+      expect(date).toHaveValue("2024-02-29");
+      fireEvent.change(date, { target: { value: "" } });
+      await waitFor(() => expect(params().get("date")).toBe("2024-02-29"));
+    }
+  );
+});
+
 test("week is an accessible URL-owned view with civil DST/year boundaries", async () => {
   await withCalendar(
     "/calendar?view=week&date=2026-11-04&interval=30&hours=6-12&q=watch",
