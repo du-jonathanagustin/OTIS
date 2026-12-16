@@ -84,8 +84,8 @@ function XnetNoticeItems({ items }: { items: XnetNotice[] }) {
                       disabled={acknowledge.isPending}
                       aria-label={`Acknowledge traffic notice for ${ship}`}
                       onClick={(event) => {
-                        // The button disappears on success. Keep keyboard focus in this row.
-                        if (event.detail === 0) event.currentTarget.closest("li")?.focus();
+                        // Keep Escape inside the inbox even after a pointer click removes the button.
+                        event.currentTarget.closest("li")?.focus({ preventScroll: true });
                         acknowledge.mutate(notice);
                       }}
                     >

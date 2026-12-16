@@ -1,15 +1,6 @@
-import { readFileSync } from "node:fs";
+import { deskStyles } from "./styles";
 import { expect, type Page } from "@playwright/test";
 import { origin, test } from "./browser";
-
-// Exercise the product rules without requiring a Tailwind build or fetching imports.
-const css = readFileSync(new URL("../../src/index.css", import.meta.url), "utf8")
-  .replace(/^@import.*$/gm, "")
-  .replace("@theme {", ":root {");
-const brand = readFileSync(new URL("../../src/brand.css", import.meta.url), "utf8").replace(
-  '@plugin "daisyui/theme" {',
-  ":root {",
-);
 
 async function checkRetryLayout(page: Page, name: string) {
   const alert = page.getByRole("alert");
@@ -22,7 +13,7 @@ async function checkRetryLayout(page: Page, name: string) {
   return retry;
 }
 
-for (const width of [1380, 360]) {
+for (const width of [1380, 800, 360]) {
   test(`message metadata and profile retry at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     let requests = 0;
@@ -31,17 +22,34 @@ for (const width of [1380, 360]) {
     );
     await page.goto(origin + "/reader?layout&desk=LOW");
     await page.addStyleTag({
-      content: `${brand}\n${css}\n* { box-sizing: border-box } button { font: inherit } p { margin: 0 }`,
+      content: `${deskStyles}\n* { box-sizing: border-box } button { font: inherit } p { margin: 0 }`,
     });
     await expect(page.getByText("Originator unavailable")).toBeVisible();
-    const metadata = await page.locator(".record-card-metadata > span").evaluateAll((nodes) =>
-      nodes.map((node) => {
-        const style = getComputedStyle(node);
-        return [style.fontFamily, style.fontWeight, style.fontSize, style.letterSpacing];
-      }),
-    );
-    expect(metadata).toHaveLength(2);
-    expect.soft(metadata[0]).toEqual(metadata[1]);
+    const list = page.getByRole("region", { name: "Message record list" });
+    if (width === 800) await expect(list).toHaveCSS("width", "260px");
+    const names = list.locator(".record-card-originator");
+    await expect(names).toHaveText(["Originator unavailable", "COMMUNICATIONS HQ"]);
+    for (const name of await names.all()) {
+      const metrics = await name.evaluate((el) => {
+        const time = el.nextElementSibling!;
+        function typography(node: Element) {
+          const style = getComputedStyle(node);
+          return [style.fontFamily, style.fontWeight, style.fontSize, style.letterSpacing];
+        }
+        return {
+          name: typography(el),
+          time: typography(time),
+          available: el.clientWidth,
+          required: el.scrollWidth,
+          overflow: el.parentElement!.scrollWidth - el.parentElement!.clientWidth,
+          sameLine: Math.abs(el.getBoundingClientRect().top - time.getBoundingClientRect().top) < 1,
+        };
+      });
+      expect.soft(metrics.name).toEqual(metrics.time);
+      expect.soft(metrics.required).toBeLessThanOrEqual(metrics.available);
+      expect.soft(metrics.overflow).toBe(0);
+      if (width === 1380) expect.soft(metrics.sameLine).toBe(true);
+    }
     const arrival = await page.getByText("Arrival: network not recorded").boundingBox();
     const title = await page.locator(".message-reader h2").boundingBox();
     const close = await page.locator(".message-viewer-close").boundingBox();
@@ -61,6 +69,9 @@ for (const width of [1380, 360]) {
         .getByRole("status")
         .filter({ hasText: "No department or watch profiles have been configured yet." }),
     ).toBeVisible();
+    const heading = page.getByRole("heading", { name: "Department or watch role" });
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveCSS("outline-style", "solid");
     expect(requests).toBe(2);
   });
 }
@@ -84,7 +95,7 @@ test("long profile names wrap and keyboard edits preserve unresolved selections"
   await page.goto(origin + "/reader?layout&profiles&desk=LOW");
   // Supply the label's flex layout and scroll container from the utility stylesheet.
   await page.addStyleTag({
-    content: `${brand}\n${css}\n.flex {display:flex} .gap-2 {gap:8px} .overflow-y-auto {overflow-y:auto} .block {display:block}`,
+    content: `${deskStyles}\n.flex {display:flex} .gap-2 {gap:8px} .overflow-y-auto {overflow-y:auto} .block {display:block}`,
   });
   const group = page.getByRole("group", { name: "Department and watch profiles" });
   const known = group.getByRole("checkbox", { name: new RegExp(name) });
@@ -155,7 +166,7 @@ for (const width of [1380, 360]) {
       r.fulfill({ json: { items: [], messageTypes: [] } }),
     );
     await page.goto(origin + "/reader?commands");
-    await page.addStyleTag({ content: brand + "\n" + css });
+    await page.addStyleTag({ content: deskStyles });
     const retry = await checkRetryLayout(page, "Retry command choices");
     await page.getByRole("checkbox", { name: "All assigned commands" }).press("Tab");
     await expect(retry).toBeFocused();
@@ -202,7 +213,7 @@ for (const all of [true, false]) {
       return r.fulfill({ json: {} });
     });
     await page.goto(origin + "/notices?inbox&desk=HIGH");
-    await page.addStyleTag({ content: brand + "\n" + css });
+    await page.addStyleTag({ content: deskStyles });
     const bell = page.getByRole("button", { name: /^Notifications/ });
     await expect(bell).toHaveAccessibleName("Notifications, 1 unread");
     await bell.press("Enter");

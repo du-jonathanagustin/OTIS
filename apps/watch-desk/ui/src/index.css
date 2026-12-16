@@ -464,8 +464,8 @@ main:has(.calendar-page) { flex: 1; width: 100%; min-height: 0; padding: 16px 32
 .record-card-heading .optask-icon { flex: none; width: 15px; height: 15px; }
 .record-card-type { flex: none; font-size: 11px; font-weight: 600; color: var(--color-bc-muted); white-space: nowrap; }
 .record-entry .record-card-subject { width: 100%; min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.record-card-metadata { justify-content: space-between; color: var(--color-bc-muted); font-size: 11px; }
-.record-card-originator { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.record-card-metadata { flex-wrap: wrap; row-gap: 2px; justify-content: space-between; color: var(--color-bc-muted); font-size: 11px; }
+.record-card-originator { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .record-card-metadata time, .record-card-metadata > span:last-child { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Center a readable card column until a source record is selected. */

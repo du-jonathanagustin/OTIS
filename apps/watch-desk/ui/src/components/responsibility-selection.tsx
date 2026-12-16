@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useRef } from "react";
 import { useResponsibilities, type ResponsibilityProfile } from "./responsibility-data";
 
 function profileSelection(profiles: ResponsibilityProfile[], selected: string[]) {
@@ -19,6 +19,7 @@ export function ResponsibilitySelection({
   selectionRequired?: boolean;
 }) {
   const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const catalog = useResponsibilities();
   const profiles = catalog.data?.items ?? [];
   const { unknown, noCategories } = profileSelection(profiles, selected);
@@ -28,7 +29,7 @@ export function ResponsibilitySelection({
   }
   return (
     <section className="border-t border-base-300 pt-4 space-y-3" aria-labelledby={headingId}>
-      <h3 id={headingId} className="font-semibold">
+      <h3 ref={heading} tabIndex={-1} id={headingId} className="font-semibold">
         Department or watch role
       </h3>
       <p className="text-sm text-bc-muted">
@@ -47,7 +48,16 @@ export function ResponsibilitySelection({
           <span>
             Department and watch profiles are unavailable. Your saved selections are unchanged.
           </span>
-          <button type="button" className="btn btn-xs" onClick={() => void catalog.refetch()}>
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={() => {
+              // Retry disappears while loading. Keep focus in this section without
+              // reclaiming it if the user moves on before the request completes.
+              heading.current?.focus();
+              void catalog.refetch();
+            }}
+          >
             Retry profiles
           </button>
         </p>

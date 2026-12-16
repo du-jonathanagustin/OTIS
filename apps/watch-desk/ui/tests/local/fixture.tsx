@@ -99,13 +99,23 @@ createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         {params.has("layout") ? (
           <>
-            <MessageSearchCard message={record} selected onSelect={() => {}} />
-            <div className="message-viewer">
-              <button className="message-viewer-close" aria-label="Close message">
-                ×
-              </button>
-              <XnetMessageStatus messageKey={record.sourceMessageId} />
-              <MessageReader message={record} />
+            <div className="messages-workspace" data-reader-open="true">
+              <section className="record-list" aria-label="Message record list">
+                <MessageSearchCard message={record} selected onSelect={() => {}} />
+                <MessageSearchCard
+                  message={record}
+                  header={{ originator: "COMMUNICATIONS HQ" }}
+                  selected={false}
+                  onSelect={() => {}}
+                />
+              </section>
+              <div className="message-viewer">
+                <button className="message-viewer-close" aria-label="Close message">
+                  ×
+                </button>
+                <XnetMessageStatus messageKey={record.sourceMessageId} />
+                <MessageReader message={record} />
+              </div>
             </div>
             {params.has("profiles") ? (
               <ProfileSelection />
