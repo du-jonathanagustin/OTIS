@@ -1,3 +1,7 @@
+import { assertPrivateTextAbsent } from "./private-text";
+import { reloadSharedSource } from "./source-reads";
+import { MessageRecordsPage } from "./pages/messages";
+import { DeskNavigation } from "./pages/navigation";
 import { test, expect } from "@playwright/test";
 import { withEphemeralStack } from "../../../ark/pipeline/journey-stack";
 
@@ -20,15 +24,14 @@ test("prepare private acknowledgements, copy manually and retain external tracki
     await page.setViewportSize({ width: 1440, height: 1100 });
     await page.emulateMedia({ colorScheme: "light" });
     await page.goto(stack.url);
-    await page.getByRole("link", { name: "Message records", exact: true }).click();
-    const first = page.getByRole("button", { name: /FICTIONAL-PREPARE-001/ });
-    const second = page.getByRole("button", { name: /FICTIONAL-PREPARE-002/ });
-    await first.click();
-    const legacy = page.getByRole("textbox", { name: "Acknowledgement text", exact: true });
+    await new DeskNavigation(page).openMessages();
+    const messages = new MessageRecordsPage(page);
+    await messages.openRecord("Fictional acknowledgement preparation", "FICTIONAL-PREPARE-001");
+    const legacy = messages.draftText;
     const legacyText = "Private legacy text\n  Preserve whitespace and unsent meaning.  ";
     await legacy.fill(legacyText);
-    await page.getByRole("button", { name: "Save draft", exact: true }).click();
-    await expect(page.getByText("Saved · Unsent", { exact: true })).toBeVisible();
+    await messages.saveDraft.click();
+    await expect(messages.savedUnsent).toBeVisible();
     const form = page.getByRole("region", { name: "Prepare acknowledgement", exact: true });
     const generate = form.getByRole("button", { name: "Generate message" });
     const preview = form.getByRole("textbox", { name: "Reviewable message (plain text)" });
@@ -139,7 +142,7 @@ test("prepare private acknowledgements, copy manually and retain external tracki
     await expect(recorded).toBeVisible();
     await expect(tracking).toContainText("Correction: personal report withdrawn");
     await expect(upstream).toHaveText(upstreamText);
-    await second.click();
+    await messages.openRecord("Fictional upstream acknowledgement", "FICTIONAL-PREPARE-002");
     await expect(legacy).toHaveValue("");
     await expect(preview).toHaveValue("");
     await expect(form.getByLabel("Outgoing originator", { exact: true })).toHaveValue("");
@@ -164,7 +167,7 @@ test("prepare private acknowledgements, copy manually and retain external tracki
     await tracking.scrollIntoViewIfNeeded();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await stack.screenshot({ page, deliverable: true, name: "journey-lifecycle-mobile-dark" });
-    await first.click();
+    await messages.openRecord("Fictional acknowledgement preparation", "FICTIONAL-PREPARE-001");
     await expect(legacy).toHaveValue(legacyText);
     await expect(preview).toHaveValue(/ICVALID\/CORRECTED AUTHORITY\/VALCHG\/A\/\//);
     await preview.scrollIntoViewIfNeeded();
@@ -189,10 +192,10 @@ test("prepare private acknowledgements, copy manually and retain external tracki
     await page.unroute("**/app.v1.AppService/GetIdentity");
     await page.getByRole("tab", { name: "Raw message", exact: true }).click();
     await expect(page.getByRole("region", { name: "Raw message", exact: true })).toContainText("Receipt time is not issue time.");
-    const sourceRead = page.waitForResponse(response => response.url().endsWith("/app.v1.SourceDataService/ReadSchedules") && response.ok());
-    await page.reload();
-    const sharedSource = JSON.stringify(await (await sourceRead).json());
+    const shared = await reloadSharedSource(page);
+    const sharedSource = JSON.stringify(shared);
     for (const privateText of [legacyText, "Private reviewer note", "Private manual email report", "CORRECTED AUTHORITY", "personal report withdrawn"]) {
+      assertPrivateTextAbsent(shared, privateText);
       expect(sharedSource).not.toContain(privateText);
     }
     await page.getByRole("tab", { name: "Lifecycle", exact: true }).click();
@@ -205,4 +208,24 @@ test("prepare private acknowledgements, copy manually and retain external tracki
   } finally {
     await stack.teardown();
   }
+});
+
+test("opening acknowledgement leaves the message unsent and requires a response", async ({ page }) => {
+  const stack = await withEphemeralStack({ fixture: "fixtures/prepare-structured-acknowledgements-and-track-status.json" });
+  try {
+    await page.goto(stack.url);
+    await new DeskNavigation(page).openMessages();
+    const messages = new MessageRecordsPage(page);
+    await messages.openRecord("Fictional acknowledgement preparation", "FICTIONAL-PREPARE-001");
+    const open = messages.selected.getByRole("button", { name: "Send Acknowledgement", exact: true });
+    await open.click();
+    const dialog = page.getByRole("dialog", { name: "Acknowledgement", exact: true });
+    await expect(dialog.getByRole("button", { name: "Generate draft" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Send", exact: true })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "Copy draft" })).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Close acknowledgement" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(messages.selected.getByText("Not acknowledged", { exact: true })).toBeVisible();
+    await stack.assertNoServerErrors();
+  } finally { await stack.teardown(); }
 });

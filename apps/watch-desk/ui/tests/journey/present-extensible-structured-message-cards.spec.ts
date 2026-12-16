@@ -1,3 +1,5 @@
+import { reloadSharedSource } from "./source-reads";
+import { MessageRecordsPage } from "./pages/messages";
 import { existsSync, readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -53,12 +55,13 @@ test("inspect every attributed structured reference and preserve the legacy work
     await page.goto(
       `${stack.url}/messages?record=${encodeURIComponent(references[0].sourceId)}&returnTo=${encodeURIComponent(returnTo)}`
     ); // direct-url: cold source selection must preserve Calendar return context
-    const reader = page.getByRole("article", { name: "Selected message" });
+    const messages = new MessageRecordsPage(page);
+    const reader = messages.selected;
     const panel = reader.getByRole("tabpanel");
     const tabs = reader.getByRole("tab");
-    const search = page.getByRole("searchbox", { name: "Search Message records" });
-    await expect(page.getByRole("heading", { name: "16 matching records" })).toBeVisible();
-    await expect(tabs).toHaveText(["Parsed fields", "Raw message", "Lifecycle"]);
+    const search = messages.search;
+    await expect(page.getByRole("status").filter({ hasText: /^16 records$/ })).toBeVisible();
+    await expect(tabs).toHaveText(["Parsed Message", "Raw message", "Lifecycle"]);
 
     for (const { sourceId, payload } of references) {
       await search.fill(payload.type);
@@ -67,7 +70,7 @@ test("inspect every attributed structured reference and preserve the legacy work
       });
       await expect(choice).toBeVisible();
       await choice.click();
-      await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
+      await expect(messages.tab("Parsed Message")).toHaveAttribute("aria-selected", "true");
       const title =
         payload.subject || `${payload.type}${payload.serial == null ? "" : ` · ${payload.serial}`}`;
       await expect(reader.getByRole("heading", { name: title, exact: true }).first()).toBeVisible();
@@ -93,11 +96,11 @@ test("inspect every attributed structured reference and preserve the legacy work
         await search.fill(query);
         await expect(choice).toBeVisible();
       }
-      await tabs.nth(1).click();
+      await messages.tab("Raw message").click();
       await expect(panel).toContainText("Raw message unavailable.");
-      await expect(panel.locator(".raw-lines")).toHaveCount(0);
+      await expect(messages.rawText).toHaveCount(0);
       await expect(panel).not.toContainText('"issued_at"');
-      await tabs.nth(2).click();
+      await messages.tab("Lifecycle").click();
       await expect(panel).toContainText("Lifecycle history unavailable.");
       await expect(panel.getByRole("listitem")).toHaveCount(0);
       await expect(panel.getByText("Received", { exact: true })).toHaveCount(0);
@@ -145,18 +148,18 @@ test("inspect every attributed structured reference and preserve the legacy work
     await expect(panel.locator('a[href^="javascript:"]')).toHaveCount(0);
     const extension = JSON.parse(fixture.message_records[14].structured_payload_json!);
     await expect(panel).toContainText(extension.future_extension.long_token);
-    await tabs.nth(0).focus();
-    for (const [key, index] of [
-      ["ArrowRight", 1],
-      ["ArrowRight", 2],
-      ["Home", 0],
+    await messages.tab("Parsed Message").focus();
+    for (const [key, tab] of [
+      ["ArrowRight", "Raw message"],
+      ["ArrowRight", "Lifecycle"],
+      ["Home", "Parsed Message"],
     ] as const) {
       await page.keyboard.press(key);
-      await expect(tabs.nth(index)).toBeFocused();
-      await expect(tabs.nth(index)).toHaveAttribute("aria-selected", "true");
+      await expect(messages.tab(tab)).toBeFocused();
+      await expect(messages.tab(tab)).toHaveAttribute("aria-selected", "true");
       await expect(panel).toHaveAttribute(
         "aria-labelledby",
-        (await tabs.nth(index).getAttribute("id"))!
+        (await messages.tab(tab).getAttribute("id"))!
       );
     }
     for (const colorScheme of ["light", "dark"] as const) {
@@ -174,28 +177,24 @@ test("inspect every attributed structured reference and preserve the legacy work
       await stack.screenshot({ page, deliverable: true, name: `journey-mobile-${colorScheme}` });
     }
 
-    const editor = page.getByRole("textbox", { name: "Acknowledgement text" });
+    const editor = messages.draftText;
     await editor.fill("Private structured reference draft. Do not transmit.");
-    await tabs.nth(2).click();
+    await messages.tab("Lifecycle").click();
     const history = (await panel.textContent())!;
-    await page.getByRole("button", { name: "Save draft", exact: true }).click();
-    await expect(page.getByText("Saved · Unsent", { exact: true })).toBeVisible();
+    await messages.saveDraft.click();
+    await expect(messages.savedUnsent).toBeVisible();
     await expect(panel).toHaveText(history);
-    const read = page.waitForResponse(
-      (response) =>
-        response.url().endsWith("/app.v1.SourceDataService/ReadSchedules") && response.ok()
-    );
-    await page.reload();
-    expect(JSON.stringify(await (await read).json())).not.toContain(
+    const shared = await reloadSharedSource(page);
+    expect(JSON.stringify(shared)).not.toContain(
       "Private structured reference draft"
     );
     await expect(editor).toHaveValue("Private structured reference draft. Do not transmit.");
-    await expect(tabs.nth(0)).toHaveAttribute("aria-selected", "true");
-    await tabs.nth(2).click();
+    await expect(messages.tab("Parsed Message")).toHaveAttribute("aria-selected", "true");
+    await messages.tab("Lifecycle").click();
     await expect(panel).toHaveText(history);
     await editor.fill("Edited private reference draft, still unsent.");
-    await page.getByRole("button", { name: "Save draft", exact: true }).click();
-    await expect(page.getByText("Saved · Unsent", { exact: true })).toBeVisible();
+    await messages.saveDraft.click();
+    await expect(messages.savedUnsent).toBeVisible();
     await expect(panel).toHaveText(history);
 
     await page.getByRole("button", { name: /FICTIONAL-LEGACY/ }).click();
@@ -206,16 +205,16 @@ test("inspect every attributed structured reference and preserve the legacy work
     await expect(panel.getByRole("heading", { name: "Message metadata", exact: true })).toHaveCount(
       0
     );
-    await tabs.nth(1).click();
-    await expect(panel.locator(".raw-lines li")).toHaveCount(2);
-    await expect(panel.locator(".raw-lines li").nth(1)).toContainText("Time / Location");
-    await tabs.nth(2).click();
+    await messages.tab("Raw message").click();
+    await expect(panel.getByRole("listitem")).toHaveCount(2);
+    await expect(panel.getByRole("listitem").nth(1)).toContainText("Time / Location");
+    await messages.tab("Lifecycle").click();
     await expect(panel.getByRole("listitem")).toHaveCount(1);
     await expect(panel).toContainText("Received");
     await expect(
-      page.getByRole("link", { name: "Return to Calendar", exact: true })
+      messages.calendarLink
     ).toHaveAttribute("href", returnTo);
-    await page.getByRole("link", { name: "Return to Calendar", exact: true }).click();
+    await messages.returnToCalendar();
     await expect(page).toHaveURL(`${stack.url}${returnTo}`);
     await stack.assertNoServerErrors();
   } finally {

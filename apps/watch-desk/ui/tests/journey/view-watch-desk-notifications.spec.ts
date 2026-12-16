@@ -1,3 +1,4 @@
+import { interceptRead } from "./source-reads";
 import { test, expect } from "@playwright/test";
 import { withEphemeralStack } from "../../../ark/pipeline/journey-stack";
 
@@ -12,7 +13,9 @@ test("compact notification inbox, grouped traffic and persistent read transport"
   try {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.emulateMedia({ colorScheme: "light" });
-    await page.route("**/api/v1/messages/*", route => route.fulfill({ json: { messages: [], meta: { totalRecords: 0, totalPages: 0 }, source: "fixture" } }));
+    await interceptRead(page, stack.url, "timeline", route => route.fulfill({
+      json: { messages: [], meta: { timelineItems: [], reviewItems: [], currentEvents: [] }, source: "fixture" },
+    }));
     await page.route("**/api/v1/notifications/*", route => {
       const operation = new URL(route.request().url()).pathname.split("/").pop();
       const request = route.request().postDataJSON();
@@ -36,17 +39,20 @@ test("compact notification inbox, grouped traffic and persistent read transport"
     for (const theme of ["app", "app-dark", "app-vice"]) {
       await page.evaluate(value => document.documentElement.dataset.theme = value, theme);
       for (const name of ["Mark all as read", "Close notifications", /^Mark as read:/]) {
-        const action = panel.getByRole("button", { name }).first();
-        await action.hover();
-        await action.focus();
-        const icon = action.locator("svg");
-        await expect(icon).toBeVisible();
-        expect(await icon.evaluate(svg => {
-          const box = svg.getBoundingClientRect();
-          const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-          return box.width >= 16 && box.height >= 16 && getComputedStyle(svg).stroke !== "none"
-            && svg.closest("button")?.contains(hit);
-        })).toBe(true);
+        const actions = panel.getByRole("button", { name });
+        await expect(actions).toHaveCount(typeof name === "string" ? 1 : 2);
+        for (const action of await actions.all()) {
+          await action.hover();
+          await action.focus();
+          const icon = action.locator("svg");
+          await expect(icon).toBeVisible();
+          expect(await icon.evaluate(svg => {
+            const box = svg.getBoundingClientRect();
+            const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+            return box.width >= 16 && box.height >= 16 && getComputedStyle(svg).stroke !== "none"
+              && svg.closest("button")?.contains(hit);
+          })).toBe(true);
+        }
       }
     }
     await page.evaluate(value => {
