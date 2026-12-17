@@ -900,7 +900,7 @@ async fn legacy_reads_require_opt_in_and_only_detail_exposes_raw_text() {
         key: Some(key.into()),
         ..Default::default()
     };
-    app.private.state.put(&Record::new("legacy_message",key,json!({"source_key":key,"subject":"Synthetic","raw_text":"Example","structured_payload_json":"{}"})),None).await.unwrap();
+    app.private.state.put(&Record::new("legacy_message",key,json!({"source_key":key,"subject":"Synthetic","raw_text":"Example","structured_payload_json":"{}","events":[{"id":1,"title":"Exercise","unit":"Demo","revisions":[{"id":2,"description":"Amended"}]}]})),None).await.unwrap();
     app.private.state.refresh().await.unwrap();
     assert!(app.scope(key, owner).await.is_err());
     assert!(app.execute("list", req(), owner).await.is_err());
@@ -913,7 +913,9 @@ async fn legacy_reads_require_opt_in_and_only_detail_exposes_raw_text() {
         app.execute("similar", req(), owner).await.unwrap_err().code,
         "permission_denied"
     );
-    let summary = app.execute("list", req(), owner).await.unwrap();
+    let all = || ReadRequest { key: None, ..req() };
+    assert!(app.execute("detail", all(), owner).await.is_err());
+    let summary = app.execute("list", all(), owner).await.unwrap();
     assert_eq!(summary["messages"][0]["rawText"], "");
     assert!(
         summary["messages"][0]
@@ -929,6 +931,11 @@ async fn legacy_reads_require_opt_in_and_only_detail_exposes_raw_text() {
     .await
     .unwrap()
     .0;
+    let event = &detail["messages"][0]["events"][0];
+    assert_eq!(event["unit"], "Demo");
+    assert!(event.get("location").is_none());
+    assert_eq!(event["revisions"][0]["description"], "Amended");
+    assert!(event["revisions"][0].get("sourceMessageId").is_none());
     assert_eq!(detail["messages"][0]["rawText"], "Example");
     assert_eq!(detail["messages"][0]["structuredPayloadJson"], "{}");
     let long = ReadRequest {
@@ -978,5 +985,47 @@ async fn incompatible_recommendations_can_be_cleared_without_a_model() {
                 .is_none()
         );
     }
+    support::cleanup(&app.private.state).await;
+}
+
+#[test]
+fn briefing_pages_keep_the_latest_revision_and_reject_stale_or_foreign_tokens() {
+    let mut entries:Vec<_>=(1..=21).map(|n|json!({"sequence":n,"core":core(&format!("item-{n}"),"r1","ship-a"),"messageKey":format!("item-{n}@r1")})).collect();
+    entries
+        .push(json!({"sequence":22,"core":core("item-1","r2","ship-a"),"messageKey":"item-1@r2"}));
+    let mut login = window();
+    login.upper = Some(22);
+    let station = scope(None);
+    let first = briefing::read_page(&entries, &login, &station, None).unwrap();
+    assert_eq!(first["totalRecords"], 21);
+    let token = first["nextPageToken"].as_str().unwrap();
+    let second = briefing::read_page(&entries, &login, &station, Some(token)).unwrap();
+    assert_eq!(second["items"][0]["messageKey"], "item-1@r2");
+    assert!(second["nextPageToken"].is_null());
+    assert!(briefing::read_page(&entries[..20], &login, &station, Some(token)).is_err());
+    login.window_id = "new-session".into();
+    assert!(briefing::read_page(&entries, &login, &station, Some(token)).is_err());
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn briefing_command_choices_are_sorted_and_flag_truncation() {
+    let app = support::app().await;
+    let token = app.private.create_session("viewer").await.unwrap();
+    let entries: Vec<_> = (0..257)
+        .rev()
+        .map(|n| json!({"core":core(&format!("item-{n}"),"r1",&format!("ship-{n:03}"))}))
+        .collect();
+    let log = Record::new("availability_log", "committed", json!({"entries":entries}));
+    app.custody.put(&log, None).await.unwrap();
+    let result = briefing::commands(State(app.clone()), headers(&token))
+        .await
+        .unwrap()
+        .0;
+    assert_eq!(result["limited"], true);
+    let ids = result["commandIds"].as_array().unwrap();
+    assert_eq!(ids.len(), 256);
+    assert_eq!(ids[0], "ship-000");
+    assert_eq!(ids[255], "ship-255");
     support::cleanup(&app.private.state).await;
 }

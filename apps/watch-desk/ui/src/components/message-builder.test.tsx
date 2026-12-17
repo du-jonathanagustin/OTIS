@@ -88,7 +88,10 @@ test("save and reopen an incomplete draft, complete it and review the export", a
     click("Edit");
     const confirm = spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
     try {
+      const requests = fetch.mock.calls.length;
       click("Delete draft");
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(fetch.mock.calls.length).toBe(requests);
       expect(items).toHaveLength(1);
       click("Delete draft");
       await view.findByText("Draft deleted.");

@@ -76,6 +76,55 @@ mod tests {
         .unwrap()
     }
     #[test]
+    fn metadata_is_bounded_by_uid_range_and_configured_window() {
+        let bytes=b"* 1 FETCH (UID 7 RFC822.SIZE 44 INTERNALDATE \"05-Nov-2026 14:30:00 +0200\")\r\nP1 OK done\r\n";
+        let mut c = config();
+        let rows = connection(bytes, 1024).metadata(7, 7, &c).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].uid, 7);
+        assert_eq!(rows[0].size, 44);
+        assert_eq!(rows[0].received_at, "2026-11-05T12:30:00Z");
+        for (start, end) in [(8, 9), (5, 6)] {
+            assert_eq!(
+                connection(bytes, 1024)
+                    .metadata(start, end, &c)
+                    .err()
+                    .unwrap()
+                    .0,
+                "imap_uid_response"
+            );
+        }
+        c.uid_window = 1;
+        let two = String::from_utf8_lossy(bytes).replace(
+            "P1 OK",
+            "* 2 FETCH (UID 8 RFC822.SIZE 12 INTERNALDATE \"05-Nov-2026 14:31:00 +0200\")\r\nP1 OK",
+        );
+        assert_eq!(
+            connection(two.as_bytes(), 1024)
+                .metadata(7, 8, &c)
+                .err()
+                .unwrap()
+                .0,
+            "imap_uid_response"
+        );
+    }
+
+    #[test]
+    fn structure_limit_applies_only_to_the_current_response_line() {
+        let mut mailbox = connection(b"", 1024);
+        mailbox.buffer =
+            format!("P1 OK {}\r\nP2 OK {}\r\n", "x".repeat(40), "(".repeat(33)).into_bytes();
+        assert_eq!(
+            mailbox.response().unwrap(),
+            format!("P1 OK {}\r\n", "x".repeat(40)).as_bytes()
+        );
+        assert_eq!(
+            mailbox.response().unwrap_err().0,
+            "imap_unrequested_structure"
+        );
+    }
+
+    #[test]
     fn fragmented_literal_uses_uid_and_peek_and_checks_response_identity() {
         let bytes = b"* 3 FETCH (UID 7 BODY[]<0> {5}\r\nhello)\r\nP1 OK done\r\n";
         let mut c = connection(bytes, 1024);

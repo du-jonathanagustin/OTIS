@@ -262,6 +262,30 @@ test("calendar links unresolved review candidates alongside timed events and fai
   }
 });
 
+test("changing layout on an undated calendar pins the current date, view and interval", async () => {
+  await withCalendar("/calendar", async (view) => {
+    const date = (view.getByLabelText("UTC date") as HTMLInputElement).value;
+    expect(view.container.querySelector(".ship-calendar-resources")).toBeNull();
+    expect(view.container.querySelector(".calendar-workspace")).toBeNull();
+    expect(view.getByLabelText("Since last watch")).toBeTruthy();
+    fireEvent.click(view.getByRole("button", { name: "Side by side" }));
+    await waitFor(() => {
+      const params = new URLSearchParams(view.getByTestId("calendar-location").textContent ?? "");
+      expect(params.get("date")).toBe(date);
+      expect(params.get("interval")).toBe("60");
+      expect(params.get("view")).toBe("day");
+      expect(Boolean(view.container.querySelector(".ship-calendar-resources"))).toBe(true);
+    });
+  });
+});
+
+test("legacy calendars omit turnover and unassigned remains selectable without a roster", async () => {
+  await withCalendar("/calendar?dataset=legacy&ships=%5B%22unassigned%3A%22%5D", (view) => {
+    expect(view.queryByLabelText("Since last watch")).toBeNull();
+    expect(view.getByRole("searchbox", { name: "Search schedule" })).toBeTruthy();
+  });
+});
+
 test("calendar mounts controls and truthful loading", async () => {
   await withCalendar("/calendar?date=2026-11-04&interval=30&hours=6-12&q=watch", (view) => {
     expect(view.getByLabelText("UTC date")).toHaveValue("2026-11-04");

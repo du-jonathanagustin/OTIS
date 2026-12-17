@@ -121,3 +121,26 @@ fn bounded_arbitrary_text_never_panics_and_successful_spans_are_valid() {
         }
     }
 }
+
+#[test]
+fn carriage_return_separates_records_but_a_space_does_not() {
+    let parsed = scan("MSGID/ONE//\rREF/TWO//", limits()).unwrap();
+    assert_eq!(parsed.records.len(), 2);
+    assert!(parsed.diagnostics.is_empty());
+    assert_eq!(
+        scan("MSGID/ONE// REF/TWO//", limits())
+            .unwrap()
+            .diagnostics
+            .len(),
+        1
+    );
+}
+
+#[test]
+fn degrees_without_minutes_must_be_whole() {
+    coordinate::point("12N123E").unwrap();
+    assert_eq!(
+        coordinate::point("12.5N123E").unwrap_err().code,
+        "coordinate_precision"
+    );
+}

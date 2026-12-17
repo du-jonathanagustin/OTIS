@@ -257,3 +257,23 @@ pub async fn ready(State(app): State<Arc<App>>) -> (axum::http::StatusCode, Json
         Json(status),
     )
 }
+
+#[cfg(test)]
+mod cookie_tests {
+    use super::*;
+    #[test]
+    fn login_cookie_matches_the_exact_name_and_preserves_padding() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            "parse_command_login_old=other; parse_command_login=token==; theme=dark"
+                .parse()
+                .unwrap(),
+        );
+        assert_eq!(
+            named_cookie(&headers, "parse_command_login"),
+            Some("token==")
+        );
+        assert_eq!(named_cookie(&headers, "parse_command_session"), None);
+    }
+}

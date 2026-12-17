@@ -1,5 +1,5 @@
 import { SettingsContext, type SettingsReply } from "./settings-data";
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { create } from "@bufbuild/protobuf";
 import { fireEvent, waitFor, within } from "@testing-library/react";
 import { createRouterTransport, ConnectError, Code } from "@connectrpc/connect";
@@ -119,7 +119,15 @@ test("viewer one-dropdown modal generates an unsent draft, handles retry and kee
   await waitFor(() => expect(modal.getByText("Draft saved · unsent")).toBeTruthy());
   expect(saved).toContain("ACTAGCY/FLEETHACKER/WILCO/A//");
   expect(state.acknowledged).toBe(false);
-  expect(view.getByText("Draft ready · unsent")).toBeTruthy();
+  expect(view.getByText("Draft ready · unsent")).not.toHaveAttribute("title");
+  const copy = spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+  try {
+    fireEvent.click(modal.getByRole("button", { name: "Copy draft" }));
+    await modal.findByRole("button", { name: "Copied" });
+    expect(copy).toHaveBeenCalledWith(saved);
+  } finally {
+    copy.mockRestore();
+  }
   fireEvent.change(modal.getByRole("combobox"), { target: { value: "ICVALID:VALID" } });
   const preview = (modal.getByLabelText("Draft · unsent") as HTMLTextAreaElement).value;
   expect(preview).toContain("ICVALID/FLEETHACKER/VALID/A//");

@@ -128,14 +128,16 @@ mod tests {
     struct Store {
         cursor: u32,
         log: Vec<String>,
+        missing: Vec<u32>,
     }
     impl Custody for Store {
         type Error = Failure;
         fn missing_times(&self, _: u32) -> Result<Vec<u32>, Failure> {
-            Ok(vec![])
+            Ok(self.missing.clone())
         }
-        fn backfill(&mut self, _: u32, _: u32, _: &str) -> Result<(), Failure> {
-            unreachable!()
+        fn backfill(&mut self, _: u32, uid: u32, at: &str) -> Result<(), Failure> {
+            self.log.push(format!("{uid}:{at}"));
+            Ok(())
         }
         fn cursor(&self, _: u32) -> Result<u32, Failure> {
             Ok(self.cursor)
@@ -200,5 +202,34 @@ mod tests {
             Err(Failure::SizeChanged)
         );
         assert_eq!(store.cursor, 3);
+    }
+
+    #[test]
+    fn cancellation_stops_backfill_before_fetching_another_receipt() {
+        let poll = Poll {
+            selection: Selection {
+                uidvalidity: 7,
+                uidnext: 3,
+            },
+            window: NonZeroU32::new(2).unwrap(),
+            max_raw_bytes: 2,
+        };
+        let mut store = Store {
+            cursor: 2,
+            missing: vec![1, 2],
+            ..Default::default()
+        };
+        let cancelled = std::cell::Cell::new(false);
+        assert_eq!(
+            poll.run(
+                &mut Mail,
+                &mut store,
+                || Ok("now".into()),
+                || cancelled.replace(true)
+            ),
+            Err(Failure::Cancelled)
+        );
+        assert_eq!(store.log, ["1:t"]);
+        assert_eq!(store.cursor, 2);
     }
 }

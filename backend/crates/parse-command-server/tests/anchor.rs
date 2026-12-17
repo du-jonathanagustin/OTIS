@@ -737,3 +737,73 @@ async fn canonical_reads_preserve_station_scope_and_validate_evidence_requests()
     assert_eq!(unavailable.code, "unavailable");
     support::cleanup(&app.private.state).await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn scenario_setup_refuses_to_repurpose_an_existing_responsibility() {
+    let app = support::meridian().await;
+    let admin = role_identity("admin").unwrap();
+    settings::ensure_demo_user(&app.private.state, &admin)
+        .await
+        .unwrap();
+    let foreign =
+        json!({"id":work::OPS,"name":"Different owner","kind":"department","messageTypes":[]});
+    app.private
+        .state
+        .put(
+            &parse_command_state::Record::new("responsibility", work::OPS, foreign.clone()),
+            None,
+        )
+        .await
+        .unwrap();
+    let error = work::execute(&app, &admin, "setup", work::Request::default())
+        .await
+        .unwrap_err();
+    assert!(error.message.contains("different contents"));
+    assert_eq!(
+        app.private
+            .state
+            .get("responsibility", work::OPS)
+            .await
+            .unwrap()
+            .unwrap()
+            .record
+            .payload,
+        foreign
+    );
+    assert!(work::load(&app).await.unwrap().is_none());
+    support::cleanup(&app.private.state).await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch with priority-1/2 parsed and published"]
+async fn timeline_search_limits_visible_facts_to_ranked_message_matches() {
+    let app = support::app().await;
+    app.private.create_session("viewer").await.unwrap();
+    let viewer = role_identity("viewer").unwrap();
+    // The unrelated fixture contains the searchable narrative but has no scheduled activity.
+    let ranked = app
+        .execute(
+            "search",
+            serde_json::from_value(json!({"mode":"keyword","query":"INFORMATION"})).unwrap(),
+            &viewer.owner,
+        )
+        .await
+        .unwrap();
+    assert!(!ranked["messages"].as_array().unwrap().is_empty());
+    assert!(ranked["meta"]["nextPageToken"].is_null());
+    for (query, mode, expected) in [
+        ("", "browse", true),
+        ("zzfictionalnomatchzz", "keyword", false),
+    ] {
+        let request=serde_json::from_value(json!({"query":query,"mode":"keyword","from":"2026-11-10T00:00:00Z","to":"2026-11-11T00:00:00Z"})).unwrap();
+        let result = app
+            .execute("timeline", request, &viewer.owner)
+            .await
+            .unwrap();
+        assert_eq!(result["meta"]["executedMode"], mode);
+        assert_eq!(result["meta"]["windowLimited"], false);
+        assert_eq!(!result["messages"].as_array().unwrap().is_empty(), expected);
+    }
+    support::cleanup(&app.private.state).await;
+}

@@ -302,6 +302,10 @@ fn staged_bytes_survive_reopen_and_parsing_commits_with_outbox() {
     assert_eq!(s.process(&AtomicBool::new(false)).unwrap(), 1);
     let status = s.journal.status().unwrap();
     assert_eq!(status["receipts"]["parsed"], 1);
+    let receipts = s.journal.store.list("receipt", vec![], 10).unwrap();
+    let payload = &receipts[0].record.payload;
+    assert!(payload.get("source_envelope").is_none());
+    assert_eq!(payload["audit"][0]["issued_at"], "2026-01-01T12:00:00Z");
     assert_eq!(status["projections"], 1);
     assert_eq!(
         s.journal
@@ -905,4 +909,25 @@ fn receipt_backfill_preserves_first_time_and_pending_events_across_retries() {
     assert_eq!(attempts(), 1);
     journal.release_attempt(&job.receipt_id).unwrap();
     assert_eq!(attempts(), 0);
+}
+
+#[test]
+#[ignore = "requires isolated OpenSearch test indices"]
+fn repeating_the_same_subject_does_not_trigger_a_conflict() {
+    let config = TestConfig::new();
+    let c = &config.0;
+    let mut service = Service::open(c.clone()).unwrap();
+    let raw = email("SUBJ: Identical", body());
+    for uid in 1..=2 {
+        assert!(stage(&mut service, c, 10, uid, &raw));
+        service.process(&AtomicBool::new(false)).unwrap();
+    }
+    service.journal.store.refresh().unwrap();
+    let rows = service
+        .journal
+        .store
+        .list("projection", vec![], 10)
+        .unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].record.payload["subject_conflict"], false);
 }

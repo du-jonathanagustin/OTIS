@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
 import { waitFor } from "@testing-library/react";
 import { useCallback, useRef } from "react";
 import { renderWithProviders } from "../test-utils/render";
@@ -284,4 +284,30 @@ test("line and page wheel input use logical distances and keep dense time labels
   ).toEqual(["block", "none", "block", "none"]);
   expect(await zoomGrid(root, -0.25, 2)).toBeCloseTo(20 * Math.exp(120 * 0.003), 5);
   expect(labels[1]!.style.display).toBe("block");
+});
+
+test("leaving the grid cancels the outstanding wheel frame before it can change scale", async () => {
+  const view = renderWithProviders(<ZoomGrid />);
+  const grid = view.container.querySelector<HTMLElement>(".zoom-test-grid")!;
+  const pending = zoomGrid(grid, -100);
+  view.unmount();
+  await pending;
+  expect(grid.style.getPropertyValue("--calendar-slot-height")).toBe("");
+  expect(grid.dataset.timeZoom).toBeUndefined();
+});
+test("repeated zoom input cancels the earlier save and unmount clears the pending timer", async () => {
+  const view = renderWithProviders(<ZoomGrid />);
+  const grid = view.container.querySelector<HTMLElement>(".zoom-test-grid")!;
+  const clear = spyOn(globalThis, "clearTimeout");
+  try {
+    await zoomGrid(grid, -20);
+    const count = clear.mock.calls.length;
+    await zoomGrid(grid, -30);
+    expect(clear.mock.calls.length).toBeGreaterThan(count);
+    const pending = clear.mock.calls.length;
+    view.unmount();
+    expect(clear.mock.calls.length).toBeGreaterThan(pending);
+  } finally {
+    clear.mockRestore();
+  }
 });

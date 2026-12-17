@@ -1,3 +1,4 @@
+import { validateWorkList } from "../components/work-data";
 import { expect, spyOn, test } from "bun:test";
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils/render-workflow";
@@ -37,12 +38,18 @@ function task(id = "original"): WorkTask {
   };
 }
 function setup(
-  options: { coordinate?: boolean; stale?: boolean; denied?: boolean; malformed?: boolean } = {}
+  options: {
+    configured?: boolean;
+    coordinate?: boolean;
+    stale?: boolean;
+    denied?: boolean;
+    malformed?: boolean;
+  } = {}
 ) {
   const original = task();
   if (options.denied) original.canAct = false;
   const data: WorkList = {
-    configured: true,
+    configured: options.configured ?? true,
     canCoordinate: options.coordinate ?? false,
     scenarioId: "meridian",
     scenarioNow: "2026-11-10T09:01:00Z",
@@ -212,5 +219,43 @@ test("read-only tasks and malformed service responses fail visibly", async () =>
     );
   } finally {
     setupB.close();
+  }
+});
+
+test("work lists validate pending sources, nullable contacts and decision history", () => {
+  const entry = {
+    actor: "test-user",
+    recordedAt: "2026-11-10T09:00:00Z",
+    action: "assign",
+    reason: "on watch",
+  };
+  const item = { ...task(), sourceContacts: null, history: [entry] };
+  const data = {
+    configured: true,
+    canCoordinate: false,
+    scenarioId: "demo",
+    scenarioNow: entry.recordedAt,
+    version: 1,
+    pendingSources: ["demo"],
+    items: [item],
+  };
+  expect(validateWorkList(data)).toEqual(data);
+  expect(() => validateWorkList({ ...data, pendingSources: [1] })).toThrow();
+  expect(() =>
+    validateWorkList({ ...data, items: [{ ...item, history: [{ ...entry, reason: 1 }] }] })
+  ).toThrow();
+  expect(() => validateWorkList({ ...data, items: [{ ...item, sourceContacts: 42 }] })).toThrow();
+});
+test("only a coordinator can initialize an unconfigured scenario", async () => {
+  for (const coordinate of [false, true]) {
+    const { view, close } = setup({ coordinate, configured: false });
+    try {
+      await view.findByText(/Deterministic synthetic scenario/);
+      expect(Boolean(view.queryByRole("button", { name: "Set up Meridian scenario" }))).toBe(
+        coordinate
+      );
+    } finally {
+      close();
+    }
   }
 });

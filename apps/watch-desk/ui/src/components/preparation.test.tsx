@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { useNavigationType } from "react-router-dom";
+import { expect, spyOn, test } from "bun:test";
 import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { createRouterTransport, ConnectError, Code } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
@@ -20,6 +21,9 @@ const synthetic = {
   response: "WILCO",
   confirmed: true,
 };
+function NavigationMethod() {
+  return <span data-testid="navigation-method">{useNavigationType()}</span>;
+}
 test("rendered composer preserves legacy, handles failures, invalidates output and shares tracking", async () => {
   let fail = true;
   let state = {
@@ -81,6 +85,7 @@ test("rendered composer preserves legacy, handles failures, invalidates output a
   });
   const view = renderWithProviders(
     <TransportProvider transport={transport}>
+      <NavigationMethod />
       <DraftEditor source="ONE">
         <PrivateComposer source="ONE" subject="Synthetic reference" />
         <PrivateTracking source="ONE" />
@@ -115,6 +120,16 @@ test("rendered composer preserves legacy, handles failures, invalidates output a
       (view.getByLabelText("Reviewable message (plain text)") as HTMLTextAreaElement).value
     ).toBe("");
     expect(view.getByText("Unsaved changes · Unsent")).toBeTruthy();
+    const confirm = spyOn(window, "confirm").mockReturnValue(false);
+    try {
+      act(() => {
+        window.dispatchEvent(new Event("popstate"));
+      });
+      expect(confirm).toHaveBeenCalled();
+      expect(view.getByTestId("navigation-method").textContent).toBe("REPLACE");
+    } finally {
+      confirm.mockRestore();
+    }
     const unload = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(true);

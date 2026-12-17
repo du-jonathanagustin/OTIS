@@ -33,6 +33,11 @@ fn committed_fictional_mail_uses_explicit_envelope_metadata_and_parses() {
         let email = mime::decode(raw, config.mime).unwrap();
         let envelope = network::envelope(raw, config.mime, &config.demo_command_ids).unwrap();
         assert_eq!(envelope.precedence, precedence);
+        let lf = mail.replace("\r\n", "\n");
+        let alternate =
+            network::envelope(lf.as_bytes(), config.mime, &config.demo_command_ids).unwrap();
+        assert_eq!(alternate.precedence, precedence);
+        assert_eq!(alternate.command_ids, envelope.command_ids);
         let cancelled = AtomicBool::new(false);
         let budget = WorkBudget::new(config.parser_work_units, &cancelled);
         let at = parse_command_types::UtcTimestamp::new("2026-11-05T14:12:00Z").unwrap();

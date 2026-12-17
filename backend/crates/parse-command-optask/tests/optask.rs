@@ -74,6 +74,9 @@ fn baseline_crypto_recurrence_is_additive_and_requires_an_unambiguous_explicit_s
         release_to: vec![],
         status: SecurityStatus::Unvalidated,
     };
+    let open = run(&source.replace("082359ZNOV2026", "UFN"), Some(&security)).unwrap();
+    assert_eq!(open.core.get().recurrences.len(), 1);
+    assert!(open.core.get().recurrences[0].until.is_none());
     let old_source = source.replace("PERIOD/050000ZNOV2026/082359ZNOV2026//\n", "");
     let old = run(&old_source, Some(&security)).unwrap();
     let parsed = run(source, Some(&security)).unwrap();
@@ -753,5 +756,63 @@ fn circular_areas_convert_nautical_miles_and_reject_negative_radii() {
     assert_eq!(
         invalid.core.get().locations[0].status,
         LocationStatus::Unresolved
+    );
+}
+
+#[test]
+fn guard_participants_are_unique_and_bounds_include_the_period_start() {
+    let records = "PERIOD/011200ZJAN2026/021200ZJAN2026//\nCOMGUARD/LINE/MODE/MATERIAL/011200ZJAN2026/011300ZJAN2026/ALPHA/BRAVO/ALPHA//";
+    let parsed = run(&body("OPTASK COMMS", records), None).unwrap();
+    let core = parsed.core.get();
+    assert_eq!(core.activities[0].participants, ["ALPHA", "BRAVO"]);
+    assert!(!core.review_flags.iter().any(|v| v == "time_conflict"));
+    let early = records.replace("MATERIAL/011200", "MATERIAL/011159");
+    let parsed = run(&body("OPTASK COMMS", &early), None).unwrap();
+    assert!(
+        parsed
+            .core
+            .get()
+            .review_flags
+            .iter()
+            .any(|v| v == "time_conflict")
+    );
+}
+#[test]
+fn an_unknown_set_is_preserved_once_even_when_it_has_no_geometry() {
+    let text = body("OPTASK COMMS", "UNKNOWN/FICTIONAL//");
+    let parsed = run(&text, None).unwrap();
+    let preserved = parsed.audit.iter().filter(|entry| {
+        let payload = &entry.get().payload;
+        payload.get("rule_id").and_then(|v| v.as_str()) == Some("optask.preserve.v1")
+            && payload["span"]["start_byte"].as_u64() == text.find("UNKNOWN/").map(|i| i as u64)
+    });
+    assert_eq!(preserved.count(), 1);
+}
+
+#[test]
+fn a_single_projected_contact_has_evidence_without_a_preservation_only_entry() {
+    let text = body(
+        "OPTASK LINK",
+        "INTCOORD/COORDINATION//\nMULCDUTY/SHIP:UNIT ALPHA/PERSON ONE/LT/ICO/-/TEL:555-0100//",
+    );
+    let parsed = run(&text, None).unwrap();
+    let contacts = &parsed.core.get().contacts;
+    assert_eq!(contacts.len(), 1);
+    let start = text.find("MULCDUTY/").unwrap() as u64;
+    let entries = parsed
+        .audit
+        .iter()
+        .map(|e| e.get())
+        .filter(|e| e.payload.get("span").and_then(|v| v["start_byte"].as_u64()) == Some(start))
+        .collect::<Vec<_>>();
+    assert!(
+        entries
+            .iter()
+            .any(|e| e.subject_id.as_ref() == Some(&contacts[0].id))
+    );
+    assert!(
+        entries
+            .iter()
+            .all(|e| e.payload["rule_id"] != "optask.preserve.v1")
     );
 }
