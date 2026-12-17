@@ -297,3 +297,16 @@ test("UTC date defaults and inclusive range validation handle month/year boundar
   expect(calendarExportRange("2026-02-30", "2026-03-02")).toBeUndefined();
   expect(calendarExportRange("", "2026-11-05")).toBeUndefined();
 });
+
+test("simultaneous exports sort by source message before fact ID", () => {
+  const events = [
+    { ...base, messageKey: "b", factId: "a1" },
+    { ...base, messageKey: "a", factId: "a3" },
+    { ...base, messageKey: "a", factId: "a2" },
+  ];
+  expect(filterCalendarIcsEvents(events, { from, to }).events.map((e) => e.factId)).toEqual([
+    "a2",
+    "a3",
+    "a1",
+  ]);
+});

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { act, fireEvent, waitFor } from "@testing-library/react";
+import { act, fireEvent, waitFor, within } from "@testing-library/react";
 import { createRouterTransport, ConnectError, Code } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
 import { AppService } from "../gen/app/v1/app_pb";
@@ -96,6 +96,9 @@ test("rendered composer preserves legacy, handles failures, invalidates output a
     await waitFor(() =>
       expect(view.getByText("Copy failed. Select the preview text and copy manually.")).toBeTruthy()
     );
+    const composer = within(view.getByRole("region", { name: "Prepare acknowledgement" }));
+    expect(composer.getByRole("heading", { name: "Prepare acknowledgement" })).toBeTruthy();
+    expect(composer.getByLabelText("Outgoing originator")).toBeTruthy();
     for (const name of ["Private acknowledgement tracking", "Prepare acknowledgement"]) {
       expect(view.getByRole("region", { name })).toBeTruthy();
       expect(view.getByRole("heading", { name })).toBeTruthy();

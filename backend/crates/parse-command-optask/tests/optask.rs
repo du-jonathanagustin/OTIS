@@ -288,7 +288,7 @@ fn period_qualifiers_check_conditional_field_without_fabricating_end() {
 fn scope_and_contacts_do_not_leak_into_next_segment_or_global_tail() {
     let text = body(
         "OPTASK LINK",
-        "INTCOORD/COORDINATION//\nMULCDUTY/SHIP:UNIT ALPHA/PERSON ONE/LT/ICO/TEL:555-0100//\nIVCCN/DCN/P/ASGN:100MHZ/FRQDES:EXAMPLE/KEY/NET//\nMULCDUTY/SHIP:UNIT BRAVO/PERSON TWO/LT/RICO/TEL:555-0101//\nIVCCN/DCN/P/ASGN:200MHZ/FRQDES:EXAMPLE/KEY/NET//\nLNKXI/LINK ELEVEN//\nCRYPTDAT/KG-TEST/EXAMPLEKEY/0130Z//\nGENTEXT/C2 REQUIREMENTS/EXAMPLE GLOBAL TEXT//\nVOICRYPT/EXAMPLEKEY/0230Z//",
+        "INTCOORD/COORDINATION//\nMULCDUTY/SHIP:UNIT ALPHA/PERSON ONE/LT/ICO/-/TEL:555-0100//\nIVCCN/DCN/P/ASGN:100MHZ/FRQDES:EXAMPLE/KEY/NET//\nMULCDUTY/SHIP:UNIT BRAVO/PERSON TWO/LT/RICO/TEL:555-0101//\nIVCCN/DCN/P/ASGN:200MHZ/FRQDES:EXAMPLE/KEY/NET//\nLNKXI/LINK ELEVEN//\nCRYPTDAT/KG-TEST/EXAMPLEKEY/0130Z//\nGENTEXT/C2 REQUIREMENTS/EXAMPLE GLOBAL TEXT//\nVOICRYPT/EXAMPLEKEY/0230Z//",
     );
     let parsed = run(&text, None).unwrap();
     let core = parsed.core.get();
@@ -730,4 +730,28 @@ fn link_keeps_bare_frequencies_and_missing_changeover_clocks() {
     assert_eq!(core.activities.len(), 1);
     assert!(core.activities[0].at.is_none());
     assert!(core.review_flags.iter().any(|v| v == "time_review"));
+}
+
+#[test]
+fn mine_countermeasure_sets_keep_the_task_participant_and_frequency_groups() {
+    for (set, hz) in [
+        ("CVYORG/A/B/C/D/FREQ:1MHZ//", 1_000_000),
+        ("COMMS/A/B/2MHZ/C/D//", 2_000_000),
+    ] {
+        let parsed = run(&body("OPTASK MCM", set), None).unwrap();
+        assert_eq!(parsed.core.get().frequencies[0].hz, Some(hz));
+    }
+    let task = run(&body("OPTASK MCM", "MTASK/SEARCH/ALPHA//"), None).unwrap();
+    assert_eq!(task.core.get().activities[0].participants, ["ALPHA"]);
+}
+
+#[test]
+fn circular_areas_convert_nautical_miles_and_reject_negative_radii() {
+    let valid = run(&body("OPTASK MCM", "CIRC/0000N00000E/2NM//"), None).unwrap();
+    assert_eq!(valid.core.get().locations[0].radius_m, Some(3704.0));
+    let invalid = run(&body("OPTASK MCM", "CIRC/0000N00000E/-1KM//"), None).unwrap();
+    assert_eq!(
+        invalid.core.get().locations[0].status,
+        LocationStatus::Unresolved
+    );
 }

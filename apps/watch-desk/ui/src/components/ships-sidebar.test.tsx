@@ -1,3 +1,4 @@
+import { commandColor, readCommands } from "./command-roster";
 import "../route-registry";
 import { expect, spyOn, test } from "bun:test";
 import { useState } from "react";
@@ -247,5 +248,38 @@ test("roster failure keeps the retry action accessible", () => {
     expect(retries).toBe(1);
   } finally {
     view.unmount();
+  }
+});
+
+test("the own ship precedes alphabetized escorts and each color follows its roster ID", () => {
+  const view = renderWithProviders(<ShipsSidebar {...defaults} roster={roster} />);
+  try {
+    fireEvent.click(view.getByRole("button", { name: "Expand ship calendars" }));
+    const labels = view
+      .getAllByRole("checkbox", { name: /^USS / })
+      .map((input) => input.closest("label")?.textContent?.trim());
+    expect(labels).toEqual([
+      "USS Meridian",
+      "USS Beacon",
+      "USS Crest",
+      "USS Dory",
+      "USS Finch",
+      "USS Halyard",
+      "USS Tern",
+    ]);
+    expect(commandColor("unit:tern", roster.commands)).toBe("#245883");
+  } finally {
+    view.unmount();
+  }
+});
+
+test("roster reads reject non-string turnover fields", async () => {
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({ ...roster, turnoverUtc: ["0400Z", 800] })
+  );
+  try {
+    await expect(readCommands()).rejects.toThrow("UTC watch turnover configuration is invalid");
+  } finally {
+    fetch.mockRestore();
   }
 });

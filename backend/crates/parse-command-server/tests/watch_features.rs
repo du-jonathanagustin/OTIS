@@ -390,6 +390,12 @@ async fn notification_counts_members_and_reads_are_scope_bound() {
         .await
         .unwrap();
     assert_eq!(list["items"][0]["count"], 1);
+    assert_eq!(list["items"][0]["context"], "A");
+    assert_eq!(
+        list["items"][0]["messageKey"],
+        format!("{}@r1", parse_command_types::message_id("one"))
+    );
+    assert_eq!(list["nextBefore"], Value::Null);
     assert_eq!(list["items"][0]["version"], 1);
     assert_eq!(list["unread"], 1);
     assert!(!list.to_string().contains("Hidden"));
@@ -406,6 +412,32 @@ async fn notification_counts_members_and_reads_are_scope_bound() {
     .await
     .unwrap();
     assert_eq!(members["items"].as_array().unwrap().len(), 1);
+    assert_eq!(members["nextBefore"], Value::Null);
+    for (id, version) in [(1, 2), (2, 1)] {
+        let request = notifications::Request {
+            id: Some(id),
+            version: Some(version),
+            ..Default::default()
+        };
+        assert!(
+            notifications::execute_scoped(&app, "owner", "read", request, &a)
+                .await
+                .is_err()
+        );
+    }
+    notifications::execute_scoped(
+        &app,
+        "owner",
+        "read",
+        notifications::Request {
+            id: Some(1),
+            version: Some(1),
+            ..Default::default()
+        },
+        &a,
+    )
+    .await
+    .unwrap();
     notifications::execute_scoped(
         &app,
         "owner",
@@ -692,5 +724,259 @@ async fn summaries_omit_payload_and_events_only_infer_unambiguous_units() {
         .unwrap();
     assert_eq!(detail["structuredPayloadJson"], source.to_string());
     assert!(detail["events"][0].get("unit").is_none());
+    support::cleanup(&app.private.state).await;
+}
+
+#[test]
+fn operation_suggestions_require_evidence_and_cannot_be_reused_after_dismissal() {
+    use parse_command_server::context_metadata::{Metadata, Suggestion};
+    let snapshot:watch_context::Snapshot=serde_json::from_value(json!({
+        "context":{"ownShipId":"","shipName":"","operationName":"OLD","groupCommand":"","defaultShips":[],"turnoverUtc":["0400Z"]},
+        "confirmations":{},"updatedBy":null,"updatedAt":null,"dismissed":[]
+    })).unwrap();
+    let suggestion=Suggestion{id:"s1".into(),field:"operationName",values:vec!["NEW".into()],
+        sources:vec![serde_json::from_value(json!({"messageKey":"one@r1","auditId":"a","setId":"OPER","recordedAt":"2026-11-05T10:00:00Z","startByte":0,"endByte":10,"lineStart":1,"lineEnd":1})).unwrap()]};
+    let mut metadata = Metadata {
+        suggestions: vec![suggestion],
+        limited: false,
+    };
+    let apply = |snapshot, body, meta: &Metadata| {
+        watch_context::update(
+            snapshot,
+            serde_json::from_value(body).unwrap(),
+            "admin",
+            meta,
+            false,
+        )
+    };
+    let accept = json!({"suggestionId":"s1"});
+    let dismiss = json!({"suggestionId":"s1","dismiss":true});
+    let accepted = apply(snapshot.clone(), accept.clone(), &metadata).unwrap();
+    assert_eq!(accepted.context.operation_name, "NEW");
+    assert!(accepted.dismissed.is_empty());
+    assert_eq!(
+        accepted.confirmations[&watch_context::Field::OperationName].sources[0].audit_id,
+        "a"
+    );
+    let dismissed = apply(snapshot.clone(), dismiss.clone(), &metadata).unwrap();
+    assert_eq!(dismissed.context.operation_name, "OLD");
+    assert_eq!(dismissed.dismissed, ["s1"]);
+    assert!(apply(dismissed, accept.clone(), &metadata).is_err());
+    let mut full = snapshot.clone();
+    full.dismissed = (0..200).map(|i| format!("other-{i}")).collect();
+    assert!(apply(full, dismiss, &metadata).is_err());
+    for invalid in [
+        json!({"suggestionId":"unknown"}),
+        json!({"field":"shipName","values":["TEST"],"dismiss":true}),
+        json!({"field":"shipName","values":["TEST"],"confirmHideUnassigned":true}),
+        json!({"field":"defaultShips","values":["unassigned:"],"confirmHideUnassigned":true}),
+    ] {
+        assert!(apply(snapshot.clone(), invalid, &metadata).is_err());
+    }
+    metadata.suggestions[0].field = "shipName";
+    assert!(apply(snapshot.clone(), accept.clone(), &metadata).is_err());
+    metadata.suggestions[0].field = "operationName";
+    metadata.suggestions[0].sources.clear();
+    assert!(apply(snapshot, accept, &metadata).is_err());
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn watch_context_routes_separate_admin_writes_from_viewer_reads() {
+    let app = support::app().await;
+    let admin = app.private.create_session("admin").await.unwrap();
+    let viewer = app.private.create_session("viewer").await.unwrap();
+    let call = |op: &str, token: &str, body| {
+        watch_context::handle(
+            State(app.clone()),
+            Path(op.into()),
+            headers(token),
+            Json(serde_json::from_value(body).unwrap()),
+        )
+    };
+    let edit = json!({"field":"operationName","values":["EXAMPLE"]});
+    assert_eq!(
+        call("other", &admin, json!({})).await.unwrap_err().code,
+        "not_found"
+    );
+    assert!(call("get", &admin, edit.clone()).await.is_err());
+    assert!(call("update", &viewer, edit.clone()).await.is_err());
+    let saved = call("update", &admin, edit).await.unwrap().0;
+    assert_eq!(saved["context"]["operationName"], "EXAMPLE");
+    assert_eq!(saved["suggestionState"], "not_requested");
+    let read = call("get", &viewer, json!({"includeSuggestions":true}))
+        .await
+        .unwrap()
+        .0;
+    assert_eq!(read["canEdit"], false);
+    assert_eq!(read["context"]["operationName"], "EXAMPLE");
+    assert_eq!(read["suggestionState"], "available");
+    support::cleanup(&app.private.state).await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn responsibility_names_are_unique_per_kind_and_edits_keep_the_profile_id() {
+    use parse_command_server::responsibilities::{create, edit, get};
+    let app = support::app().await;
+    let admin = app.private.create_session("admin").await.unwrap();
+    let viewer = app.private.create_session("viewer").await.unwrap();
+    let input = |name: &str, kind: &str| {
+        Json(
+            serde_json::from_value(
+                json!({"kind":kind,"name":name,"messageTypes":["OPTASK COMMS"]}),
+            )
+            .unwrap(),
+        )
+    };
+    assert!(
+        create(
+            State(app.clone()),
+            headers(&viewer),
+            input("Ops", "department")
+        )
+        .await
+        .is_err()
+    );
+    let created = create(
+        State(app.clone()),
+        headers(&admin),
+        input("Ops", "department"),
+    )
+    .await
+    .unwrap()
+    .0;
+    let id = created["item"]["id"].as_str().unwrap().to_owned();
+    assert!(
+        create(
+            State(app.clone()),
+            headers(&admin),
+            input("OPS", "department")
+        )
+        .await
+        .is_err()
+    );
+    let other = create(
+        State(app.clone()),
+        headers(&admin),
+        input("Ops", "watch_role"),
+    )
+    .await
+    .unwrap()
+    .0;
+    assert_ne!(other["item"]["id"], id);
+    let updated = edit(
+        State(app.clone()),
+        Path(id.clone()),
+        headers(&admin),
+        input("OPS", "department"),
+    )
+    .await
+    .unwrap()
+    .0;
+    assert_eq!(updated["item"]["id"], id);
+    let catalog = get(State(app.clone()), headers(&viewer)).await.unwrap().0;
+    assert_eq!(catalog["items"].as_array().unwrap().len(), 2);
+    assert_eq!(catalog["messageTypesLimited"], false);
+    assert!(
+        catalog["messageTypes"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("OPTASK COMMS"))
+    );
+    support::cleanup(&app.private.state).await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn legacy_reads_require_opt_in_and_only_detail_exposes_raw_text() {
+    use parse_command_server::api::{Dataset, ReadRequest, read};
+    let mut app = support::app().await;
+    let key = "legacy:test";
+    let viewer = app.private.create_session("viewer").await.unwrap();
+    let owner = "demo:dev-user";
+    let req = || ReadRequest {
+        dataset: Dataset::Legacy,
+        key: Some(key.into()),
+        ..Default::default()
+    };
+    app.private.state.put(&Record::new("legacy_message",key,json!({"source_key":key,"subject":"Synthetic","raw_text":"Example","structured_payload_json":"{}"})),None).await.unwrap();
+    app.private.state.refresh().await.unwrap();
+    assert!(app.scope(key, owner).await.is_err());
+    assert!(app.execute("list", req(), owner).await.is_err());
+    std::sync::Arc::get_mut(&mut app)
+        .unwrap()
+        .config
+        .allow_fixtures = true;
+    app.scope(key, owner).await.unwrap();
+    assert_eq!(
+        app.execute("similar", req(), owner).await.unwrap_err().code,
+        "permission_denied"
+    );
+    let summary = app.execute("list", req(), owner).await.unwrap();
+    assert_eq!(summary["messages"][0]["rawText"], "");
+    assert!(
+        summary["messages"][0]
+            .get("structuredPayloadJson")
+            .is_none()
+    );
+    let detail = read(
+        State(app.clone()),
+        Path("detail".into()),
+        headers(&viewer),
+        Json(req()),
+    )
+    .await
+    .unwrap()
+    .0;
+    assert_eq!(detail["messages"][0]["rawText"], "Example");
+    assert_eq!(detail["messages"][0]["structuredPayloadJson"], "{}");
+    let long = ReadRequest {
+        query: "x".repeat(241),
+        ..req()
+    };
+    assert!(
+        read(
+            State(app.clone()),
+            Path("list".into()),
+            headers(&viewer),
+            Json(long)
+        )
+        .await
+        .is_err()
+    );
+    support::cleanup(&app.private.state).await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn incompatible_recommendations_can_be_cleared_without_a_model() {
+    use parse_command_server::{recommendations, search::MODEL_HASH};
+    let app = support::app().await;
+    let viewer = app.private.create_session("viewer").await.unwrap();
+    for (model, size) in [("old-model", 384), (MODEL_HASH, 383)] {
+        let row = Record::new(
+            "interests",
+            "demo:dev-user",
+            json!({"preferences":{"tags":["topic"],"description":""},"model":model,"embedding":vec![0.;size]}),
+        );
+        app.private.state.put(&row, None).await.unwrap();
+        let error = recommendations::list(State(app.clone()), headers(&viewer))
+            .await
+            .unwrap_err();
+        assert!(error.message.contains("Save your interests again"));
+        let clear = serde_json::from_value(json!({"tags":[],"description":"  "})).unwrap();
+        let saved = recommendations::save(State(app.clone()), headers(&viewer), Json(clear))
+            .await
+            .unwrap()
+            .0;
+        assert!(saved.description.is_empty());
+        assert!(
+            recommendations::preferences(&app, "demo:dev-user")
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
     support::cleanup(&app.private.state).await;
 }

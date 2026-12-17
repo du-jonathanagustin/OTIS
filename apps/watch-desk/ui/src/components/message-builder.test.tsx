@@ -48,7 +48,7 @@ test("save and reopen an incomplete draft, complete it and review the export", a
     expect(String(path)).toBe("/api/v1/message-drafts");
     if (init?.body) {
       const input: BuilderSave = JSON.parse(String(init.body));
-      items = [{ ...input.draft, id: "draft-1", revision: 1 }];
+      items = input.remove ? [] : [{ ...input.draft, id: "draft-1", revision: 1 }];
     }
     return Response.json({ items });
   });
@@ -69,9 +69,11 @@ test("save and reopen an incomplete draft, complete it and review the export", a
     expect(subject.closest(".builder-columns")).toBeTruthy();
     expect(subject.parentElement?.querySelector("span")?.textContent).toBe("Required");
     change("Subject", sample.subject);
+    expect(subject.parentElement?.querySelector("span")?.textContent).toBe("Required");
     expect(view.getByRole("button", { name: "Final review" }).hasAttribute("disabled")).toBe(true);
     click("Save private draft");
     await view.findByText("Private draft saved.");
+    expect(view.getByRole("button", { name: "Delete draft" })).toBeTruthy();
     click("Close message builder");
     expect(view.queryByLabelText("Private drafts")).toBeNull();
     click("New message");
@@ -83,6 +85,18 @@ test("save and reopen an incomplete draft, complete it and review the export", a
     click("Final review");
     expect(view.getByRole("button", { name: "Download text" })).toBeTruthy();
     expect(document.querySelector("dialog pre")?.textContent).toBe(genadmin.preview(sample));
+    click("Edit");
+    const confirm = spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    try {
+      click("Delete draft");
+      expect(items).toHaveLength(1);
+      click("Delete draft");
+      await view.findByText("Draft deleted.");
+      expect(items).toHaveLength(0);
+      expect(view.queryByRole("button", { name: "Delete draft" })).toBeNull();
+    } finally {
+      confirm.mockRestore();
+    }
   } finally {
     fetch.mockRestore();
   }

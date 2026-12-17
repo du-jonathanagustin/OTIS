@@ -682,3 +682,58 @@ async fn anchor_http_actor_and_scope_enforce_shared_state_boundaries() {
     );
     support::cleanup(&app.private.state).await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch with priority-1/2 parsed and published"]
+async fn canonical_reads_preserve_station_scope_and_validate_evidence_requests() {
+    let app = support::app().await;
+    app.private.create_session("viewer").await.unwrap();
+    let source = binding("amendment").source_key;
+    let viewer = role_identity("viewer").unwrap();
+    let query = |op: &'static str, body| {
+        app.execute(op, serde_json::from_value(body).unwrap(), &viewer.owner)
+    };
+    let list = query("list", json!({})).await.unwrap();
+    assert!(list["meta"]["effectiveScope"].is_object());
+    assert!(list["meta"]["stationContext"].is_object());
+    assert!(
+        list["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|row| row["sourceMessageId"] == source)
+    );
+    let evidence = query("evidence", json!({"key":source})).await.unwrap();
+    assert_eq!(evidence["messageKey"], source);
+    assert!(!evidence["records"].as_array().unwrap().is_empty());
+    assert!(evidence.get("meta").is_none());
+    for invalid in [
+        json!({"key":source,"factId":"bad id"}),
+        json!({"key":source,"passageId":"sha256:short"}),
+    ] {
+        assert!(query("evidence", invalid).await.is_err());
+    }
+    let missing = query(
+        "evidence",
+        json!({"key":source,"passageId":format!("sha256:{}","0".repeat(64))}),
+    )
+    .await
+    .unwrap();
+    assert_eq!(missing["records"], json!([]));
+    let similar = query("similar", json!({"key":source,"mode":"keyword"}))
+        .await
+        .unwrap();
+    assert_eq!(similar["meta"]["similarTo"]["messageKey"], source);
+    assert!(
+        similar["messages"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|m| m["sourceMessageId"] != source)
+    );
+    let unavailable = query("similar", json!({"key":source,"mode":"hybrid"}))
+        .await
+        .unwrap_err();
+    assert_eq!(unavailable.code, "unavailable");
+    support::cleanup(&app.private.state).await;
+}

@@ -67,6 +67,10 @@ test("account changes discard active/inactive private drafts and unsaved text wh
   fireEvent.change(view.getByLabelText("Acknowledgement text"), {
     target: { value: "alpha unsaved" },
   });
+  const before = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(before);
+  expect(before.defaultPrevented).toBe(true);
+  expect(view.getByText("Unsaved changes · Unsent")).toBeTruthy();
   account = "beta";
   hold = true;
   act(() => {

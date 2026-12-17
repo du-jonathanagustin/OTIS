@@ -13,7 +13,7 @@ test("burger follows briefing, workspace and OTIS links and closes after selecti
       <NavigationMenu />
       <CurrentRoute />
     </>,
-    { route: "/calendar" }
+    { route: "/calendar?date=2026-11-05" }
   );
   const trigger = view.getByRole("button", { name: "Navigation menu" });
   expect(trigger.getAttribute("aria-expanded")).toBe("false");
@@ -21,6 +21,11 @@ test("burger follows briefing, workspace and OTIS links and closes after selecti
   fireEvent.click(trigger);
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
   expect(view.getByRole("dialog", { name: "Navigation menu" })).toBeTruthy();
+  expect(view.queryByRole("link", { name: "Assigned work" })).toBeNull();
+  expect(view.getByRole("link", { name: "Watch settings" })).toHaveAttribute(
+    "href",
+    "/watch-settings?returnTo=%2Fcalendar%3Fdate%3D2026-11-05"
+  );
   expect(view.queryByRole("link", { name: "Account & settings" })).toBeNull();
   expect(view.getByRole("link", { name: "Shift briefing" })).toBe(document.activeElement);
   fireEvent.click(view.getByRole("link", { name: "Shift briefing" }));
@@ -66,7 +71,7 @@ test("menu links still navigate when the click does not focus them (Safari/macOS
       <NavigationMenu />
       <CurrentRoute />
     </>,
-    { route: "/calendar" }
+    { route: "/calendar?date=2026-11-05" }
   );
   for (const [name, path] of [
     ["Message Search", "/messages"],

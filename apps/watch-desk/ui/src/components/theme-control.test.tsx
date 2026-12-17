@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { TbDeviceTvOld, TbMoon, TbSun } from "react-icons/tb";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import {
   darkThemeName,
@@ -45,6 +46,10 @@ afterEach(() => {
 test("appearance follows system changes until the user selects a persistent mode", () => {
   const view = render(<ThemeControl />);
   expect(view.getByRole("button", { name: /Appearance: Navy and white/ })).toBeInTheDocument();
+  const sun = render(<TbSun />);
+  expect(view.container.querySelector("button svg")?.innerHTML).toBe(
+    sun.container.querySelector("svg")!.innerHTML
+  );
   expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
 
   act(() => {
@@ -52,6 +57,10 @@ test("appearance follows system changes until the user selects a persistent mode
     media.dispatchEvent(new Event("change"));
   });
   expect(view.getByRole("button", { name: /Appearance: Maritime Dark/ })).toBeInTheDocument();
+  const moon = render(<TbMoon />);
+  expect(view.container.querySelector("button svg")?.innerHTML).toBe(
+    moon.container.querySelector("svg")!.innerHTML
+  );
   fireEvent.click(view.getByRole("button"));
   expect(document.documentElement.getAttribute("data-theme")).toBe(themeName);
   expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe(themeName);
@@ -79,6 +88,8 @@ test("native click, click, double-click sequence selects Vice and ordinary click
   fireEvent.click(button, { detail: 2 });
   fireEvent.doubleClick(button);
   expect(document.documentElement.getAttribute("data-theme")).toBe(viceThemeName);
+  const tv = render(<TbDeviceTvOld />);
+  expect(button.querySelector("svg")?.innerHTML).toBe(tv.container.querySelector("svg")!.innerHTML);
   expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe(viceThemeName);
   expect(view.getByRole("status")).toHaveTextContent("Vice appearance");
 

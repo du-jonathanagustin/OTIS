@@ -165,3 +165,135 @@ fn fictional_headers_require_a_local_mailbox_and_the_fictional_roster() {
     remote.host = "mail.example.test".into();
     assert!(remote.validate().is_err());
 }
+
+#[test]
+#[ignore = "requires isolated OpenSearch test indices"]
+fn fleet_accepts_distinct_mailboxes_and_rejects_duplicate_accounts_and_endpoints() {
+    use parse_command_intake::fleet::Fleet;
+    let configs = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config");
+    let endpoint = std::env::var("PARSE_COMMAND_TEST_OPENSEARCH_URL").unwrap();
+    // Run fleet discovery in a child so other tests never see its mailbox configuration.
+    if std::env::var_os("OTIS_TEST_FLEET_CHILD").is_none() {
+        let index = format!(
+            ".parse-command-test-fleet-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--ignored",
+                "--exact",
+                "fleet_accepts_distinct_mailboxes_and_rejects_duplicate_accounts_and_endpoints",
+                "--nocapture",
+            ])
+            .env("OTIS_TEST_FLEET_CHILD", "1")
+            .env(
+                "PARSE_COMMAND_ADDITIONAL_MAILBOX_CONFIGS",
+                configs.join("xnet-low.json"),
+            )
+            .env("PARSE_COMMAND_CUSTODY_INDEX", &index)
+            .env("PARSE_COMMAND_OPENSEARCH_URL", &endpoint)
+            .status()
+            .unwrap();
+        let deleted = reqwest::blocking::Client::new()
+            .delete(format!("{endpoint}/{index}"))
+            .send()
+            .unwrap();
+        assert!(status.success());
+        deleted.error_for_status().unwrap();
+        return;
+    }
+    let high = Config::load(&configs.join("xnet-high.json")).unwrap();
+    let low = Config::load(&configs.join("xnet-low.json")).unwrap();
+    let mut fleet = Fleet::open(high.clone()).unwrap();
+    fleet.run(&AtomicBool::new(true));
+    let mut duplicate_account = high.clone();
+    duplicate_account.account_id = low.account_id.clone();
+    let mut duplicate_mailbox = high.clone();
+    duplicate_mailbox.username = low.username;
+    for invalid in [
+        duplicate_account,
+        duplicate_mailbox,
+        Config {
+            revision: "different".into(),
+            ..high.clone()
+        },
+        Config {
+            custody_index: format!("{}-other", high.custody_index),
+            ..high
+        },
+    ] {
+        assert!(matches!(
+            Fleet::open(invalid),
+            Err(parse_command_intake::IntakeError("mailbox_config_conflict"))
+        ));
+    }
+}
+
+#[test]
+#[ignore = "requires isolated OpenSearch test indices"]
+fn inspection_commands_do_not_poll_mail_or_expose_receipt_bodies() {
+    use parse_command_state::{BlockingStore, Record};
+    let endpoint = std::env::var("PARSE_COMMAND_TEST_OPENSEARCH_URL").unwrap();
+    let index = format!(
+        ".parse-command-test-inspect-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    );
+    let store = BlockingStore::new(&endpoint, &index).unwrap();
+    store.provision().unwrap();
+    for (kind, payload) in [
+        (
+            "receipt",
+            json!({"subject":"sample","raw":"hidden","audit":[],"metadata":{}}),
+        ),
+        ("projection", json!({"core":{"id":"example"}})),
+    ] {
+        store
+            .update(kind, "example", |_| {
+                Ok(Record::new(kind, "example", payload.clone()))
+            })
+            .unwrap();
+    }
+    let run = |op: &str| {
+        let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_parse-command-intake"))
+            .arg(op)
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../config/demo-intake.json"
+            ))
+            .env("PARSE_COMMAND_OPENSEARCH_URL", &endpoint)
+            .env("PARSE_COMMAND_CUSTODY_INDEX", &index)
+            .env_remove("PARSE_COMMAND_IMAP_PASSWORD")
+            .stdout(std::process::Stdio::piped())
+            .spawn()
+            .unwrap();
+        // A regression into watch mode would otherwise leave a polling worker running.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(4);
+        while child.try_wait().unwrap().is_none() {
+            if std::time::Instant::now() > deadline {
+                child.kill().unwrap();
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let output = child.wait_with_output().unwrap();
+        assert!(output.status.success(), "{op}");
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+    assert_eq!(run("status")["projections"], 1);
+    assert_eq!(run("export"), json!({"id":"example"}));
+    assert_eq!(run("receipts"), json!({"subject":"sample"}));
+    reqwest::blocking::Client::new()
+        .delete(format!("{endpoint}/{index}"))
+        .send()
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+}

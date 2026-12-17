@@ -9,7 +9,7 @@ import "../route-registry";
 import { describe, it, expect } from "bun:test";
 import { screen } from "@testing-library/react";
 import { renderWithProviders } from "../test-utils/render";
-import { routes } from "../route-registry";
+import { navRoutes, routes } from "../route-registry";
 import Placeholder, { BuildingCard, NotFoundCard } from "./_placeholder";
 
 // The catch-all must NOT show "Building your application" for a wrong/dead link
@@ -56,6 +56,11 @@ describe("_placeholder catch-all", () => {
     renderWithProviders(<NotFoundCard pathname="/areas/4" />);
     expect(screen.getByText("Page not found")).toBeTruthy();
     expect(screen.getByText("/areas/4")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/calendar");
+    expect(screen.queryByRole("link", { name: "Not found" })).toBeNull();
+    for (const route of navRoutes) {
+      expect(screen.getByRole("link", { name: route.label })).toHaveAttribute("href", route.path);
+    }
     expect(screen.queryByText("Building your application")).toBeNull();
   });
 
