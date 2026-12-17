@@ -136,6 +136,14 @@ async fn arrival_labels_preserve_message_identity_and_skip_legacy_entries() {
 #[ignore = "requires isolated OpenSearch test indices"]
 async fn demo_login_preserves_local_return_paths_and_secures_https_cookies() {
     let mut app = support::app().await;
+    assert!(
+        app.auth
+            .begin("/calendar")
+            .await
+            .unwrap_err()
+            .message
+            .contains("OIDC is disabled")
+    );
     let login = || serde_json::from_value(json!({"role":"viewer","return":"/calendar"})).unwrap();
     let response = web::oidc_login(State(app.clone()), Query(login()))
         .await
@@ -507,4 +515,47 @@ async fn state_client_rejects_forbidden_creation_but_accepts_a_missing_delete_ta
     };
     store.delete(&document).await.unwrap();
     server.abort();
+}
+
+#[test]
+fn generated_acknowledgements_preserve_the_exercise_context_before_the_message_id() {
+    let mut fields = json!({"outgoing":"DESK","letter":"A","type":"GENADMIN","originator":"EXAMPLE","dtg":"051200ZNOV2026","authority":"DESK","family":"ACTAGCY","response":"ACK","confirmed":true});
+    let generate = |value: &serde_json::Value| {
+        parse_command_server::preparation::prepare(&value.to_string(), true)
+            .unwrap()
+            .1
+    };
+    let plain = generate(&fields);
+    assert!(plain.starts_with("MSGID/AKNLDG/DESK//"));
+    fields["contextKind"] = json!("EXER");
+    fields["context"] = json!("TRAINING");
+    assert_eq!(generate(&fields), format!("EXER/TRAINING//\n{plain}"));
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn preparation_capacity_rejects_the_next_edit_without_replacing_the_saved_draft() {
+    let app = support::app().await;
+    let owner = "viewer";
+    let source = "message";
+    let state = &app.private.state;
+    let key = parse_command_server::private::owned_key(owner, source);
+    let mut record = Record::new(
+        "preparation",
+        &key,
+        json!({"history":vec![json!({});10000],"fields_json":"original"}),
+    );
+    record.owner = owner.into();
+    record.source = source.into();
+    let original = state.put(&record, None).await.unwrap();
+    assert!(
+        app.private
+            .save_preparation(owner, source, "{}", false)
+            .await
+            .is_err()
+    );
+    let after = state.get("preparation", &key).await.unwrap().unwrap();
+    assert_eq!(after.seq, original.seq);
+    assert_eq!(after.record.payload["fields_json"], "original");
+    support::cleanup(state).await;
 }

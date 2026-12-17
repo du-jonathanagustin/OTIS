@@ -210,3 +210,22 @@ test("the title precedes assignment review and only a redundant unassigned edge 
   expect(edge("Movement")).toContain("5px");
   expect(edge("Revised")).toContain("var(--color-warning)");
 });
+
+test("narrow calendars explain which lanes are hidden except in month view", () => {
+  const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
+  Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
+    configurable: true,
+    get: () => 2000,
+  });
+  try {
+    const view = renderWithProviders(<DayTimeline {...week} sourceItems={[point("A", 2)]} />);
+    expect(view.getByText(/Scroll horizontally for more days/)).toBeTruthy();
+    view.rerender(<DayTimeline {...schedule} shipLayout="side" sourceItems={[point("A", 2)]} />);
+    expect(view.getByText(/Scroll horizontally for more ships/)).toBeTruthy();
+    view.rerender(<DayTimeline {...week} view="month" />);
+    expect(view.queryByText(/Scroll horizontally/)).toBeNull();
+  } finally {
+    if (original) Object.defineProperty(HTMLElement.prototype, "scrollWidth", original);
+    else Reflect.deleteProperty(HTMLElement.prototype, "scrollWidth");
+  }
+});

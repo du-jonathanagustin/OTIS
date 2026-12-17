@@ -16,7 +16,8 @@ function setup(
   missingSources = false,
   demo = true,
   indexedCommands: string[] = [],
-  overrides: Partial<ContextResponse> = {}
+  overrides: Partial<ContextResponse> = {},
+  offlineRoster = false
 ) {
   const source = {
     messageKey: `sha256:${"a".repeat(64)}@fictional-r1`,
@@ -68,6 +69,11 @@ function setup(
   const requests: ContextUpdate[] = [];
   const optionReads: string[] = [];
   const fetch = spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    if (
+      offlineRoster &&
+      (String(url).endsWith("/settings/options") || String(url).endsWith("/commands/list"))
+    )
+      return Response.json({ message: "unavailable" }, { status: 503 });
     if (String(url).endsWith("/settings/options")) {
       optionReads.push(String(url));
       return Response.json({ commands: indexedCommands, aiEndpoints: [], secretRefs: [] });
@@ -147,6 +153,9 @@ function setup(
     view,
     requests,
     optionReads,
+    loseRoster: () => {
+      offlineRoster = true;
+    },
     client,
     close: () => {
       view.unmount();
@@ -167,6 +176,11 @@ test("demo-off header and Settings do not imply a fictional own ship", async () 
       ).toBeTruthy()
     );
     await waitFor(() => expect(client.isFetching()).toBe(0));
+    const header = view.getByRole("link", { name: /Own ship not set/ });
+    expect(header.title).toContain("Defaults: fictional config");
+    expect(
+      new URL(header.getAttribute("href")!, "http://localhost").searchParams.get("returnTo")
+    ).toBe("/calendar?date=2026-11-05&shipLayout=side");
     expect(view.queryByRole("option", { name: "USS Meridian" })).toBeNull();
     expect(view.queryByText(/Unconfirmed demo defaults/)).toBeNull();
     expect(view.queryByRole("option", { name: "INDEXED COMMAND" })).toBeNull();
@@ -420,3 +434,44 @@ test("changing ship selections resets a prior hide confirmation", async () => {
     close();
   }
 });
+
+test("unavailable rosters lock ship selection but leave manual context editable", async () => {
+  const { view, client, close } = setup("admin", false, false, true, [], {}, true);
+  try {
+    await view.findByLabelText("Own ship");
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(view.getByLabelText("Own ship").closest("fieldset")).toBeDisabled();
+    expect(
+      view.container.querySelector(".context-ship-options")?.closest("fieldset")
+    ).toBeDisabled();
+    const operation = view.getByLabelText("Operation / exercise");
+    expect(operation.closest("fieldset")).toBeEnabled();
+    fireEvent.change(operation, { target: { value: "Example" } });
+    expect(view.getByRole("button", { name: "Save settings" })).toBeEnabled();
+  } finally {
+    close();
+  }
+});
+
+for (const field of ["own ship", "default ships"]) {
+  test("unsaved " + field + " cannot be submitted after command options fail", async () => {
+    const { view, client, loseRoster, close } = setup();
+    try {
+      await view.findByLabelText("Own ship");
+      await waitFor(() => expect(client.isFetching()).toBe(0));
+      if (field === "own ship")
+        fireEvent.change(view.getByLabelText("Own ship"), { target: { value: "" } });
+      else fireEvent.click(view.getByRole("checkbox", { name: "USS Meridian" }));
+      const save = view.getByRole("button", { name: "Save settings" });
+      expect(save).toBeEnabled();
+      loseRoster();
+      await act(async () => {
+        await client.refetchQueries();
+      });
+      await view.findByText("Command options unavailable.");
+      expect(save).toBeDisabled();
+    } finally {
+      close();
+    }
+  });
+}

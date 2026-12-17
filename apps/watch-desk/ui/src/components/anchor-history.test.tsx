@@ -348,3 +348,17 @@ test("review permission comes from server and source provenance renders as text"
   expect(view.queryByRole("button", { name: "Reviewed this version" })).toBeNull();
   expect(view.container.querySelector("img, script")).toBeNull();
 });
+
+test("an unchanged active interval appears in the summary and history, with reviews tied to its token", () => {
+  const current = event({
+    current: original,
+    previous: null,
+    history: [original],
+    versionToken: "anchor:v1:original",
+    eventVersion: 1,
+  });
+  const view = renderWithProviders(<AnchorEvents items={[current]} reviewControls={false} />);
+  expect(view.getAllByText("2026-11-10 09:00–09:45 UTC")).toHaveLength(2);
+  expect(view.getByText("Reviewed source").closest("li")?.textContent).toContain("Current version");
+  expect(view.queryByText("Time unresolved")).toBeNull();
+});

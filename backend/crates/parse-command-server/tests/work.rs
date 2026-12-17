@@ -183,6 +183,8 @@ async fn persisted_workflow_collaboration_scope_replay_and_cas() {
     .await
     .unwrap();
     assert_eq!(updated["item"]["reviews"].as_array().unwrap().len(), 1);
+    assert_eq!(updated["item"]["ownerName"], admin.username);
+    assert!(updated["item"]["personId"].is_null());
     let stale = work::execute(
         &app,
         &admin,

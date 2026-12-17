@@ -377,3 +377,24 @@ test("readable but unwritable storage cannot erase a session-only style on remou
     writes.mockRestore();
   }
 });
+
+test("closing one appearance control keeps the other subscribed until it closes", () => {
+  const first = render(<ThemeControl />);
+  const second = render(<ThemeControl />);
+  const remove = spyOn(window, "removeEventListener");
+  try {
+    first.unmount();
+    expect(remove.mock.calls.filter(([event]) => event === "storage")).toHaveLength(0);
+    act(() => {
+      localStorage.setItem(THEME_STORAGE_KEY, viceThemeName);
+      window.dispatchEvent(
+        new StorageEvent("storage", { key: THEME_STORAGE_KEY, newValue: viceThemeName })
+      );
+    });
+    expect(second.getByRole("status")).toHaveTextContent("Vice appearance");
+    second.unmount();
+    expect(remove.mock.calls.filter(([event]) => event === "storage")).toHaveLength(1);
+  } finally {
+    remove.mockRestore();
+  }
+});

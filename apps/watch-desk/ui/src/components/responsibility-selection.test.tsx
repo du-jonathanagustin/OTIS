@@ -173,6 +173,7 @@ test("an empty profile catalog distinguishes mandatory selection from an unrestr
     <QueryClientProvider client={client}>
       <ResponsibilitySelection selected={[]} selectionRequired onChange={() => {}} />
       <ResponsibilitySummary selected={[]} />
+      <ResponsibilitySummary selected={["removed"]} />
     </QueryClientProvider>
   );
   try {
@@ -182,6 +183,7 @@ test("an empty profile catalog distinguishes mandatory selection from an unrestr
     ).toBeTruthy();
     expect(view.getByText("All message categories")).toBeTruthy();
     await view.findByText("No department or watch profiles have been configured yet.");
+    await view.findByText(/A selected profile is unavailable/);
   } finally {
     view.unmount();
     client.clear();

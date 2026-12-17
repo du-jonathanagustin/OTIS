@@ -91,6 +91,23 @@ async fn published_high_aggregates_per_ship_and_clears_only_after_high_or_all_op
     xnet::acknowledge(&store, &low, &request, &Default::default())
         .await
         .unwrap();
+    store.refresh().await.unwrap();
+    let ship = store
+        .get("xnet_ship", "demo-meridian")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(ship.record.state, "open");
+    let read = xnet::list(&store, &low.owner, &Default::default())
+        .await
+        .unwrap();
+    let acknowledged = read["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["id"] == item["id"])
+        .unwrap();
+    assert_eq!(acknowledged["unread"], false);
     let mut other = low.clone();
     other.owner = "another-viewer".into();
     xnet::acknowledge(&store, &other, &request, &Default::default())
@@ -133,6 +150,12 @@ async fn published_high_aggregates_per_ship_and_clears_only_after_high_or_all_op
         .unwrap();
     xnet::register(&store, &custody, "one@r1").await.unwrap();
     store.refresh().await.unwrap();
+    let ship = store
+        .get("xnet_ship", "demo-meridian")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(ship.record.state, "cleared");
     let cleared = xnet::list(&store, &low.owner, &Default::default())
         .await
         .unwrap();
@@ -184,7 +207,8 @@ async fn published_high_aggregates_per_ship_and_clears_only_after_high_or_all_op
 #[ignore = "requires isolated OpenSearch test indices"]
 async fn desk_filters_both_message_and_passage_queries_and_the_ordinary_bell() {
     use parse_command_server::notifications;
-    let store = support::store().await;
+    let mut app = support::app().await;
+    let store = app.private.state.clone();
     let custody = support::store().await;
     projection(
         &custody,
@@ -217,6 +241,46 @@ async fn desk_filters_both_message_and_passage_queries_and_the_ordinary_bell() {
     }
     custody.refresh().await.unwrap();
     notifications::sync(&store, &custody).await.unwrap();
+    for key in ["high:arrival:HIGH", "low:arrival:LOW"] {
+        assert!(store.get("notification_seen", key).await.unwrap().is_some());
+    }
+    let checkpoint = store
+        .get("notification_status", "sync")
+        .await
+        .unwrap()
+        .unwrap();
+    notifications::sync(&store, &custody).await.unwrap();
+    assert_eq!(
+        store
+            .get("notification_status", "sync")
+            .await
+            .unwrap()
+            .unwrap()
+            .seq,
+        checkpoint.seq
+    );
+    std::sync::Arc::get_mut(&mut app)
+        .unwrap()
+        .config
+        .intake
+        .arrival_network = Some(parse_command_intake::network::Network::High);
+    app.private.create_session("viewer").await.unwrap();
+    let viewer = role_identity("viewer").unwrap();
+    preference(&app.private.state, &viewer.owner, DeskNetwork::Low).await;
+    let inner = std::sync::Arc::get_mut(&mut app).unwrap();
+    inner.custody = custody.clone();
+
+    app.private.state.refresh().await.unwrap();
+    let scope = parse_command_server::station::effective_scope(&app.private, &viewer.owner)
+        .await
+        .unwrap();
+    let feed =
+        notifications::execute_scoped(&app, &viewer.owner, "list", Default::default(), &scope)
+            .await
+            .unwrap();
+    assert_eq!(feed["items"].as_array().unwrap().len(), 1);
+    assert_eq!(feed["items"][0]["messageKey"], "low@r1");
+
     store.refresh().await.unwrap();
     preference(&store, "low-watch", DeskNetwork::Low).await;
     preference(&store, "high-watch", DeskNetwork::High).await;

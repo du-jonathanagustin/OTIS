@@ -102,8 +102,10 @@ fn config(path: &Path) -> Config {
         "/../../config/demo-compose-intake.json"
     )))
     .unwrap();
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     intake.custody_index = format!(
-        ".parse-command-test-publication-{}-{}",
+        ".parse-command-test-publication-{}-{}-{}",
+        NEXT.fetch_add(1, Ordering::Relaxed),
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -610,6 +612,8 @@ fn bootstrap_provisions_indexes_once_and_probes_only_the_approved_model() {
     let mut f = Fixture::open();
     let definitions = Arc::new(Mutex::new(BTreeMap::<String, Value>::new()));
     let indexes = definitions.clone();
+    let updates = Arc::new(Mutex::new(Vec::new()));
+    let writes = updates.clone();
     let scans = Arc::new(AtomicU64::new(0));
     let rebuilds = scans.clone();
     let router = Router::new().fallback(move |method: Method, uri: Uri, Json(body): Json<Value>| async move {
@@ -622,6 +626,10 @@ fn bootstrap_provisions_indexes_once_and_probes_only_the_approved_model() {
                 };
                 index["settings"]["index"] = json!({"uuid":format!("uuid-{name}")});
                 json!({name:index})
+            }
+            (Method::PUT, path) if path.ends_with("/_mapping") => {
+                writes.lock().unwrap().push((path.to_owned(),body));
+                json!({"acknowledged":true})
             }
             (Method::PUT, name) if !name.contains('/') => {
                 indexes.lock().unwrap().insert(name.to_string(), body);
@@ -645,7 +653,27 @@ fn bootstrap_provisions_indexes_once_and_probes_only_the_approved_model() {
     let _server = f.serve(router);
     f.0.bootstrap().unwrap();
     assert!(f.0.status.model.load(Ordering::Relaxed));
+    assert!(updates.lock().unwrap().is_empty());
+    {
+        let mut indexes = definitions.lock().unwrap();
+        for (index, field) in [(MESSAGES, "recurrences"), (PASSAGES, "movements")] {
+            indexes.get_mut(index).unwrap()["mappings"]["properties"]
+                .as_object_mut()
+                .unwrap()
+                .remove(field);
+        }
+    }
     f.0.bootstrap().unwrap();
+    let updates = updates.lock().unwrap();
+    assert_eq!(updates.len(), 2);
+    for (index, field) in [(MESSAGES, "recurrences"), (PASSAGES, "movements")] {
+        assert!(
+            updates
+                .iter()
+                .any(|(path, body)| path == &format!("{index}/_mapping")
+                    && body["properties"][field].is_object())
+        );
+    }
     assert_eq!(scans.load(Ordering::Relaxed), 1);
     let indexes = definitions.lock().unwrap();
     assert_eq!(indexes.len(), 4);
@@ -673,4 +701,58 @@ fn partial_search_results_cannot_be_used_to_rebuild_a_projection() {
         assert_eq!(f.0.rebuild_casualties().is_ok(), complete);
         assert_eq!(f.0.refresh_casualties(&json!({})).is_ok(), complete);
     }
+}
+
+#[test]
+#[ignore = "requires isolated OpenSearch"]
+fn publication_indexes_only_the_sets_for_each_report_type() {
+    let f = Fixture::open();
+    let p = &f.0;
+    for kind in ["CASREP", "MOVEREP"] {
+        let text = format!("damage route {kind}");
+        let id = format!("sha256:{}", hash(text.as_bytes()));
+        let mut row = Record::new(
+            "projection",
+            &format!("{id}@r1"),
+            json!({
+            "core":{"id":id,"revision":"r1","type":kind,"issued_at":"2026-06-01T11:00:00Z"},
+            "audits":[
+            {"kind":"source_preserved","id":format!("proof-{kind}"),"message_id":id,"revision":"r1","payload":{"source":{"raw_text":text}}},
+            {"kind":"record_interpreted","id":format!("cas-{kind}"),"message_id":id,"revision":"r1","payload":{"record_sequence":1,"set_id":"CASLTY","span":{"start_byte":0,"end_byte":6}}},
+            {"kind":"record_interpreted","id":format!("move-{kind}"),"message_id":id,"revision":"r1","payload":{"record_sequence":2,"set_id":"ROUTE","span":{"start_byte":7,"end_byte":12}}}
+            ]}),
+        );
+        row.state = "pending".into();
+        p.store.put(&row, None).unwrap();
+        p.expand().unwrap();
+    }
+
+    p.store.refresh().unwrap();
+    let mut passages = p
+        .store
+        .list("publication", vec![], 32)
+        .unwrap()
+        .into_iter()
+        .filter(|d| d.record.category == "passage")
+        .map(|d| {
+            let doc = &d.record.payload["document"];
+            (
+                doc["message_id"].as_str().unwrap().to_owned(),
+                doc["text"].as_str().unwrap().to_owned(),
+            )
+        })
+        .collect::<Vec<_>>();
+    passages.sort();
+    let mut expected = ["CASREP", "MOVEREP"].map(|kind| {
+        (
+            format!("sha256:{}", hash(format!("damage route {kind}").as_bytes())),
+            if kind == "CASREP" {
+                "damage".to_string()
+            } else {
+                "route".to_string()
+            },
+        )
+    });
+    expected.sort();
+    assert_eq!(passages, expected);
 }

@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
-import { fireEvent, waitFor } from "@testing-library/react";
+import { act, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderWithProviders, testSession } from "../test-utils/render";
 import { SessionContext, type AccountSession } from "./session";
@@ -28,6 +28,7 @@ function mount(session = admin) {
   );
   return {
     view,
+    client,
     cleanup: () => {
       view.unmount();
       client.clear();
@@ -117,6 +118,43 @@ test("administrator creates and edits category mappings, retaining failed edits 
       },
     ]);
     expect(view.getByText("Watch role", { selector: "p" })).toBeTruthy();
+  } finally {
+    cleanup();
+    fetch.mockRestore();
+  }
+});
+
+test("a catalog denial clears an edit and ignores the pending save after recovery", async () => {
+  let denied = false;
+  const save = Promise.withResolvers<Response>();
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async (_url, init) => {
+    if (init?.method === "POST") return save.promise;
+    return denied
+      ? Response.json({}, { status: 403 })
+      : Response.json({ items: [], messageTypes: ["OPTASK COMMS"] });
+  });
+  const { client, view, cleanup } = mount();
+  try {
+    await view.findByLabelText("OPTASK COMMS");
+    fireEvent.change(view.getByLabelText("Responsibility name"), {
+      target: { value: "Old draft" },
+    });
+    fireEvent.click(view.getByRole("button", { name: "Save responsibility" }));
+    expect(view.getByLabelText("Responsibility name")).toHaveValue("Old draft");
+    denied = true;
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    denied = false;
+    await act(async () => {
+      await client.refetchQueries();
+    });
+    await waitFor(() => expect(view.getByLabelText("Responsibility name")).toHaveValue(""));
+    await act(async () => {
+      save.resolve(Response.json({}));
+      await save.promise;
+    });
+    expect(view.queryByText(/Responsibility saved/)).toBeNull();
   } finally {
     cleanup();
     fetch.mockRestore();

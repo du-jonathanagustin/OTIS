@@ -277,6 +277,8 @@ mod tests {
         );
         episode.acknowledge("viewer-one", "One", "1415", 2).unwrap();
         episode.acknowledge("viewer-two", "Two", "1416", 1).unwrap();
+        episode.acknowledge("viewer-one", "One", "1417", 1).unwrap();
+        episode.acknowledge("viewer-one", "One", "1418", 2).unwrap();
         assert_eq!(episode.acknowledgements["viewer-one"].at, "1415");
         assert_eq!(episode.acknowledgements["viewer-two"].version, 1);
         state.copied("one", "1420");
