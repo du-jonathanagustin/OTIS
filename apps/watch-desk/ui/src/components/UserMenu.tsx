@@ -111,7 +111,7 @@ export function UserMenu({ openUp = false }: { openUp?: boolean } = {}) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls="user-menu"
-        aria-label="Account menu"
+        aria-label={`Account menu for ${username}`}
         onClick={() => setOpen((o) => !o)}
         variant="ghost"
         size="sm"
@@ -119,9 +119,9 @@ export function UserMenu({ openUp = false }: { openUp?: boolean } = {}) {
       >
         {/* Avatar — w-7 h-7 paired so the placeholder renders as a square
             circle, not collapsed to text-only height inside the trigger. */}
-        <div className="avatar placeholder">
+        <div className="avatar placeholder" aria-hidden="true">
           <div className="bg-primary/20 text-primary w-7 h-7 rounded-full grid place-items-center">
-            <span className="text-xs font-semibold">{initial}</span>
+            <span className="text-xs font-semibold" data-initial={initial} />
           </div>
         </div>
         <span className="account-name text-sm font-medium">{username}</span>

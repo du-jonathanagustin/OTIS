@@ -46,7 +46,13 @@ cargo run --offline --locked -p parse-command-server --example priority_scenario
 cargo run --offline --locked -p parse-command-server --bin parse-command-server -- serve config/priority-1/intake.json
 ```
 
-Wait for publication readiness. In a second terminal at the repository root,
+Publication readiness can precede visibility of the individual source revisions.
+If the replay reports “Message revision is unavailable” during its initial
+source checks, confirm all seven fixture documents are searchable in the
+dedicated index before retrying the same stage because an incomplete fixture
+cannot establish the conflict. The HTTP replay passed all 30 conflict checks after the revisions became searchable.
+
+In a second terminal at the repository root,
 run the full HTTP exercise once against fresh scenario state.
 
 ```sh
@@ -60,6 +66,9 @@ origin and use a separate internal listen port. With fresh state, run
 menu, then Calendar on November 10, 2026 UTC. The original time of 09:00
 changes to 10:30 and conflicts with local training. Rejecting the proposal
 retains 10:45. Accepting a new proposal moves training to 11:15.
+
+The [Watch Desk regression suite](../../apps/watch-desk/ui/tests/regression/README.md)
+checks the same demo in three browser engines before cancellation.
 
 The optional browser test uses Node with Playwright available and an
 installed Chromium browser. Set `CHROMIUM_PATH` to use a system binary.

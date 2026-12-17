@@ -29,13 +29,17 @@ test("search card shows source header and Zulu issue time, retaining seconds and
       }}
     />
   );
-  expect(rendered.getByRole("img", { name: "OPTASK COMMS" })).toBeTruthy();
+  expect(rendered.container.querySelector(".optask-icon")).toBeTruthy();
+  expect(rendered.queryByRole("img")).toBeNull();
   expect(rendered.getByText("Exercise communications plan")).toBeTruthy();
   expect(rendered.getByText("TRAINING GROUP 99")).toBeTruthy();
   const time = rendered.getByText("31 MAR 2008 180030Z");
   expect(time.getAttribute("datetime")).toBe("2008-03-31T18:00:30Z");
   expect(rendered.queryByText(/internal-hash|parser-revision|EMAIL FORWARDER|2026/)).toBeNull();
-  const card = rendered.getByRole("button");
+  const card = rendered.getByRole("button", {
+    name: "OPTASK COMMS Exercise communications plan TRAINING GROUP 99 31 MAR 2008 180030Z",
+    exact: true,
+  });
   expect(card.getAttribute("aria-pressed")).toBe("true");
   fireEvent.click(card);
   expect(selections).toBe(1);

@@ -397,7 +397,7 @@ h2 { font-size: 17px; font-weight: 650; }
   .wordmark-title small { display: none; }
   .header-clock { grid-column: 1 / -1; grid-row: 2; justify-self: center; font-size: 12px; }
   .account { grid-column: 2; grid-row: 1; gap: 4px; }
-  .account [aria-label="Account menu"] > span { display: none; }
+  .account .account-name { display: none; }
   .utc-label { display: none; }
   main { padding: 24px 16px; }
   .page-heading { align-items: flex-start; flex-direction: column; gap: 10px; }
@@ -827,6 +827,7 @@ main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
 .account-menu, .account-trigger { min-width: 0; max-width: 100%; }
 .account-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-trigger .avatar { flex: none; }
+.account-trigger [data-initial]::before { content: attr(data-initial); }
 .account-trigger:hover, .notification-bell:hover, .theme-toggle:hover { background: var(--brand-selection); color: var(--color-base-content); }
 .theme-control { flex: none; }
 .theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 8px; border: 0; }

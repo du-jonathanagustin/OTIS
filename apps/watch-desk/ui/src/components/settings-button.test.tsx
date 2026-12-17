@@ -36,7 +36,7 @@ for (const role of ["viewer", "admin"]) {
       fireEvent.click(gear);
       expect(view.getByLabelText("Current route").textContent).toBe("/account");
       expect(view.queryByRole("dialog")).toBeNull();
-      const trigger = view.getByRole("button", { name: "Account menu" });
+      const trigger = view.getByRole("button", { name: "Account menu for watch" });
       trigger.getBoundingClientRect = () => new DOMRect(40, 60, 80, 30);
       fireEvent.click(trigger);
       expect(view.getByRole("menu").style.top).toBe("98px");
@@ -61,7 +61,7 @@ test("sign-out failures keep the menu available and a low trigger opens upward",
   const fetch = spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 503 }));
   const view = mount("viewer");
   try {
-    const trigger = await view.findByRole("button", { name: "Account menu" });
+    const trigger = await view.findByRole("button", { name: "Account menu for watch" });
     trigger.getBoundingClientRect = () => new DOMRect(40, window.innerHeight - 32, 80, 30);
     fireEvent.click(trigger);
     const menu = view.getByRole("menu");
