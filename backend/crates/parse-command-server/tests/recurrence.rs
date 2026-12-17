@@ -183,3 +183,50 @@ fn presentation_uses_occurrence_identity_and_the_shared_fact_bound() {
             .is_err()
     );
 }
+
+#[test]
+fn hourly_phase_search_checks_the_full_cycle_and_rejects_impossible_hours() {
+    let anchor = "2026-11-05T00:00:00Z";
+    let end = "2026-11-07T00:00:00Z";
+    // Five-hour steps first reach 01Z on the following day.
+    let reachable = rule("FREQ=HOURLY;INTERVAL=5;BYHOUR=1", Some(anchor));
+    assert_eq!(times(&reachable, anchor, end), ["2026-11-06T01:00:00Z"]);
+    let impossible = rule("FREQ=HOURLY;INTERVAL=2;BYHOUR=1", Some(anchor));
+    assert!(matches!(
+        expand(&impossible, anchor, end, 100).unwrap(),
+        Expansion::Review {
+            reason: "Hourly phase and BYHOUR select no occurrences",
+            ..
+        }
+    ));
+}
+
+#[test]
+fn daily_description_and_last_occurrence_preserve_source_seconds_and_bounds() {
+    let anchor = "2026-11-05T08:15:30Z";
+    let end = "2026-11-08T00:00:00Z";
+    let mut daily = rule("FREQ=DAILY;UNTIL=20261106T081530Z", Some(anchor));
+    daily.until = Some(UtcTimestamp::new("2026-11-06T08:15:30Z").unwrap());
+    let Expansion::Ready {
+        instants,
+        description,
+        ongoing,
+    } = expand(&daily, anchor, end, 100).unwrap()
+    else {
+        panic!("matching bounds must resolve");
+    };
+    assert_eq!(instants, [anchor, "2026-11-06T08:15:30Z"]);
+    assert!(!ongoing);
+    assert_eq!(
+        description,
+        "Daily at 081530Z, from 05 NOV 2026 081530Z, through 06 NOV 2026 081530Z inclusive"
+    );
+    daily.until = Some(UtcTimestamp::new("2026-11-07T08:15:30Z").unwrap());
+    assert!(matches!(
+        expand(&daily, anchor, end, 100).unwrap(),
+        Expansion::Review {
+            reason: "Conflicting recurrence bounds",
+            ..
+        }
+    ));
+}
