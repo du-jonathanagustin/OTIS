@@ -22,7 +22,12 @@ def suites(root, mode, target):
                     continue
                 src = Path(record["target"]["src_path"])
                 crate = root / src.relative_to(src.parents[4]).parent.parent
-                binary = target / "debug/deps" / Path(record["executable"]).name
+                reported = Path(record["executable"]).resolve()
+                # Cargo may place a test harness outside debug/deps.
+                binary = (
+                    reported if reported.is_relative_to(target)
+                    else target / "debug/deps" / reported.name
+                )
                 yield str(src.relative_to(src.parents[3])), crate, [binary, "--test-threads=1", "--nocapture"]
     elif mode == "ui":
         cwd = root / "apps/watch-desk"

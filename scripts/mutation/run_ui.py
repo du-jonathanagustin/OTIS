@@ -29,7 +29,7 @@ globalThis.__otis_decision = (id, value) => {
     }
     return !value;
 };
-globalThis.__otis_wrap = (register) => (name, body, ...options) => {
+const wrapTest = (register) => (name, body, ...options) => {
     const key = ++index;
     for (const id of plan ? (plan[key] || []) : [0]) {
         register("OTIS_" + key + "_" + id + " " + name, async () => {
@@ -46,6 +46,9 @@ globalThis.__otis_wrap = (register) => (name, body, ...options) => {
         }, ...options);
     }
 };
+globalThis.__otis_wrap = (register) => Object.assign(wrapTest(register), {
+    serial: wrapTest(register.serial),
+});
 """
 
 

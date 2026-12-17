@@ -80,7 +80,11 @@ fn initial_preserves_relationships_date_precision_and_audit_spans() {
     assert!(c.identifiers.contains(&"1234-01-123-4567".to_owned()));
     assert!(c.identifiers.contains(&"N54321-6001-W001".to_owned()));
     let audits = parsed.audit.iter().map(|a| a.get()).collect::<Vec<_>>();
-    assert!(audits.iter().any(|a| a.subject_id.as_deref() == Some("q1")));
+    assert!(
+        audits
+            .iter()
+            .any(|a| a.subject_id.as_deref() == Some("q1") && a.kind == "fact_interpreted")
+    );
     for a in audits
         .iter()
         .filter(|a| a.kind == "record_interpreted" || a.kind == "fact_interpreted")

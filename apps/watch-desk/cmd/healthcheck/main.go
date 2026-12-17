@@ -11,9 +11,15 @@ import (
 
 func main() {
 	client := &http.Client{Timeout: 3 * time.Second}
-	response, err := client.Get("http://127.0.0.1:8080/api/health")
-	if err != nil {
+	if !healthy(client, "http://127.0.0.1:8080/api/health") {
 		os.Exit(1)
+	}
+}
+
+func healthy(client *http.Client, url string) bool {
+	response, err := client.Get(url)
+	if err != nil {
+		return false
 	}
 	defer response.Body.Close()
 	var health struct {
@@ -22,6 +28,7 @@ func main() {
 	if response.StatusCode != http.StatusOK ||
 		json.NewDecoder(io.LimitReader(response.Body, 8192)).Decode(&health) != nil ||
 		health.Status != "healthy" {
-		os.Exit(1)
+		return false
 	}
+	return true
 }
