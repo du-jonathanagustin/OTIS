@@ -1,0 +1,342 @@
+//! Exercise Watch Desk handlers against a fresh state index per test.
+mod support;
+use axum::{
+    Form, Json,
+    extract::{Query, State},
+    http::{HeaderMap, header},
+};
+use parse_command_server::{builder, contracts_generated::BuilderSave, web, xnet};
+use parse_command_state::Record;
+use serde_json::json;
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn draft_revision_and_owner_are_checked_before_replacing_or_removing_text() {
+    let app = support::app().await;
+    let token = app.private.create_session("admin").await.unwrap();
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::COOKIE,
+        format!("parse_command_session={token}").parse().unwrap(),
+    );
+    let input:BuilderSave=serde_json::from_value(json!({"remove":false,"draft":{"id":"","revision":0,"profile":"genadmin-1","fields":{
+        "originator":"","serial":"","subject":"Example","referenceType":"","referenceOriginator":"","referenceDtg":"","referenceSerial":"","contact":"","acknowledgement":"","instructions":"","remarks":""
+    }}})).unwrap();
+    let save = |body| builder::save(State(app.clone()), headers.clone(), Json(body));
+    let created = save(input.clone()).await.unwrap().0.items.remove(0);
+    assert_eq!(created.revision, 1);
+    assert!(!created.id.is_empty());
+    assert_eq!(
+        builder::list(State(app.clone()), headers.clone())
+            .await
+            .unwrap()
+            .0
+            .items,
+        std::slice::from_ref(&created)
+    );
+    let mut edit = BuilderSave {
+        draft: created,
+        remove: false,
+    };
+    edit.draft.fields.subject = "Updated".into();
+    let saved = save(edit.clone()).await.unwrap().0.items.remove(0);
+    assert_eq!(saved.revision, 2);
+    assert_eq!(save(edit).await.unwrap_err().code, "aborted");
+    assert!(
+        save(BuilderSave {
+            draft: saved,
+            remove: true
+        })
+        .await
+        .unwrap()
+        .0
+        .items
+        .is_empty()
+    );
+    let mut invalid = input;
+    invalid.draft.profile = "unknown".into();
+    assert!(save(invalid).await.is_err());
+    app.private
+        .state
+        .update("message_drafts", "demo:dev-admin", |old| {
+            let mut row = old.unwrap().clone();
+            row.owner = "other".into();
+            Ok(row)
+        })
+        .await
+        .unwrap();
+    assert!(builder::list(State(app.clone()), headers).await.is_err());
+    support::cleanup(&app.private.state).await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn saved_read_windows_reject_a_changed_scope_and_oversized_replacements() {
+    let app = support::app().await;
+    let private = &app.private;
+    let id = private
+        .put_read_window("scope", &json!({"page":1}))
+        .await
+        .unwrap();
+    private
+        .save_read_window(&id, "scope", &json!({"page":2}))
+        .await
+        .unwrap();
+    assert!(
+        private
+            .save_read_window(&id, "other", &json!({}))
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        private
+            .save_read_window(&id, "scope", &json!("a".repeat(524288)))
+            .await
+            .unwrap_err()
+            .code,
+        "resource_exhausted"
+    );
+    assert_eq!(
+        private.read_window(&id, "scope").await.unwrap(),
+        json!({"page":2})
+    );
+    support::cleanup(&private.state).await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn arrival_labels_preserve_message_identity_and_skip_legacy_entries() {
+    let app = support::app().await;
+    let mut data = json!({"messages":[{"sourceMessageId":"a@r1"},{"sourceMessageId":"legacy:b"},{"sourceMessageId":"missing@r1"}],"meta":{}});
+    app.custody
+        .put(
+            &Record::new(
+                "projection",
+                "a@r1",
+                json!({"arrivals":{"LOW":{},"HIGH":{}}}),
+            ),
+            None,
+        )
+        .await
+        .unwrap();
+    xnet::view::decorate(&app.custody, &mut data).await.unwrap();
+    assert_eq!(
+        data["meta"]["arrivalNetworks"],
+        json!({"a@r1":["HIGH","LOW"],"missing@r1":[]})
+    );
+    let mut empty = json!({"messages":[]});
+    xnet::view::decorate(&app.custody, &mut empty)
+        .await
+        .unwrap();
+    assert!(empty.get("meta").is_none());
+    support::cleanup(&app.private.state).await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn demo_login_preserves_local_return_paths_and_secures_https_cookies() {
+    let mut app = support::app().await;
+    let login = || serde_json::from_value(json!({"role":"viewer","return":"/calendar"})).unwrap();
+    let response = web::oidc_login(State(app.clone()), Query(login()))
+        .await
+        .unwrap();
+    assert_eq!(
+        response.headers()[header::LOCATION],
+        "/__ark/mock-login?return=%2Fcalendar"
+    );
+    for (url, secure) in [("http://localhost", false), ("https://localhost", true)] {
+        std::sync::Arc::get_mut(&mut app)
+            .unwrap()
+            .config
+            .auth
+            .public_url = url.into();
+        let result = web::login(State(app.clone()), Form(login())).await.unwrap();
+        let cookie = result.headers()[header::SET_COOKIE].to_str().unwrap();
+        assert!(cookie.contains("HttpOnly"));
+        assert_eq!(cookie.contains("; Secure"), secure);
+    }
+    support::cleanup(&app.private.state).await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn suggestion_writes_require_matching_source_and_a_fresh_settings_revision() {
+    use parse_command_server::{
+        api::role_identity,
+        settings::{self, Request},
+        watch_context,
+    };
+    use parse_command_types::{event_id, message_id};
+    let app = support::app().await;
+    let token = app.private.create_session("admin").await.unwrap();
+    let actor = role_identity("admin").unwrap();
+    let raw = "EXER/SYNTHETIC//";
+    let id = message_id(raw);
+    let key = format!("{id}@r1");
+    let mut projection = Record::new(
+        "projection",
+        &key,
+        json!({
+            "core":{"id":id,"revision":"r1","type":"OPTASK COMMS","command_ids":["ship-a"]},
+            "audits":[
+              {"kind":"source_preserved","payload":{"source":{"raw_text":raw,"sha256":id.trim_start_matches("sha256:")}}},
+              {"id":event_id(&[&id,"parse_completed"]),"kind":"parse_completed","recorded_at":"2026-11-05T00:00:00Z",
+               "payload":{"profile":"observed-optask-extensions-v1","records":[{"set_id":"EXER","fields":[{"position":1,"raw_text":"SYNTHETIC","start_byte":5,"end_byte":14}]}]}}
+            ]
+        }),
+    );
+    projection.state = "published".into();
+    app.custody.put(&projection, None).await.unwrap();
+    app.custody.refresh().await.unwrap();
+    let call = |op: &'static str, request| settings::execute(&app, &actor, op, request);
+    let suggestions = call("suggestions", Request::default()).await.unwrap();
+    assert_eq!(suggestions["limited"], false);
+    let first = &suggestions["suggestions"][0];
+    assert_eq!(first["values"], json!(["SYNTHETIC"]));
+    let request = |revision: &serde_json::Value| Request {
+        suggestion: Some(first["id"].as_str().unwrap().into()),
+        revision: Some(revision.as_str().unwrap().into()),
+        ..Default::default()
+    };
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::COOKIE,
+        format!("parse_command_session={token}").parse().unwrap(),
+    );
+    // Watch context tracks visible citations, while native Settings records the choice in its audit.
+    let confirmed = watch_context::handle(
+        State(app.clone()),
+        axum::extract::Path("update".into()),
+        headers.clone(),
+        Json(serde_json::from_value(json!({"suggestionId":first["id"]})).unwrap()),
+    )
+    .await
+    .unwrap()
+    .0;
+    assert_eq!(
+        confirmed["confirmations"]["operationName"]["sources"][0]["messageKey"],
+        key
+    );
+    let read = || {
+        watch_context::handle(
+            State(app.clone()),
+            axum::extract::Path("get".into()),
+            headers.clone(),
+            Json(serde_json::from_value(json!({})).unwrap()),
+        )
+    };
+    assert_eq!(
+        read().await.unwrap().0["context"]["operationName"],
+        "SYNTHETIC"
+    );
+    app.custody
+        .update("projection", &key, |old| {
+            let mut row = old.unwrap().clone();
+            row.state = "withdrawn".into();
+            Ok(row)
+        })
+        .await
+        .unwrap();
+    assert_eq!(read().await.unwrap().0["context"]["operationName"], "");
+    app.custody
+        .update("projection", &key, |old| {
+            let mut row = old.unwrap().clone();
+            row.state = "published".into();
+            Ok(row)
+        })
+        .await
+        .unwrap();
+    app.custody.refresh().await.unwrap();
+    let suggestions = call("suggestions", Request::default()).await.unwrap();
+    let saved = call("use-suggestion", request(&suggestions["revision"]))
+        .await
+        .unwrap();
+    assert_eq!(saved["settings"]["operationName"], "SYNTHETIC");
+    assert_eq!(
+        call("dismiss-suggestion", request(&suggestions["revision"]))
+            .await
+            .unwrap_err()
+            .code,
+        "aborted"
+    );
+    let hidden = call("dismiss-suggestion", request(&saved["revision"]))
+        .await
+        .unwrap();
+    assert!(
+        call("use-suggestion", request(&hidden["revision"]))
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        call("suggestions", Request::default()).await.unwrap()["suggestions"],
+        json!([])
+    );
+    support::cleanup(&app.private.state).await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch with priority-1/2 parsed and published"]
+async fn fictional_desk_preferences_filter_canonical_browse_and_decorate_the_results() {
+    use parse_command_server::{
+        api::{ReadRequest, role_identity},
+        settings, work,
+        xnet::model::DeskNetwork,
+    };
+    let mut app = support::app().await;
+    std::sync::Arc::get_mut(&mut app)
+        .unwrap()
+        .config
+        .intake
+        .arrival_network = Some(parse_command_intake::network::Network::High);
+    let viewer = role_identity("viewer").unwrap();
+    app.private.create_session("viewer").await.unwrap();
+    let key = work::bindings().unwrap()[0].source_key.clone();
+    let (id, revision) = key.split_once('@').unwrap();
+    let mut projection = Record::new(
+        "projection",
+        &key,
+        json!({"core":{"id":id,"revision":revision},"arrivals":{"HIGH":{}}}),
+    );
+    projection.flags.push("arrival:HIGH".into());
+    app.custody.put(&projection, None).await.unwrap();
+    app.custody.refresh().await.unwrap();
+    for network in [DeskNetwork::Low, DeskNetwork::High] {
+        settings::execute(
+            &app,
+            &viewer,
+            "save-preferences",
+            settings::Request {
+                desk_network: Some(network),
+                timezone: Some("UTC".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let response = app
+            .execute("list", ReadRequest::default(), &viewer.owner)
+            .await
+            .unwrap();
+        if matches!(network, DeskNetwork::Low) {
+            assert_eq!(response["messages"], json!([]));
+        } else {
+            assert_eq!(response["messages"].as_array().unwrap().len(), 1);
+            assert_eq!(response["meta"]["arrivalNetworks"][&key], json!(["HIGH"]));
+        }
+    }
+    support::cleanup(&app.private.state).await;
+}
+
+#[test]
+fn server_rejects_unknown_commands_before_loading_configuration() {
+    for args in [vec![], vec!["install", "missing.json"]] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_parse-command-server"))
+            .args(args)
+            .output()
+            .unwrap();
+        let error = String::from_utf8(output.stderr).unwrap();
+        eprint!("{error}");
+        assert!(!output.status.success());
+        assert!(error.contains("usage: parse-command-server"));
+    }
+}

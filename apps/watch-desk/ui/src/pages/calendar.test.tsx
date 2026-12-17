@@ -1,3 +1,4 @@
+import { openingScrollTime } from "../components/calendar-viewport";
 import "../route-registry";
 import { expect, spyOn, test } from "bun:test";
 import { act, fireEvent, waitFor } from "@testing-library/react";
@@ -183,6 +184,7 @@ test("calendar links unresolved review candidates alongside timed events and fai
     kind: "unresolved",
     title: "Fictional undated inspection",
     reason: "No source date",
+    unitMatchReview: true,
     reviewRequired: true,
   };
   const request = {
@@ -239,6 +241,7 @@ test("calendar links unresolved review candidates alongside timed events and fai
   );
   try {
     expect(view.getByText("Source candidates needing review (1)")).toBeTruthy();
+    expect(view.getByText(/Ship name needs matching review/)).toBeTruthy();
     expect(view.getByRole("link", { name: review.title })).toBeTruthy();
     expect(view.getByRole("link", { name: "Fictional point, source record" })).toBeTruthy();
     expect(view.getByText(/Partial source results/)).toBeTruthy();
@@ -301,6 +304,7 @@ test("calendar navigation preserves filters and uses civil days, weeks and month
       expect(params().get("q")).toBe("review");
       expect(params().has("focusFact")).toBe(false);
       fireEvent.click(button("Week"));
+      expect(view.container.querySelector(".week-fit")).toBeTruthy();
       expect(view.container.querySelector(".calendar-page-week")).toBeTruthy();
       expect(view.queryByRole("button", { name: "Combined" })).toBeNull();
       expect(heading()).toBe("27 Dec 2020 – 02 Jan 2021");
@@ -321,12 +325,18 @@ test("calendar navigation preserves filters and uses civil days, weeks and month
 
 test("week is an accessible URL-owned view with civil DST/year boundaries", async () => {
   await withCalendar(
-    "/calendar?view=week&date=2026-11-04&interval=30&hours=6-12&q=watch",
+    "/calendar?view=week&date=2026-11-04&layout=expanded&hours=6-12&q=watch",
     (view) => {
       expect(view.getByRole("button", { name: "Week", exact: true })).toHaveAttribute(
         "aria-pressed",
         "true"
       );
+      expect(view.container.querySelector(".week-expanded")).toBeTruthy();
+      fireEvent.click(view.getByRole("button", { name: "Next week" }));
+      const params = new URLSearchParams(view.getByTestId("calendar-location").textContent ?? "");
+      expect(params.get("date")).toBe("2026-11-11");
+      expect(params.get("interval")).toBeTruthy();
+      expect(params.get("layout")).toBe("expanded");
       expect(view.getByRole("button", { name: "Previous week" })).toBeTruthy();
       expect(view.queryByLabelText("Grid interval")).toBeNull();
       expect(view.queryByLabelText("Visible hours (UTC)")).toBeNull();
@@ -583,3 +593,18 @@ for (const calendarView of ["day", "week", "month"] as const) {
     }
   });
 }
+
+test("the earliest clock time in a week can belong to its last day", () => {
+  const start = Date.parse("2026-11-01T00:00:00Z");
+  const hour = 3600000;
+  expect(
+    openingScrollTime(
+      start,
+      start + 168 * hour,
+      [start + 9 * hour, start + 147 * hour],
+      0,
+      "week",
+      "UTC"
+    )
+  ).toBe(start + 3 * hour);
+});

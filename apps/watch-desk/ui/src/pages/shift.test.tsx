@@ -87,7 +87,11 @@ test("shift briefing pages all messages, shows availability separately from old 
     return new Response(
       JSON.stringify(
         body.pageToken === "next-page"
-          ? page([item(21)], { totalRecords: 21, page: 2, previousPageToken: "first-page" })
+          ? page([{ ...item(21), issuedAt: null, commandIds: ["SHIP-A"] }], {
+              totalRecords: 21,
+              page: 2,
+              previousPageToken: "first-page",
+            })
           : page(
               Array.from({ length: 20 }, (_, index) => item(index + 1)),
               { totalRecords: 21, nextPageToken: "next-page" }
@@ -120,6 +124,7 @@ test("shift briefing pages all messages, shows availability separately from old 
     );
     fireEvent.click(view.getByRole("button", { name: "Next results page" }));
     await waitFor(() => expect(view.getByText("Watch message 21")).toBeTruthy());
+    expect(view.getByText(/SHIP-A/)).toBeTruthy();
     expect(view.queryByText("Watch message 1")).toBeNull();
     expect(view.getByRole("button", { name: "Next results page" })).toBeDisabled();
     expect(view.getByRole("button", { name: /Watch message 21/ })).toHaveAttribute(
@@ -254,6 +259,9 @@ test("malformed briefing items, paging and timestamps fail visibly instead of re
   try {
     for (const invalid of [
       { ...page([item(1)]), items: [null] },
+      page([{ ...item(1), commandIds: [" "] }]),
+      { ...page([item(1)]), items: [{ ...item(1), commandIds: [7] }] },
+      { ...page([item(1)]), messageScope: null },
       { ...page([item(1)]), items: [{ ...item(1), commandIds: null }] },
       { ...page([item(1)]), items: [{ ...item(1), availableAt: "not a date" }] },
       { ...page([item(1)]), pageSize: 0 },

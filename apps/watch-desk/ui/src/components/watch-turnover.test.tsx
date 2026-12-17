@@ -1,3 +1,5 @@
+import { WatchSessionContext } from "./watch-session";
+import { useWatchCatchup } from "./watch-catchup";
 import { expect, spyOn, test } from "bun:test";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -182,6 +184,11 @@ test("turnover uses exact custody sources, keeps unknowns outside counts and val
     issuedAt: "2026-11-05T04:00:00Z",
     recordedAt: "2026-11-05T09:00:00Z",
     basis: "source_issue_time",
+    addedEvents: [
+      { title: "Drill", recurring: true },
+      { title: null },
+      { at: "2026-11-05T05:00:00Z" },
+    ],
   };
   const dated = [
     base,
@@ -250,6 +257,8 @@ test("turnover uses exact custody sources, keeps unknowns outside counts and val
   );
   try {
     await waitFor(() => expect(view.getByRole("link", { name: base.title })).toBeTruthy());
+    expect(view.queryByText(/No undated or unassigned messages/)).toBeNull();
+    expect(view.getAllByText(/Drill · recurring/)).toHaveLength(2);
     expect(view.queryByText(/Amended: not available/)).toBeNull();
     expect(view.getByText("Changes and cancellations are not tracked yet.")).toBeTruthy();
     expect(
@@ -301,6 +310,129 @@ test("turnover uses exact custody sources, keeps unknowns outside counts and val
     );
     // Explicit all-ships state, so shared default ships do not re-apply.
     expect(new URLSearchParams(view.getByTestId("location").textContent!).get("ships")).toBe("all");
+  } finally {
+    view.unmount();
+    client.clear();
+    fetch.mockRestore();
+  }
+});
+
+test("an invalid turnover link opens the editor without requesting a guessed time", () => {
+  const route = "/calendar?since=invalid";
+  const fetch = spyOn(globalThis, "fetch");
+  const view = renderWithProviders(
+    <WatchTurnoverPanel turnovers={times} now={now} returnTo={route} />,
+    { route }
+  );
+  try {
+    expect(view.getByText("Invalid since value in URL.")).toBeTruthy();
+    expect(view.getByText("Change…").closest("details")?.open).toBe(true);
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
+    fetch.mockRestore();
+  }
+});
+
+test("a pinned catch-up keeps its upper boundary and marks only unreviewed message keys", async () => {
+  const since = "2026-11-05T04:00:00Z";
+  const row = {
+    id: "one",
+    messageKey: "m@1",
+    receiptId: "receipt",
+    sequence: 1,
+    title: "Exercise",
+    issuedAt: since,
+    recordedAt: since,
+    commandIds: ["test"],
+    basis: "source_issue_time",
+    reviewedAt: null,
+  };
+  const payload = {
+    items: [row, { ...row, id: "two", messageKey: "m@2", reviewedAt: since }],
+    returnedNewCount: 2,
+    unknownTime: [],
+    hiddenCount: 0,
+    unknownHiddenCount: 0,
+    unknownLimited: false,
+    watermark: 2,
+    nextBefore: null,
+    since,
+    until: new Date(now + 1).toISOString(),
+    availability: { newRecords: "available" },
+    scope: "test",
+  };
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(payload));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  function Probe({ at }: { at: number }) {
+    const model = useWatchCatchup({ rawSince: "session", filters: {}, now: at });
+    return (
+      <output>
+        {model.until} {[...model.newMessageKeys].join(",")}
+      </output>
+    );
+  }
+  const renderAt = (at: number) => (
+    <WatchSessionContext.Provider value={{ scope: "test", since, basis: "last_seen" }}>
+      <QueryClientProvider client={client}>
+        <Probe at={at} />
+      </QueryClientProvider>
+    </WatchSessionContext.Provider>
+  );
+  const view = renderWithProviders(renderAt(now));
+  try {
+    await view.findByText(`${now + 1} m@1`);
+    view.rerender(renderAt(now + 60000));
+    expect(view.getByText(`${now + 1} m@1`)).toBeTruthy();
+  } finally {
+    view.unmount();
+    client.clear();
+    fetch.mockRestore();
+  }
+});
+
+test("an incomplete review page cannot mark all messages reviewed", async () => {
+  const since = "2026-11-05T04:00:00Z";
+  const item = {
+    id: "one",
+    messageKey: "m@1",
+    receiptId: "r",
+    sequence: 1,
+    title: "Example",
+    issuedAt: since,
+    recordedAt: since,
+    commandIds: [],
+    basis: "source_issue_time",
+    reviewedAt: null,
+  };
+  const payload = {
+    items: [item],
+    returnedNewCount: 1,
+    unknownTime: [],
+    hiddenCount: 0,
+    unknownHiddenCount: 0,
+    unknownLimited: false,
+    watermark: 2,
+    nextBefore: 1,
+    since,
+    until: new Date(now + 1).toISOString(),
+    availability: { newRecords: "available" },
+    scope: "test",
+  };
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(payload));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const route = "/calendar?since=auto";
+  const view = renderWithProviders(
+    <QueryClientProvider client={client}>
+      <WatchTurnoverPanel turnovers={times} now={now} returnTo={route} />
+    </QueryClientProvider>,
+    { route }
+  );
+  try {
+    await view.findByText("Load remaining pages before marking all reviewed.");
+    expect(view.getByRole("button", { name: "Mark all reviewed" })).toBeDisabled();
+    expect(view.queryByText(/No undated or unassigned messages/)).toBeNull();
+    expect(view.queryByText(/records on hidden ships/)).toBeNull();
   } finally {
     view.unmount();
     client.clear();

@@ -1,3 +1,4 @@
+import { acknowledgementDefaults } from "./acknowledgement-format";
 import { create } from "@bufbuild/protobuf";
 import { expect, spyOn, test } from "bun:test";
 import { MessageRecordSchema } from "../gen/app/v1/models_pb";
@@ -97,4 +98,25 @@ test("only review messages without events need an unassigned ship option", () =>
   expect(shipOptions([create(MessageRecordSchema, { processingStatus: "needs_review" })])).toEqual([
     ["unassigned:", "Unassigned / ship unavailable"],
   ]);
+});
+
+test("acknowledgement serials come from the declared source profile", () => {
+  const serial = (profile: string) =>
+    acknowledgementDefaults(
+      create(MessageRecordSchema, {
+        structuredPayloadJson: JSON.stringify({
+          source_profile: profile,
+          sets: [
+            {
+              set_id: "MSGID",
+              fields: ["A", "B", "003", "D", "005"].map((value, i) => ({ position: i + 1, value })),
+              rows: [],
+            },
+          ],
+        }),
+      })
+    ).serial;
+  expect(serial("usmtf-2003-subset-v1")).toBe("003");
+  expect(serial("observed-optask-extensions-v1")).toBe("005");
+  expect(serial("unknown")).toBe("");
 });

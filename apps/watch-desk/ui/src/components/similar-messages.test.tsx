@@ -205,3 +205,28 @@ test("reader exposes an encoded similar link for a current source only", () => {
   expect(legacy.queryByRole("link", { name: "Find similar messages" })).toBeNull();
   legacy.unmount();
 });
+
+test("opening a similar result retries a failed detail read without substituting another record", async () => {
+  let attempts = 0;
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async (path) => {
+    if (String(path).endsWith("/similar")) return Response.json(payload());
+    if (String(path).endsWith("/detail")) {
+      attempts++;
+      if (attempts === 1) return Response.json({ message: "Synthetic failure" }, { status: 503 });
+      return Response.json({ messages: [] });
+    }
+    throw new Error("Unexpected request");
+  });
+  const { view, cleanup } = mount();
+  try {
+    fireEvent.click(await view.findByRole("button", { name: /Pump maintenance/ }));
+    fireEvent.click(await view.findByRole("button", { name: "Retry selected message" }));
+    await view.findByText(/No other record has been substituted/);
+    expect(attempts).toBe(2);
+    fireEvent.click(view.getByRole("button", { name: "Close message" }));
+    expect(view.queryByRole("button", { name: "Close message" })).toBeNull();
+  } finally {
+    cleanup();
+    fetch.mockRestore();
+  }
+});

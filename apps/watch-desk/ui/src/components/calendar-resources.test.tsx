@@ -43,6 +43,7 @@ test("resource projection duplicates only visible explicit assignments and leave
     Object.freeze({ commandIds: ["demo-tern", "demo-halyard"], at: item.at }),
   ]);
   const resources = shipResources(commands, input);
+  expect(resources.map((r) => r.title)).toEqual(["TERN", "HALYARD", "REVIEW"]);
   expect(resources.map((r) => r.id)).toEqual([
     "unit:demo-tern",
     "unit:demo-halyard",

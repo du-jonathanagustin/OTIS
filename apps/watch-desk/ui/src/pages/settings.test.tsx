@@ -120,6 +120,7 @@ test("Admin settings save uses revision and a conflict keeps edits unsaved", asy
       expect(view.getByRole("button", { name: "Users", exact: true })).toBeTruthy()
     );
     fireEvent.click(view.getByRole("button", { name: "Command", exact: true }));
+    await view.findByText("No suggestions found in recent messages.");
     fireEvent.change(view.getByLabelText("Ship display name"), {
       target: { value: "CHANGED SHIP" },
     });
@@ -465,6 +466,9 @@ test("Admin saves watch fields through the revisioned settings update", async ()
       target: { value: "1600z, 0400Z 0400Z" },
     });
     fireEvent.click(view.getByRole("checkbox", { name: "USNS Tern" }));
+    fireEvent.click(view.getByRole("checkbox", { name: "USNS Tern" }));
+    expect(view.getByRole("checkbox", { name: "USNS Tern" })).not.toBeChecked();
+    fireEvent.click(view.getByRole("checkbox", { name: "USNS Tern" }));
     fireEvent.click(
       view.getByRole("checkbox", { name: "Unassigned / needs applicability review" })
     );
@@ -497,6 +501,8 @@ test("Admin Use and Dismiss send the suggestion with the settings revision", asy
     await waitFor(() =>
       expect(view.getByRole("button", { name: "Use FICTIONAL COPPER" })).toBeTruthy()
     );
+    expect(view.queryByText("More suggestions may be available.")).toBeNull();
+    expect(view.queryByText(/matches current/)).toBeNull();
     expect(
       view.getByText("Different names were found. Choose the one for this watch.")
     ).toBeTruthy();
@@ -514,6 +520,7 @@ test("Admin Use and Dismiss send the suggestion with the settings revision", asy
         "FICTIONAL COPPER"
       )
     );
+    expect(view.getByText(/matches current/)).toBeTruthy();
     const dismiss = view.getByRole("button", { name: "Dismiss FICTIONAL SLATE" });
     expect(dismiss).toHaveClass("btn", "btn-sm", "context-suggestion-dismiss");
     fireEvent.click(dismiss);
@@ -599,6 +606,20 @@ test("Demo reset checks the UTC time before sending and shows server errors", as
     expect(requests).toEqual([]);
     expect(pins).toEqual([]);
     expect(view.queryByText(/Catch-up reset to/)).toBeNull();
+  } finally {
+    close();
+  }
+});
+
+test("saved model and credential choices survive removal from the catalog", async () => {
+  const endpoint = "https://retired.example.invalid/v1";
+  const secretRef = "former-reference";
+  const { view, close } = watch("admin", { ai: { endpoint, model: "previous", secretRef } });
+  try {
+    fireEvent.click(await view.findByRole("button", { name: "AI" }));
+    await view.findByRole("option", { name: modelEndpoint });
+    expect(view.getByLabelText("Connection")).toHaveValue(endpoint);
+    expect(view.getByLabelText("Credential")).toHaveValue(secretRef);
   } finally {
     close();
   }

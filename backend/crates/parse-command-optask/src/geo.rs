@@ -204,3 +204,43 @@ fn validate_ring(coords: &[[f64; 2]], budget: &WorkBudget<'_>) -> Result<(), Par
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nonadjacent_edges_touching_at_a_vertex_are_intersections_in_either_direction() {
+        let cancelled = std::sync::atomic::AtomicBool::new(false);
+        let budget = WorkBudget::new(1000, &cancelled);
+        // Rotate a ring with one vertex on the opposite edge so either segment can come first.
+        let mut ring = [[0., 0.], [4., 0.], [4., 3.], [2., 0.], [0., 3.]];
+        for _ in 0..ring.len() {
+            let mut closed = ring.to_vec();
+            closed.push(ring[0]);
+            assert_eq!(
+                validate_ring(&closed, &budget).unwrap_err().code,
+                "area_self_intersection"
+            );
+            ring.rotate_left(1);
+        }
+        // A vertex inside the diagonal's bounding box can still lie off the edge.
+        let mut concave = [[0., 0.], [4., 4.], [4., 0.], [2., 1.], [1., 0.]];
+        for _ in 0..concave.len() {
+            let mut closed = concave.to_vec();
+            closed.push(concave[0]);
+            validate_ring(&closed, &budget).unwrap();
+            concave.rotate_left(1);
+        }
+        let separated = [
+            [0., 0.],
+            [1., 0.],
+            [2., 0.],
+            [3., 0.],
+            [3., 1.],
+            [0., 1.],
+            [0., 0.],
+        ];
+        validate_ring(&separated, &budget).unwrap();
+    }
+}

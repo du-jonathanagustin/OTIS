@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { isPlanningView } from "./personnel-planning-data";
 import { fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderWithProviders, testSession } from "../test-utils/render-workflow";
@@ -483,6 +484,51 @@ test("changed inputs disable stale decisions and recalculation selects a current
     ).toBeTruthy();
     expect(view.getByText(/Stale proposal:.*old-inputs/)).toBeTruthy();
     expect(view.queryByText(/Planning inputs changed/)).toBeNull();
+  } finally {
+    cleanup();
+    fetch.mockRestore();
+  }
+});
+
+test("unconfigured planning clears all prior data and scheduled events can omit qualifications", () => {
+  const current = scenario();
+  const empty = {
+    ...current,
+    configured: false,
+    inputVersion: null,
+    inputs: null,
+    assessment: null,
+  };
+  expect(isPlanningView(empty)).toBe(true);
+  for (const field of ["inputs", "inputVersion", "assessment"] as const) {
+    expect(isPlanningView({ ...empty, [field]: current[field] })).toBe(false);
+  }
+  const inputs = current.inputs!;
+  expect(
+    isPlanningView({
+      ...current,
+      inputs: {
+        ...inputs,
+        events: inputs.events.map((event) => ({ ...event, requiredQualifications: null })),
+      },
+    })
+  ).toBe(true);
+});
+
+test("planning associates fixed status and one-sided buffers with the correct event", async () => {
+  const data = scenario();
+  const events = data.inputs!.events;
+  events[0].bufferAfterMinutes = 10;
+  events[1].bufferBeforeMinutes = 5;
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(data));
+  const { view, cleanup } = mount();
+  try {
+    const fixed = within(await view.findByLabelText("Communications window"));
+    const movable = within(view.getByLabelText("Local training"));
+    expect(fixed.getByText("Fixed source-directed event")).toBeTruthy();
+    expect(movable.getByText("Movable local training plan")).toBeTruthy();
+    expect(fixed.getByText(/Setup\/rest buffers: before not declared.*after 10/)).toBeTruthy();
+    expect(movable.getByText(/Setup\/rest buffers: before 5.*after not declared/)).toBeTruthy();
   } finally {
     cleanup();
     fetch.mockRestore();

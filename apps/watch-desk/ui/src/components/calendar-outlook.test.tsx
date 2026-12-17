@@ -111,6 +111,11 @@ test("panel prefills ships, filters types, downloads a calendar, and explains an
     const dialog = within(view.getByRole("dialog", { name: "Export calendar" }));
     await waitFor(() => expect(dialog.getByText("2 events from 1 message selected")).toBeTruthy());
     expect(dialog.getByRole("checkbox", { name: "USNS Tern" })).toBeChecked();
+    const tern = dialog.getByRole("checkbox", { name: "USNS Tern" });
+    fireEvent.click(tern);
+    expect(tern).not.toBeChecked();
+    fireEvent.click(tern);
+    expect(tern).toBeChecked();
     expect(dialog.getByRole("checkbox", { name: "USS Halyard" })).not.toBeChecked();
     expect(
       dialog.getByRole("checkbox", { name: "Unassigned / needs applicability review" })

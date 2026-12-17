@@ -1,4 +1,5 @@
 import "../route-registry";
+import { TbAlertTriangle, TbCircleCheck } from "react-icons/tb";
 import { expect, test, spyOn } from "bun:test";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -27,7 +28,7 @@ const item: DeskNotification = {
 function Location() {
   return <output aria-label="Current route">{useLocation().search}</output>;
 }
-function mount(page: NotificationPage, identity = "watch") {
+function mount(page: NotificationPage, identity = "watch", route = "/") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(
     ["notifications", identity, "list", testSession.user!.id, sourceScopeKey(testSession)],
@@ -37,7 +38,8 @@ function mount(page: NotificationPage, identity = "watch") {
     <QueryClientProvider client={client}>
       <NotificationPanel identity={identity} />
       <Location />
-    </QueryClientProvider>
+    </QueryClientProvider>,
+    { route }
   );
   return { ...view, client };
 }
@@ -235,3 +237,39 @@ test("empty state has no zero badge or invented reminder and timestamps always u
   expect(view.container.querySelector(".notification-count")).toBeNull();
   expect(notificationTime("2026-11-04T16:30:00-06:00")).toBe("04 NOV 2026 2230Z");
 });
+
+for (const kind of ["failed", "recovered"] as const) {
+  test(`the ${kind} notification uses the same status in the list and detail and returns to the calendar date`, () => {
+    const entry = {
+      ...item,
+      kind,
+      unread: false,
+      context: "",
+      detail: "Mailbox unavailable",
+      resolvedAt: kind === "failed" ? "2026-11-04T23:00:00Z" : null,
+    };
+    const view = mount(page([entry]), "watch", "/calendar?date=2026-11-04");
+    const icon = renderWithProviders(kind === "failed" ? <TbAlertTriangle /> : <TbCircleCheck />);
+    try {
+      const expected = icon.container.querySelector("svg")!.innerHTML;
+      fireEvent.click(view.getByRole("button", { name: "Notifications" }));
+      const row = view.getByRole("button", { name: /Message ingestion/ });
+      expect(row.textContent).toContain("Mailbox unavailable");
+      expect(row.querySelector("svg")?.innerHTML).toBe(expected);
+      fireEvent.click(row);
+      const heading = view.getByRole("heading", { name: `Message ingestion ${kind}` });
+      expect(heading.querySelector("svg")?.innerHTML).toBe(expected);
+      expect(view.container.textContent?.includes("Recovered 04 NOV 2026 2300Z")).toBe(
+        kind === "failed"
+      );
+      const link = view.getByRole("link", { name: "View message" });
+      expect(
+        new URL(link.getAttribute("href")!, "http://localhost").searchParams.get("returnTo")
+      ).toBe("/calendar?date=2026-11-04");
+    } finally {
+      icon.unmount();
+      view.unmount();
+      view.client.clear();
+    }
+  });
+}

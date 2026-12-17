@@ -18,6 +18,7 @@ test("summary requests only the selected revision and never shows late results o
   });
   try {
     const view = renderWithProviders(<MessageSummary key="old" source="old" />);
+    expect(await view.findByText("Summary out of date.")).toBeTruthy();
     fireEvent.click(await view.findByRole("button", { name: "Summarize" }));
     await waitFor(() => expect(calls).toEqual(["old", "old"]));
     expect(view.getByRole("button", { name: "Summarizing…" }).hasAttribute("disabled")).toBe(true);
@@ -49,6 +50,7 @@ test("failed generation can be retried and stored output is plain text with a tr
   );
   try {
     const view = renderWithProviders(<MessageSummary source="sample" />);
+    expect((await view.findByRole("alert")).textContent).toContain("Summary unavailable.");
     fireEvent.click(await view.findByRole("button", { name: "Retry summary" }));
     const section = await view.findByRole("region", { name: "AI-generated summary" });
     expect(section.textContent).toContain("1100Z, room unconfirmed");

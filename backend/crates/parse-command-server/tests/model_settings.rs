@@ -227,3 +227,117 @@ async fn discovery_checks_model_status_and_size_without_exposing_credentials() {
     assert!(status.success());
     assert_eq!(calls.load(Ordering::SeqCst), 5);
 }
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch with priority-1/2 parsed and published"]
+async fn summary_generation_uses_the_preserved_source_and_reuses_completed_work() {
+    use axum::{Json, extract::State, routing::post};
+    use parse_command_server::{contracts_generated::SummaryRequest, summary, work};
+    use std::sync::atomic::AtomicBool;
+    const CASE: &str = "OTIS_TEST_SUMMARY_URL";
+    if let Ok(endpoint) = env::var(CASE) {
+        let app = support::app().await;
+        let store = &app.private.state;
+        let token = app.private.create_session("admin").await.unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "cookie",
+            format!("parse_command_session={token}").parse().unwrap(),
+        );
+        let (_, doc) = settings::shared(store).await.unwrap();
+        settings::execute(
+            &app,
+            &role_identity("admin").unwrap(),
+            "update",
+            Request {
+                settings: Some(configured(&endpoint, "")),
+                revision: Some(settings::revision(&doc)),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let key = work::bindings().unwrap()[0].source_key.clone();
+        let request = |generate| {
+            summary::handle(
+                State(app.clone()),
+                headers.clone(),
+                Json(SummaryRequest {
+                    key: key.clone(),
+                    generate,
+                }),
+            )
+        };
+        assert_eq!(request(false).await.unwrap().0["status"], "absent");
+        assert_eq!(request(true).await.unwrap().0["status"], "pending");
+        let pending = store.get("message_summary", &key).await.unwrap().unwrap();
+        assert_eq!(request(true).await.unwrap().0["status"], "pending");
+        assert_eq!(
+            store
+                .get("message_summary", &key)
+                .await
+                .unwrap()
+                .unwrap()
+                .seq,
+            pending.seq
+        );
+        store.refresh().await.unwrap();
+        let worker = tokio::spawn(summary::worker(
+            app.clone(),
+            Arc::new(AtomicBool::new(false)),
+        ));
+        let ready = tokio::time::timeout(std::time::Duration::from_secs(5), async {
+            loop {
+                let response = request(false).await.unwrap().0;
+                if response["status"] == "ready" {
+                    break response;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+            }
+        })
+        .await;
+        worker.abort();
+        let ready = ready.unwrap();
+        assert_eq!(ready["summary"]["text"], "Synthetic summary");
+        assert_eq!(ready["summary"]["truncated"], true);
+        assert_eq!(request(true).await.unwrap().0, ready);
+        support::cleanup(store).await;
+        return;
+    }
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}/v1", listener.local_addr().unwrap());
+    let calls = Arc::new(AtomicUsize::new(0));
+    let count = calls.clone();
+    let route = post(move |Json(value): Json<serde_json::Value>| async move {
+        assert_eq!(value["model"], "demo-model");
+        assert!(
+            value["messages"][1]["content"]
+                .as_str()
+                .unwrap()
+                .contains("MSGID")
+        );
+        count.fetch_add(1, Ordering::SeqCst);
+        Json(
+            json!({"choices":[{"finish_reason":"length","message":{"content":" Synthetic summary "}}]}),
+        )
+    });
+    let server = tokio::spawn(async move {
+        axum::serve(listener, Router::new().route("/v1/chat/completions", route))
+            .await
+            .unwrap();
+    });
+    let status = tokio::task::spawn_blocking(move || {
+        child("summary_generation_uses_the_preserved_source_and_reuses_completed_work")
+            .arg("--ignored")
+            .env(CASE, &endpoint)
+            .env(ENDPOINTS, &endpoint)
+            .env("PARSE_COMMAND_AUTO_SUMMARIES", "false")
+            .status()
+            .unwrap()
+    })
+    .await
+    .unwrap();
+    server.abort();
+    assert!(status.success());
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+}

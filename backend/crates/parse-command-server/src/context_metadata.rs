@@ -257,6 +257,18 @@ mod tests {
         });
     }
     #[test]
+    fn repeated_citations_do_not_consume_the_source_limit() {
+        let mut docs = Vec::new();
+        evidence(&mut docs, 1, false);
+        let repeated = vec![docs[0].clone(); 200];
+        let result = from_projections(&repeated).unwrap();
+        assert_eq!(result.suggestions[0].sources.len(), 1);
+        assert!(!result.limited);
+        let mut overflow = repeated;
+        overflow.push(docs.remove(0));
+        assert!(from_projections(&overflow).unwrap().limited);
+    }
+    #[test]
     fn grouped_metadata_verifies_spans_counts_unicode_lines_and_caps_citations() {
         let mut docs = Vec::new();
         evidence(&mut docs, 0, true);

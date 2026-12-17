@@ -1,4 +1,4 @@
-import { test, expect } from "bun:test";
+import { test, expect, spyOn } from "bun:test";
 import { fireEvent } from "@testing-library/react";
 import { createRouterTransport } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
@@ -45,8 +45,31 @@ for (const role of ["viewer", "admin"]) {
       expect(view.queryByRole("menuitem", { name: "Account & settings" })).toBeNull();
       expect(view.queryByRole("menuitem", { name: "Preferences" })).toBeNull();
       expect(view.getByRole("menuitem", { name: "Sign out" })).toBeTruthy();
+      fireEvent.keyDown(trigger, { key: "Escape" });
+      expect(view.queryByRole("menu")).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+      fireEvent.click(trigger);
+      fireEvent.blur(trigger, { relatedTarget: gear });
+      expect(view.queryByRole("menu")).toBeNull();
     } finally {
       view.unmount();
     }
   });
 }
+
+test("sign-out failures keep the menu available and a low trigger opens upward", async () => {
+  const fetch = spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 503 }));
+  const view = mount("viewer");
+  try {
+    const trigger = await view.findByRole("button", { name: "Account menu" });
+    trigger.getBoundingClientRect = () => new DOMRect(40, window.innerHeight - 32, 80, 30);
+    fireEvent.click(trigger);
+    const menu = view.getByRole("menu");
+    expect(parseFloat(menu.style.top)).toBeLessThan(window.innerHeight - 32);
+    fireEvent.click(view.getByRole("menuitem", { name: "Sign out" }));
+    expect((await view.findByRole("alert")).textContent).toContain("Sign-out failed");
+  } finally {
+    view.unmount();
+    fetch.mockRestore();
+  }
+});

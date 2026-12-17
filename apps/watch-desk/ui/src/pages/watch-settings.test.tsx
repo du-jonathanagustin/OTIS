@@ -351,6 +351,8 @@ test("admin selects indexed own ship and defaults without a demo roster", async 
     });
     expect(optionReads).toEqual(["/api/v1/settings/options"]);
     await waitFor(() => expect(view.getByLabelText("Own ship")).toHaveValue("USS EXAMPLE"));
+    fireEvent.click(view.getByRole("button", { name: "Refresh context and suggestions" }));
+    await waitFor(() => expect(optionReads).toHaveLength(2));
     expect(view.queryByRole("option", { name: "USS Meridian" })).toBeNull();
   } finally {
     close();

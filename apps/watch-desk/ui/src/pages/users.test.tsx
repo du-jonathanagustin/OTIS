@@ -53,6 +53,8 @@ test("station administration keeps provider roles read-only and routes account l
   );
   try {
     await waitFor(() => expect(view.getByRole("heading", { name: "Target user" })).toBeTruthy());
+    expect(view.queryByText("No accounts have signed in yet.")).toBeNull();
+    expect(view.getByText("Active")).toHaveClass("badge-success");
     expect(view.getByLabelText("Permission level for Target user")).toHaveTextContent("Viewer");
     expect(view.queryByRole("combobox", { name: "Permission level for Target user" })).toBeNull();
     expect(view.queryByLabelText("Account active for Target user")).toBeNull();

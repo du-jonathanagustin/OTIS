@@ -290,11 +290,20 @@ mod tests {
         let mut row = Record::new(KIND, "test", json!({"text":"old"}));
         row.category = generation(&ai);
         row.state = "ready".into();
-        let doc = Document {
+        let mut doc = Document {
             record: row,
             seq: 1,
             term: 1,
         };
+        let current = generation(&ai);
+        assert_eq!(state(Some(&doc), &current), "ready");
+        assert_eq!(view(Some(&doc), "ready")["summary"]["text"], "old");
+        for status in ["failed", "pending"] {
+            doc.record.state = status.into();
+            assert_eq!(state(Some(&doc), &current), status);
+            assert!(view(Some(&doc), status).get("summary").is_none());
+        }
+        doc.record.state = "ready".into();
         ai.model = "v2".into();
         let status = state(Some(&doc), &generation(&ai));
         assert_eq!(view(Some(&doc), status), json!({"status":"stale"}));

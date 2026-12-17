@@ -86,6 +86,8 @@ test("reader tabs preserve keyboard focus and associated panels", () => {
   ] as const) {
     fireEvent.keyDown(document.activeElement!, { key });
     expect(tabs[index].getAttribute("aria-selected")).toBe("true");
+    expect(tabs[index]).toHaveClass("tab-active");
+    expect(tabs.map((tab) => tab.tabIndex)).toEqual(tabs.map((_, i) => (i === index ? 0 : -1)));
     expect(document.activeElement).toBe(tabs[index]);
     expect(view.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe(tabs[index].id);
   }
@@ -152,6 +154,7 @@ test("message search opens a compact reader on selection and closes back to full
     {
       messages: [message],
       meta: {
+        executedMode: "hybrid",
         messageHeaders: {
           [key]: {
             type: "OPTASK COMMS",
@@ -206,6 +209,8 @@ test("message search opens a compact reader on selection and closes back to full
     { route: "/messages?q=preview&returnTo=%2Fcalendar%3Fdate%3D2008-04-01" }
   );
   try {
+    expect(view.getByText(/Related ranked results/)).toBeTruthy();
+    expect(view.queryByText("No Message records available")).toBeNull();
     expect(
       view.container.querySelector(".messages-workspace")?.getAttribute("data-reader-open")
     ).toBe("false");

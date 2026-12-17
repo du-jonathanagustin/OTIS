@@ -856,3 +856,53 @@ fn mime_accepts_usmtf_preamble_without_rewriting_or_searching_arbitrary_text() {
     );
     assert!(mime::decode(&email("SUBJ: TEST", "MSGIDENTIFIER/FAKE//"), limits).is_err());
 }
+
+#[test]
+#[ignore = "requires isolated OpenSearch test indices"]
+fn receipt_backfill_preserves_first_time_and_pending_events_across_retries() {
+    let config = TestConfig::new();
+    let c = &config.0;
+    let mut service = Service::open(c.clone()).unwrap();
+    let journal = &mut service.journal;
+    let raw = email("Backfill", body());
+    let first = "2026-01-01T11:58:00Z";
+    let later = "2026-01-01T11:59:00Z";
+    journal
+        .accept(
+            c,
+            Receipt {
+                validity: 1,
+                uid: 1,
+                size: raw.len() as u32,
+                raw: Some(&raw),
+                state: "staged",
+                code: None,
+                received_at: "2026-01-01T12:00:00Z",
+                server_received_at: None,
+            },
+        )
+        .unwrap();
+    journal.store.refresh().unwrap();
+    assert_eq!(journal.missing_received_times(c, 1).unwrap(), [1]);
+    assert!(journal.missing_received_times(c, 2).unwrap().is_empty());
+    journal.backfill_received_time(c, 1, 1, first).unwrap();
+    journal.backfill_received_time(c, 1, 1, later).unwrap();
+    journal.store.refresh().unwrap();
+    assert!(journal.missing_received_times(c, 1).unwrap().is_empty());
+    let rows = journal.store.list("receipt", vec![], 10).unwrap();
+    assert_eq!(rows[0].record.flags, ["events_pending"]);
+    let job = journal.next_job(c).unwrap().unwrap();
+    assert_eq!(job.server_received_at.as_deref(), Some(first));
+    let attempts = || {
+        let receipt = journal
+            .store
+            .get("receipt", &job.receipt_id)
+            .unwrap()
+            .unwrap();
+        receipt.record.payload["attempts"].as_u64().unwrap()
+    };
+    journal.attempt(&job.receipt_id).unwrap();
+    assert_eq!(attempts(), 1);
+    journal.release_attempt(&job.receipt_id).unwrap();
+    assert_eq!(attempts(), 0);
+}
