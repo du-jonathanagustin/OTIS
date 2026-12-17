@@ -197,7 +197,12 @@ const citation = {
 };
 const modelEndpoint = "https://model.example.test/v1";
 const modelSecretRef = "PARSE_COMMAND_AI_SECRET_TEST";
-function watch(role: string, settings: Partial<SettingsReply["settings"]> = {}, demo = true) {
+function watch(
+  role: string,
+  settings: Partial<SettingsReply["settings"]> = {},
+  demo = true,
+  includePreferences = true
+) {
   const reply: SettingsReply = { revision: "7:1", settings: { ...shared.settings, ...settings } };
   const requests: { url: string; body: Record<string, unknown> }[] = [];
   const pins: WatchPin[] = [];
@@ -207,7 +212,8 @@ function watch(role: string, settings: Partial<SettingsReply["settings"]> = {}, 
     if (url.endsWith("/commands/list"))
       return Response.json({ ...roster, assignmentEnabled: demo });
     if (url.endsWith("/settings/get")) return Response.json(reply);
-    if (url.endsWith("/settings/preferences")) return Response.json({ timezone: "UTC" });
+    if (url.endsWith("/settings/preferences"))
+      return Response.json({ timezone: "UTC", deskNetwork: "HIGH" });
     if (url.endsWith("/options"))
       return Response.json({
         commands: ["demo-meridian", "demo-tern"],
@@ -284,7 +290,7 @@ function watch(role: string, settings: Partial<SettingsReply["settings"]> = {}, 
         <WatchSessionUpdateContext.Provider value={(pin) => pins.push(pin)}>
           <SettingsProvider>
             <WatchContextHeader />
-            <Settings />
+            <Settings includePreferences={includePreferences} />
           </SettingsProvider>
         </WatchSessionUpdateContext.Provider>
       </QueryClientProvider>
@@ -423,6 +429,7 @@ test("Viewer sees watch fields read-only with Not set and no suggestions", async
     const operation = view.getByLabelText("Operation / exercise") as HTMLInputElement;
     expect(operation.closest("fieldset")?.disabled).toBe(true);
     expect(operation.placeholder).toBe("Not set");
+    expect(view.getByText("No commands available.")).toBeTruthy();
     expect(view.getByText(/Not set: every ship is shown/)).toBeTruthy();
     for (const label of ["Own ship", "Group / command", "UTC watch turnovers"]) {
       expect(view.getByLabelText(label).closest("fieldset")?.disabled).toBe(true);
@@ -622,5 +629,20 @@ test("saved model and credential choices survive removal from the catalog", asyn
     expect(view.getByLabelText("Credential")).toHaveValue(secretRef);
   } finally {
     close();
+  }
+});
+
+test("desk network and demo reset appear together in the applicable settings tab", async () => {
+  for (const include of [true, false]) {
+    const { view, close } = watch("admin", {}, true, include);
+    try {
+      await view.findByRole("button", { name: "Reset my catch-up" });
+      expect(view.getByLabelText("Desk network")).toHaveValue("HIGH");
+      fireEvent.click(view.getByRole("button", { name: include ? "Command" : "AI", exact: true }));
+      expect(view.queryByLabelText("Desk network")).toBeNull();
+      expect(view.queryByRole("button", { name: "Reset my catch-up" })).toBeNull();
+    } finally {
+      close();
+    }
   }
 });

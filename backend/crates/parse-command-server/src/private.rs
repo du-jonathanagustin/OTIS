@@ -332,3 +332,33 @@ pub fn timestamp(value: &str) -> Result<String> {
         .to_utc()
         .to_rfc3339_opts(chrono::SecondsFormat::Nanos, true))
 }
+
+#[cfg(test)]
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn identity_cache_evicts_at_capacity_without_changing_persisted_ids() {
+    let endpoint = std::env::var("PARSE_COMMAND_TEST_OPENSEARCH_URL").unwrap();
+    let index = format!(
+        ".parse-command-test-{}",
+        token_hash(&random_token().unwrap())
+    );
+    let state = Store::new(&endpoint, &index).unwrap();
+    state.provision().await.unwrap();
+    let private = Private::new(state);
+    let first = private.id("first").await.unwrap();
+    private
+        .ids
+        .lock()
+        .unwrap()
+        .extend((1..2047).map(|n| (n.to_string(), n)));
+    private.id("last").await.unwrap();
+    assert_eq!(private.ids.lock().unwrap().len(), 2048);
+    private.id("overflow").await.unwrap();
+    assert_eq!(private.ids.lock().unwrap().len(), 1);
+    assert_eq!(private.id("first").await.unwrap(), first);
+    private
+        .state
+        .request(reqwest::Method::DELETE, &format!("/{index}"), None)
+        .await
+        .unwrap();
+}

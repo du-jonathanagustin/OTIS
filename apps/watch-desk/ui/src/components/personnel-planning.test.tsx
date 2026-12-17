@@ -534,3 +534,31 @@ test("planning associates fixed status and one-sided buffers with the correct ev
     fetch.mockRestore();
   }
 });
+
+test("only local demo coordinators can prepare an unconfigured scenario", async () => {
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({
+      ...scenario(),
+      configured: false,
+      inputVersion: null,
+      inputs: null,
+      assessment: null,
+      canCoordinate: true,
+    })
+  );
+  try {
+    for (const authMode of ["local_demo", "oidc"] as const) {
+      const { view, cleanup } = mount({ ...testSession, authMode });
+      try {
+        await view.findByText("No personnel planning scenario is configured.");
+        expect(
+          Boolean(view.queryByRole("button", { name: "Prepare fictional personnel scenario" }))
+        ).toBe(authMode === "local_demo");
+      } finally {
+        cleanup();
+      }
+    }
+  } finally {
+    fetch.mockRestore();
+  }
+});

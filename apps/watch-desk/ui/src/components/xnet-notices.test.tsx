@@ -297,3 +297,29 @@ test("network labels distinguish a combined desk from a single fictional network
     }
   }
 });
+
+test("a failed HIGH copy can be retried and only success refreshes notices", async () => {
+  let attempts = 0;
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    if (String(url).endsWith("/opened")) {
+      attempts++;
+      return attempts === 1 ? Response.json({}, { status: 503 }) : Response.json({ copied: true });
+    }
+    return Response.json({ items: [] });
+  });
+  const view = mount("HIGH", <XnetMessageStatus messageKey="one@r1" networks={["HIGH"]} />);
+  const invalidate = spyOn(view.client, "invalidateQueries");
+  try {
+    const retry = await view.findByRole("button", { name: "Retry copy record" });
+    expect(invalidate).not.toHaveBeenCalled();
+    fireEvent.click(retry);
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["xnet"] }));
+    expect(attempts).toBe(2);
+    expect(view.queryByRole("button", { name: "Retry copy record" })).toBeNull();
+  } finally {
+    view.unmount();
+    view.client.clear();
+    invalidate.mockRestore();
+    fetch.mockRestore();
+  }
+});

@@ -374,9 +374,12 @@ test("a pinned catch-up keeps its upper boundary and marks only unreviewed messa
   function Probe({ at }: { at: number }) {
     const model = useWatchCatchup({ rawSince: "session", filters: {}, now: at });
     return (
-      <output>
-        {model.until} {[...model.newMessageKeys].join(",")}
-      </output>
+      <>
+        <output>
+          {model.until} {[...model.newMessageKeys].join(",")}
+        </output>
+        <button onClick={model.refresh}>Refresh snapshot</button>
+      </>
     );
   }
   const renderAt = (at: number) => (
@@ -391,6 +394,8 @@ test("a pinned catch-up keeps its upper boundary and marks only unreviewed messa
     await view.findByText(`${now + 1} m@1`);
     view.rerender(renderAt(now + 60000));
     expect(view.getByText(`${now + 1} m@1`)).toBeTruthy();
+    fireEvent.click(view.getByRole("button", { name: "Refresh snapshot" }));
+    await view.findByText(`${now + 60001} m@1`);
   } finally {
     view.unmount();
     client.clear();
@@ -440,6 +445,44 @@ test("an incomplete review page cannot mark all messages reviewed", async () => 
     expect(view.getByRole("button", { name: "Mark all reviewed" })).toBeDisabled();
     expect(view.queryByText(/No undated or unassigned messages/)).toBeNull();
     expect(view.queryByText(/records on hidden ships/)).toBeNull();
+  } finally {
+    view.unmount();
+    client.clear();
+    fetch.mockRestore();
+  }
+});
+
+test("an empty pinned watch reports zero reviewed after the snapshot arrives", async () => {
+  const since = "2026-11-05T04:00:00Z";
+  const client = new QueryClient();
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async () =>
+    Response.json({
+      items: [],
+      returnedNewCount: 0,
+      unknownTime: [],
+      hiddenCount: 0,
+      unknownHiddenCount: 0,
+      unknownLimited: false,
+      watermark: 2,
+      nextBefore: null,
+      since,
+      until: new Date(now + 1).toISOString(),
+      availability: { newRecords: "available" },
+      scope: "test",
+    })
+  );
+  const route = "/calendar?since=session";
+  const view = renderWithProviders(
+    <WatchSessionContext.Provider value={{ scope: "test", since, basis: "last_seen" }}>
+      <QueryClientProvider client={client}>
+        <WatchTurnoverPanel turnovers={times} now={now} returnTo={route} />
+      </QueryClientProvider>
+    </WatchSessionContext.Provider>,
+    { route }
+  );
+  try {
+    await view.findByText(/0 of 0 reviewed/);
+    expect(view.getByRole("button", { name: "Mark all reviewed" })).toBeDisabled();
   } finally {
     view.unmount();
     client.clear();

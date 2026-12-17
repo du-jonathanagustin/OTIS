@@ -282,6 +282,17 @@ async fn summary_generation_uses_the_preserved_source_and_reuses_completed_work(
             pending.seq
         );
         store.refresh().await.unwrap();
+        // A changed model invalidates the cursor, even when it already points past the ledger.
+        let ledger = parse_command_state::Record::new(
+            "availability_log",
+            "committed",
+            json!({"entries":[{"messageKey":key}]}),
+        );
+        store.put(&ledger, None).await.unwrap();
+        let mut cursor = parse_command_state::Record::new("summary_cursor", "committed", json!({}));
+        cursor.order = 10;
+        cursor.category = "old-model".into();
+        store.put(&cursor, None).await.unwrap();
         let worker = tokio::spawn(summary::worker(
             app.clone(),
             Arc::new(AtomicBool::new(false)),
@@ -296,6 +307,18 @@ async fn summary_generation_uses_the_preserved_source_and_reuses_completed_work(
             }
         })
         .await;
+        let current = store
+            .get("summary_cursor", "committed")
+            .await
+            .unwrap()
+            .unwrap();
+        if env::var("PARSE_COMMAND_AUTO_SUMMARIES").unwrap() == "true" {
+            assert_eq!(current.record.order, 1);
+            assert_eq!(current.record.category, pending.record.category);
+        } else {
+            assert_eq!(current.record.order, 10);
+            assert_eq!(current.record.category, "old-model");
+        }
         worker.abort();
         let ready = ready.unwrap();
         assert_eq!(ready["summary"]["text"], "Synthetic summary");
@@ -326,18 +349,21 @@ async fn summary_generation_uses_the_preserved_source_and_reuses_completed_work(
             .await
             .unwrap();
     });
-    let status = tokio::task::spawn_blocking(move || {
-        child("summary_generation_uses_the_preserved_source_and_reuses_completed_work")
-            .arg("--ignored")
-            .env(CASE, &endpoint)
-            .env(ENDPOINTS, &endpoint)
-            .env("PARSE_COMMAND_AUTO_SUMMARIES", "false")
-            .status()
-            .unwrap()
-    })
-    .await
-    .unwrap();
+    for auto in ["false", "true"] {
+        let endpoint = endpoint.clone();
+        let status = tokio::task::spawn_blocking(move || {
+            child("summary_generation_uses_the_preserved_source_and_reuses_completed_work")
+                .arg("--ignored")
+                .env(CASE, &endpoint)
+                .env(ENDPOINTS, &endpoint)
+                .env("PARSE_COMMAND_AUTO_SUMMARIES", auto)
+                .status()
+                .unwrap()
+        })
+        .await
+        .unwrap();
+        assert!(status.success());
+        assert_eq!(calls.swap(0, Ordering::SeqCst), 1);
+    }
     server.abort();
-    assert!(status.success());
-    assert_eq!(calls.load(Ordering::SeqCst), 1);
 }

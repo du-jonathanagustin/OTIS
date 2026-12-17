@@ -63,6 +63,64 @@ test("missing records stay explicit, and retrying an expired page starts again a
     fetch.mockRestore();
   }
 });
+function readerTransport() {
+  return createRouterTransport((router) => {
+    router.service(AppService, { getIdentity: () => ({ username: "test-user" }) });
+    router.service(DraftService, {
+      readDraft: () => ({}),
+      readPreparation: () => ({ fieldsJson: "{}", historyJson: "[]" }),
+    });
+  });
+}
+test("opening a card on the second page keeps its surrounding results", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    const list = String(url).endsWith("/messages/list");
+    const second = body.pageToken === "second";
+    return Response.json({
+      messages:
+        list && !second
+          ? []
+          : [
+              {
+                id: "1",
+                sourceMessageId: "example@r1",
+                subject: "Second page report",
+                processingStatus: "parsed",
+              },
+            ],
+      meta: {
+        page: second ? 2 : 1,
+        totalPages: 2,
+        totalRecords: 2,
+        nextPageToken: second ? undefined : "second",
+      },
+    });
+  });
+  const view = renderWithProviders(
+    <TransportProvider transport={readerTransport()}>
+      <QueryClientProvider client={client}>
+        <Messages />
+        <MessageLocation />
+      </QueryClientProvider>
+    </TransportProvider>,
+    { route: "/messages" }
+  );
+  try {
+    fireEvent.click(await view.findByRole("button", { name: "Next results page" }));
+    fireEvent.click(await view.findByText("Second page report"));
+    await waitFor(() =>
+      expect(view.getByTestId("message-location").textContent).toContain("record=example")
+    );
+    expect(view.getByLabelText("Results page").textContent).toBe("2 / 2");
+    expect(view.container.querySelector('.record-entry[aria-pressed="true"]')).toBeTruthy();
+  } finally {
+    view.unmount();
+    client.clear();
+    fetch.mockRestore();
+  }
+});
 test("message page mounts loading and keeps search mode server-owned", () => {
   const view = renderWithProviders(<Messages />, { route: "/messages?record=missing" });
   expect(view.getByRole("searchbox", { name: "Search Message records" })).toBeTruthy();
@@ -185,6 +243,7 @@ test("message search opens a compact reader on selection and closes back to full
   const message = create(MessageRecordSchema, {
     id: 1n,
     sourceMessageId: key,
+    processingStatus: "parsed",
     subject: "Exercise communications preview",
     sender: "TRAINING COMMAND",
     rawText: "MSGID/OPTASK COMMS//",
@@ -242,13 +301,7 @@ test("message search opens a compact reader on selection and closes back to full
       meta: {},
     }
   );
-  const transport = createRouterTransport((router) => {
-    router.service(AppService, { getIdentity: () => ({ username: "test-user" }) });
-    router.service(DraftService, {
-      readDraft: () => ({}),
-      readPreparation: () => ({ fieldsJson: "{}", historyJson: "[]" }),
-    });
-  });
+  const transport = readerTransport();
   const view = renderWithProviders(
     <TransportProvider transport={transport}>
       <QueryClientProvider client={client}>
@@ -269,6 +322,11 @@ test("message search opens a compact reader on selection and closes back to full
     expect(view.queryByRole("article", { name: "Selected message" })).toBeNull();
     expect(view.queryByText("Select a Message record")).toBeNull();
     fireEvent.click(view.getByRole("button", { name: /Exercise communications preview/ }));
+    expect(
+      view.container
+        .querySelector(".message-reader-status .record-status")
+        ?.textContent?.toLowerCase()
+    ).toContain("parsed");
     expect(location.textContent).not.toContain("tab=");
     expect(location).toHaveAttribute("data-method", "PUSH");
     expect(view.getByRole("article", { name: "Selected message" })).toBeTruthy();

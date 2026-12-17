@@ -76,3 +76,18 @@ fn conflicting_or_missing_update_sequence_requires_review() {
             .contains(&json!("conflicting_update_sequence"))
     );
 }
+
+#[test]
+fn duplicate_initials_are_idempotent_but_distinct_reports_require_review() {
+    let initial = report("initial", "INITIAL", "2026-11-05T12:00:00Z", None);
+    let single = project(std::slice::from_ref(&initial), false);
+    assert_eq!(project(&[initial.clone(), initial.clone()], false), single);
+    let competing = report("other", "INITIAL", "2026-11-05T12:00:30Z", None);
+    let result = project(&[initial, competing], false);
+    assert!(
+        result[0]["review_flags"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("conflicting_initials"))
+    );
+}

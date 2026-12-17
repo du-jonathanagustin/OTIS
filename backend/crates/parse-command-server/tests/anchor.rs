@@ -134,6 +134,17 @@ async fn original_amendment_cancellation_update_exact_item_and_persist_reviews()
     let viewer = role_identity("viewer").unwrap();
     let initial = workflow(&app).await;
     let source = initial.tasks[TASK].source.message_key.clone();
+    for (key, expected) in [(source.clone(), 1), (binding("amendment").source_key, 0)] {
+        let filtered = anchor::execute(
+            &app,
+            &viewer,
+            "current",
+            serde_json::from_value(json!({"messageKey":key})).unwrap(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(filtered["items"].as_array().unwrap().len(), expected);
+    }
     let other_tasks = initial
         .tasks
         .iter()
@@ -217,6 +228,19 @@ async fn original_amendment_cancellation_update_exact_item_and_persist_reviews()
     );
     assert_eq!(rows[0]["messageKey"], binding("amendment").source_key);
     let old_window = timeline(&app, "2026-11-10T09:00:00Z", "2026-11-10T10:00:00Z").await;
+    for window in [&schedule, &old_window] {
+        let key = binding("amendment").source_key;
+        assert_eq!(
+            window["messages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|m| m["sourceMessageId"] == key)
+                .count(),
+            1,
+            "retain one copy of the current source across affected windows"
+        );
+    }
     assert!(managed_rows(&old_window).is_empty());
     assert!(
         !old_window["meta"]["timelineItems"]

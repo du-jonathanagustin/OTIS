@@ -7,7 +7,9 @@ import { DisplayTimeProvider, useDisplayTime } from "../components/display-time"
 import type { AccountSettings } from "../components/session";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { NotificationPanel } from "../components/notifications";
-import { SessionContext } from "../components/session";
+import { useState } from "react";
+import { StationSummary } from "../components/station-assignment";
+import { SessionContext, useSession } from "../components/session";
 import { SettingsContext, type SettingsReply } from "../components/settings-data";
 import { createRouterTransport } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
@@ -49,35 +51,39 @@ test("admin account page includes shared management controls and honors a Users 
     ...testSession,
     user: { ...testSession.user!, role: "admin" as const },
   };
-  const view = renderWithProviders(
-    <TransportProvider transport={transport}>
-      <SessionContext.Provider
-        value={{
-          session: adminSession,
-          refresh: async () => {},
-          saveSettings: async () => {},
-          logout: async () => {},
-        }}
-      >
-        <SettingsContext.Provider value={{ shared: sharedSettings, timezone: "UTC" }}>
-          <Account />
-        </SettingsContext.Provider>
-      </SessionContext.Provider>
-    </TransportProvider>,
-    { route: "/account?settings=users" }
-  );
-  try {
-    await waitFor(() =>
-      expect(view.getByRole("button", { name: "Users" })).toHaveAttribute("aria-pressed", "true")
+  for (const section of ["users", "ai"]) {
+    const view = renderWithProviders(
+      <TransportProvider transport={transport}>
+        <SessionContext.Provider
+          value={{
+            session: adminSession,
+            refresh: async () => {},
+            saveSettings: async () => {},
+            logout: async () => {},
+          }}
+        >
+          <SettingsContext.Provider value={{ shared: sharedSettings, timezone: "UTC" }}>
+            <Account />
+          </SettingsContext.Provider>
+        </SessionContext.Provider>
+      </TransportProvider>,
+      { route: `/account?settings=${section}` }
     );
-    expect(view.getByRole("button", { name: "Command" })).toBeTruthy();
-    expect(view.getByRole("button", { name: "AI" })).toBeTruthy();
-    expect(view.getByRole("heading", { name: "Workspace settings" })).toBeTruthy();
-    expect(view.queryByRole("button", { name: "Preferences" })).toBeNull();
-  } finally {
-    view.unmount();
-    fetch.mockRestore();
+    try {
+      await waitFor(() =>
+        expect(
+          view.getByRole("button", { name: section === "users" ? "Users" : "AI" })
+        ).toHaveAttribute("aria-pressed", "true")
+      );
+      expect(view.getByRole("button", { name: "Command" })).toBeTruthy();
+      expect(view.getByRole("button", { name: "AI" })).toBeTruthy();
+      expect(view.getByRole("heading", { name: "Workspace settings" })).toBeTruthy();
+      expect(view.queryByRole("button", { name: "Preferences" })).toBeNull();
+    } finally {
+      view.unmount();
+    }
   }
+  fetch.mockRestore();
 });
 
 test("saving narrower relevance refreshes notifications and removes previously matching traffic", async () => {
@@ -120,6 +126,7 @@ test("saving narrower relevance refreshes notifications and removes previously m
     return new Response(JSON.stringify({ ...testSession, settings }));
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const reset = spyOn(client, "resetQueries");
   const view = renderWithProviders(
     <AccountProfileProvider>
       <QueryClientProvider client={client}>
@@ -140,6 +147,7 @@ test("saving narrower relevance refreshes notifications and removes previously m
     fireEvent.click(view.getByRole("button", { name: "Save settings" }));
     await waitFor(() => expect(view.getByText(/Settings saved/)).toBeTruthy());
     expect(reads).toBe(2);
+    expect(reset).toHaveBeenCalledTimes(1);
     expect(view.queryByRole("button", { name: /Other command review/ })).toBeNull();
     await waitFor(() => expect(view.getByText("You're up to date")).toBeTruthy());
   } finally {
@@ -208,5 +216,64 @@ test("account shows stable ID and prior sign-in; saved preferences update the vi
   } finally {
     view.unmount();
     fetch.mockRestore();
+  }
+});
+
+test("a rejected sign-out remains recoverable in the active account", async () => {
+  function SignOut() {
+    const { logout } = useSession();
+    const [error, setError] = useState("");
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => void logout().catch((e: Error) => setError(e.message))}
+        >
+          Sign out
+        </button>
+        <span>{error}</span>
+      </>
+    );
+  }
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+    String(url).endsWith("/auth/logout")
+      ? new Response(null, { status: 503 })
+      : Response.json(testSession)
+  );
+  const view = renderWithProviders(
+    <AccountProfileProvider>
+      <SignOut />
+    </AccountProfileProvider>
+  );
+  try {
+    fireEvent.click(await view.findByRole("button", { name: "Sign out" }));
+    await view.findByText("Sign-out failed. Please retry.");
+    expect(view.getByRole("button", { name: "Sign out" })).toBeEnabled();
+  } finally {
+    view.unmount();
+    fetch.mockRestore();
+  }
+});
+
+test("station provenance distinguishes administrator and identity provider assignments", () => {
+  for (const source of ["admin", "oidc"] as const) {
+    const view = renderWithProviders(
+      <StationSummary
+        assignment={{
+          source,
+          shipName: "Example",
+          department: "Operations",
+          watchStation: "Desk",
+          commandIds: ["demo"],
+          responsibilityIds: [],
+          revision: 1,
+          includeUnassigned: false,
+        }}
+      />
+    );
+    expect(view.getByText(/Personal preferences can narrow/).textContent).toContain(
+      source === "oidc" ? "Assigned from your sign-in profile." : "Assigned by an administrator."
+    );
+    view.unmount();
   }
 });

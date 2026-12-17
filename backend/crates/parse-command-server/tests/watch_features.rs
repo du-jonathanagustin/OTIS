@@ -1029,3 +1029,47 @@ async fn briefing_command_choices_are_sorted_and_flag_truncation() {
     assert_eq!(ids[255], "ship-255");
     support::cleanup(&app.private.state).await;
 }
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn demo_roster_defaults_include_unassigned_but_do_not_authorize_own_ship() {
+    let app = support::app_with_demo(true).await;
+    let token = app.private.create_session("admin").await.unwrap();
+    let request = |field: &str, values: Value| {
+        serde_json::from_value(json!({"field":field,"values":values})).unwrap()
+    };
+    let snapshot = watch_context::read(&app.private.state, true).await.unwrap();
+    assert!(
+        watch_context::update_with_commands(
+            snapshot,
+            request("ownShipId", json!(["demo-meridian"])),
+            "admin",
+            &Default::default(),
+            true,
+            &[]
+        )
+        .is_err()
+    );
+    let ships = json!(["unit:demo-meridian", "unassigned:"]);
+    let _ = watch_context::handle(
+        State(app.clone()),
+        Path("update".into()),
+        headers(&token),
+        Json(request("defaultShips", ships.clone())),
+    )
+    .await
+    .unwrap();
+    let list = parse_command_server::commands::list(
+        State(app.clone()),
+        headers(&token),
+        Json(parse_command_server::commands::Request {}),
+    )
+    .await
+    .unwrap()
+    .0;
+    assert_eq!(
+        list["defaultShips"],
+        json!(["unassigned:", "unit:demo-meridian"])
+    );
+    support::cleanup(&app.private.state).await;
+}

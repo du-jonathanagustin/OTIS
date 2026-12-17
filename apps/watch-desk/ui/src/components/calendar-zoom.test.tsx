@@ -16,11 +16,13 @@ function ZoomGrid({
   view = "day",
   interval = 60,
   viewportHeight = 480,
+  initialScroll = 0,
   onRender,
 }: {
   view?: CalendarView;
   interval?: number;
   viewportHeight?: number;
+  initialScroll?: number;
   onRender?: () => void;
 }) {
   const root = useRef<HTMLDivElement | null>(null);
@@ -42,9 +44,10 @@ function ZoomGrid({
               node.querySelectorAll(".rbc-time-gutter .rbc-timeslot-group").length
           ),
       });
+      scroller.scrollTop = initialScroll;
       scroller.getBoundingClientRect = () => ({ top: 100 }) as DOMRect;
     },
-    [viewportHeight]
+    [viewportHeight, initialScroll]
   );
   useCalendarZoom(root, view, interval, "same-day");
   onRender?.();
@@ -310,4 +313,16 @@ test("repeated zoom input cancels the earlier save and unmount clears the pendin
   } finally {
     clear.mockRestore();
   }
+});
+
+test("restoring zoom preserves the hour already scrolled into view", async () => {
+  const { storage } = zoomStorage({ dayHourHeight: 88 });
+  const view = renderWithProviders(
+    <CalendarPreferencesProvider scope="opening" storage={storage}>
+      <ZoomGrid initialScroll={132} />
+    </CalendarPreferencesProvider>
+  );
+  await waitFor(() =>
+    expect(view.container.querySelector(".rbc-time-content")?.scrollTop).toBe(264)
+  );
 });

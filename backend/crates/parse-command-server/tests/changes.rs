@@ -451,3 +451,32 @@ fn standalone_recurrence_takes_its_title_from_the_icd_type_field() {
     assert_eq!(events[0]["kind"], "recurring");
     assert_eq!(events[0]["title"], "communications check");
 }
+#[test]
+fn unassigned_and_unknown_times_have_separate_visibility_and_limit_indicators() {
+    let mut records = db();
+    add(
+        &mut records,
+        "missing unit",
+        Some(1),
+        Some("2026-11-05T05:00:00Z"),
+        &[],
+    );
+    let mut filters = request();
+    filters.filters.command_ids = vec!["demo-tern".into()];
+    let result = read_connection(&records, &filters).unwrap();
+    assert_eq!(result["hiddenShipIds"], json!(["unassigned:"]));
+    for seq in 2..=52 {
+        add(
+            &mut records,
+            &format!("undated {seq}"),
+            Some(seq),
+            None,
+            &["demo-tern"],
+        );
+        if seq >= 51 {
+            let result = read_connection(&records, &filters).unwrap();
+            assert_eq!(result["unknownTime"].as_array().unwrap().len(), 50);
+            assert_eq!(result["unknownLimited"], seq > 51);
+        }
+    }
+}

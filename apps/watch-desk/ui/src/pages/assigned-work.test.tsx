@@ -57,7 +57,14 @@ function setup(
     pendingSources: [],
     items: [
       original,
-      { ...task("unknown"), dueAt: null, overdue: false },
+      {
+        ...task("unknown"),
+        start: null,
+        end: null,
+        instructionStatus: "cancelled",
+        dueAt: null,
+        overdue: false,
+      },
       {
         ...task("unassigned"),
         ownerId: null,
@@ -116,6 +123,7 @@ test("queue shows exact evidence, unknown/unassigned/overdue states and filters"
     await waitFor(() =>
       expect(view.getByRole("article", { name: "Review original" })).toBeTruthy()
     );
+    expect(view.getByText(/Cancelled — removed from active scheduling/)).toBeTruthy();
     expect(view.getByText("Due time unknown")).toBeTruthy();
     expect(view.getByText(/OPS · Unassigned/)).toBeTruthy();
     const card = within(view.getByRole("article", { name: "Review original" }));
