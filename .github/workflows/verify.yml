@@ -43,9 +43,11 @@ jobs:
           scripts/ci/prepare-ui.sh
       - name: Typecheck, lint, test and bundle
         run: scripts/ci/checks.sh ui
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      - name: Build and smoke UI runtime image
+        run: bash scripts/ci/check-ui-image.sh
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.3"
+          go-version: "1.27.5"
           cache: false
       - name: Check the retained Go application
         working-directory: apps/watch-desk
@@ -120,8 +122,10 @@ jobs:
       - name: Prepare schema and deployment tools
         run: |
           python3 -m venv "$RUNNER_TEMP/checks"
-          "$RUNNER_TEMP/checks/bin/python" -m pip install 'jsonschema[format-nongpl]==4.26.0' 'PyYAML==6.0.3'
-          npm install --prefix "$RUNNER_TEMP/buf" --no-audit --no-fund @bufbuild/buf@1.74.0
+          "$RUNNER_TEMP/checks/bin/python" -m pip install 'jsonschema[format-nongpl]==4.26.0' 'PyYAML==6.0.5'
+          "$RUNNER_TEMP/checks/bin/python" -m pip install -r backend/search/requirements.lock
+          "$RUNNER_TEMP/checks/bin/python" -m pip install -r scripts/mutation/requirements.txt
+          npm install --prefix "$RUNNER_TEMP/buf" --no-audit --no-fund @bufbuild/buf@1.76.0
           printf '%s\n' "$RUNNER_TEMP/tools" "$RUNNER_TEMP/checks/bin" "$RUNNER_TEMP/buf/node_modules/.bin" >> "$GITHUB_PATH"
       - name: Validate schemas, generated bindings and Python tests
         run: scripts/ci/checks.sh contracts
@@ -141,9 +145,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: "1.27.3"
+          go-version: "1.27.5"
           cache: false
       - name: Install Helm
         run: |

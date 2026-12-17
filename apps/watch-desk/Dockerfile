@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:24.11.1-bookworm-slim AS node-tools
+FROM node:24.24.0-bookworm-slim AS node-tools
 FROM oven/bun:1.4.5@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS ui
 COPY --from=node-tools /usr/local/bin/node /usr/local/bin/node
 ENV PATH="/opt/ark-toolchain/node_modules/.bin:${PATH}"
@@ -25,7 +25,7 @@ RUN ln -s /opt/ark-toolchain/node_modules ark/node_modules \
     && bun scripts/bind-tools.ts /opt/ark-toolchain \
     && NODE_ENV=production bun --no-env-file --config=ark/pipeline/bunfig.toml ark/pipeline/build-ui.ts
 
-FROM golang:1.27.3-bookworm AS go
+FROM golang:1.27.5-bookworm AS go
 WORKDIR /src
 ENV CGO_ENABLED=0 GOWORK=off
 COPY go.mod go.sum ./
@@ -47,13 +47,16 @@ RUN bun --no-env-file --config=/src/ark/pipeline/bunfig.toml \
     --tsconfig-override=/src/ark/pipeline/tsconfig.json test \
     --preload ./ark/pipeline/test-setup.ts ./ui/src/
 
-FROM nginx:1.30.6-alpine-slim@sha256:f65ed258206d1eb6c4eb6141111715a2cf94ac0a4ec9675fc2da186f7aadb163 AS runtime
+FROM nginx:1.30.9-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682 AS runtime
 COPY --from=ui /src/ui/build /usr/share/nginx/html
 COPY --chmod=0644 deploy/nginx.conf /etc/nginx/nginx.conf
 # The base nginx entrypoint reads /etc/resolv.conf and renders the DNS include
 # on the writable tmpfs, even with a non-root user and read-only root filesystem.
 COPY --chmod=0644 deploy/resolver.conf.template /etc/nginx/templates/resolver.conf.template
+# COPY can create the parent without search permission for the non-root user.
+RUN chmod 0755 /etc/nginx/templates
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1 NGINX_ENVSUBST_OUTPUT_DIR=/tmp
 USER 65532:65532
+RUN test -x /etc/nginx/templates && test -r /etc/nginx/templates/resolver.conf.template
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=6 CMD wget -Y off -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1

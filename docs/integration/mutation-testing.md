@@ -110,7 +110,7 @@ for every subprocess. Run only in disposable development environments.
 
 ## Repeat on the current revision
 
-Use a clean checkout, Python 3.12, Helm 3.19, Bun 1.4.5, Rust 1.97.1, a C
+Use a clean checkout, Python 3.12, Helm 3.19, Bun 1.4.5, Rust 1.100.1, a C
 toolchain and the OpenSSL CLI. Prepare the normal client and Ark dependencies
 as in the [UI build](../../apps/watch-desk/Dockerfile). Install chart
 dependencies before the Helm tests. Use the same absolute path when building
