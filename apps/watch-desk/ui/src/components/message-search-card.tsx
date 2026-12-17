@@ -40,7 +40,9 @@ export function MessageSearchCard({
       }}
     >
       <span className="record-card-heading">
-        <OptaskIcon type={header?.type} />
+        <span aria-hidden="true" className="flex">
+          <OptaskIcon type={header?.type} />
+        </span>
         <span className="record-card-type" title={type}>
           {type}
         </span>

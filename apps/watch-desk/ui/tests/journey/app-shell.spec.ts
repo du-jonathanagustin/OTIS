@@ -26,7 +26,7 @@ test("watchstander orients, inspects a record reference and returns", async ({ p
     await expect(page).toHaveURL(/interval=30/);
     await expect(calendarEvent(page, "Fictional night watch")).toBeVisible();
     const calendarURL = page.url();
-    const account = page.getByRole("button", { name: "Account menu" });
+    const account = page.getByRole("button", { name: /^Account menu for .+/ });
     await account.focus();
     await page.keyboard.press("Enter");
     await expect(page.getByRole("menu", { name: "Account", exact: true })).toBeVisible();
