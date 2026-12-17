@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AccountProfileProvider } from "./AccountProfileProvider";
 import { useSession, isAccountSession, type AccountSession } from "./session";
 import { testSession } from "../test-utils/render";
-import { beginSessionAccess } from "./session-access";
+import { beginSessionAccess, sessionFetch } from "./session-access";
 import { SettingsProvider } from "./SettingsProvider";
 import { useSettings } from "./settings-data";
 
@@ -348,5 +348,22 @@ test("revoked profile offers native sign-in without showing the workspace", asyn
     view.unmount();
     cache.clear();
     fetch.mockRestore();
+  }
+});
+
+test("releasing a stale session leaves the current gate in place until its own release", async () => {
+  const fetchMock = spyOn(globalThis, "fetch").mockResolvedValue(response({}));
+  const previous = beginSessionAccess();
+  const current = beginSessionAccess();
+  try {
+    previous.release();
+    await expect(sessionFetch("/api/v1/auth/session")).rejects.toThrow("Session unavailable");
+    expect(fetchMock).not.toHaveBeenCalled();
+    current.release();
+    await sessionFetch("/api/v1/auth/session");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  } finally {
+    current.release();
+    fetchMock.mockRestore();
   }
 });

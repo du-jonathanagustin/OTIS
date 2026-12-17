@@ -117,6 +117,11 @@ test("panel prefills ships, filters types, downloads a calendar, and explains an
     ).not.toBeChecked();
     expect(dialog.getByLabelText("From (UTC)")).toHaveValue("2026-11-05");
     expect(dialog.getByLabelText("Through (UTC)")).toHaveValue("2026-11-12");
+    expect(dialog.queryByText("No event types in this window.")).toBeNull();
+    expect(dialog.queryByText(/^And .* more\.$/)).toBeNull();
+    for (const label of ["From (UTC)", "Through (UTC)"]) {
+      expect(dialog.getByLabelText(label)).not.toHaveAttribute("aria-describedby");
+    }
     expect(requests[0]).toEqual({
       dataset: "canonical",
       from: "2026-11-05T00:00:00.000Z",
@@ -292,6 +297,12 @@ test("date edits read the new UTC window, invalid ranges block export, partial r
     const reads = requests.length;
     fireEvent.change(dialog.getByLabelText("Through (UTC)"), { target: { value: "2026-11-04" } });
     expect(dialog.getByRole("alert").textContent).toContain("Choose valid dates");
+    for (const label of ["From (UTC)", "Through (UTC)"]) {
+      expect(dialog.getByLabelText(label)).toHaveAttribute(
+        "aria-describedby",
+        dialog.getByRole("alert").id
+      );
+    }
     expect(dialog.getByRole("button", { name: "Download .ics" })).toBeDisabled();
     expect(dialog.queryByRole("region", { name: "Export preview" })).toBeNull();
     expect(requests).toHaveLength(reads);
@@ -336,6 +347,7 @@ test("sync sends only the filtered ICS with same-origin credentials and reports 
     fireEvent.click(view.getByRole("button", { name: "Export calendar" }));
     const dialog = within(view.getByRole("dialog"));
     await waitFor(() => expect(dialog.getByText("2 events from 1 message selected")).toBeTruthy());
+    expect(dialog.queryByText(/Choose at most 500 events/)).toBeNull();
     fireEvent.click(dialog.getByRole("button", { name: "Sync demo calendar" }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(dialog.getByRole("button", { name: "Syncing…" })).toBeDisabled();

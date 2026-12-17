@@ -138,6 +138,17 @@ test("personnel panel shows exact people, source links, collision, feasible slot
     expect(source.getAttribute("href")).toContain(encodeURIComponent(sourceKey));
     expect(view.getByText("Local planning source: local:meridian-training@1")).toBeTruthy();
     expect(view.getByText(/Qualifications: COMMS-TRAINING/)).toBeTruthy();
+    expect(view.getByText("Communications window and Local training")).toBeTruthy();
+    expect(view.getByText(/Fixed source-directed event/)).toBeTruthy();
+    expect(view.getByText(/Movable local training plan/)).toBeTruthy();
+    expect(view.getAllByText(/Fictional Meridian operator \(P-01\)/).length).toBeGreaterThanOrEqual(
+      2
+    );
+    expect(view.getAllByText(/Required qualifications: COMMS-TRAINING/)).toHaveLength(2);
+    expect(view.getByText(/Input version: anchor-2/)).toBeTruthy();
+    expect(view.getByText(/Availability: 2026-11-10 09:00–12:00 UTC/)).toBeTruthy();
+    expect(view.getByText(/Personnel observed: 2026-11-10 08:00 UTC/)).toBeTruthy();
+    expect(view.getByText(/Declared complete scenario coverage/)).toBeTruthy();
   } finally {
     cleanup();
     fetch.mockRestore();
@@ -190,6 +201,7 @@ test("saving then accepting a proposal sends versions and renders the persisted 
     await waitFor(() =>
       expect(view.getByRole("button", { name: "Accept local training move" })).toBeEnabled()
     );
+    expect(await view.findByText(/Proposal saved for coordinator review/)).toBeTruthy();
     fireEvent.change(view.getByLabelText("Decision reason (optional)"), {
       target: { value: "Preserve the fixed window" },
     });
@@ -197,6 +209,7 @@ test("saving then accepting a proposal sends versions and renders the persisted 
     await waitFor(() =>
       expect(view.getByText(/Accepted local training move · coordinator/)).toBeTruthy()
     );
+    expect(await view.findByText(/Decision saved\. The local plan/)).toBeTruthy();
     expect(
       within(view.getByRole("article", { name: "Local training" })).getByText(
         "2026-11-10 11:15–11:45 UTC"

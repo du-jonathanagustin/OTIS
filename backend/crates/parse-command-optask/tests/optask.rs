@@ -441,6 +441,7 @@ fn different_datums_bad_checksums_and_crossing_rings_are_reviewable_without_geom
     for record in [
         "GEODATUM/ADI-E//\nAREA/0000N00000E/0000N00100E/0100N00000E//",
         "PIM/101122S7-0203344W5/011200Z3/EXAMPLE//",
+        "AREA/0000N00000E/0200N00300E/0200N00000E/0000N00200E//",
         "AREA/0000N00000E/0200N00200E/0200N00000E/0000N00200E//",
     ] {
         let parsed = run(&body("OPTASK MCM", record), None).unwrap();
@@ -635,4 +636,98 @@ fn missing_year_uses_intake_year_and_named_locations_are_valid_without_map_geome
     )
     .unwrap();
     assert!(no_month.core.get().activities[0].at.is_none());
+}
+
+#[test]
+fn profile_specific_task_sets_project_participants_and_radio_limits() {
+    let ew = run(
+        &body("OPTASK EW", "ESMTASK/ALPHA/SEARCH/FREQLIM:12MHZ//"),
+        None,
+    )
+    .unwrap();
+    assert_eq!(ew.core.get().activities[0].participants, ["ALPHA"]);
+    assert_eq!(ew.core.get().frequencies[0].hz, Some(12_000_000));
+    let asw = run(&body("OPTASK ASW", "TASMISSN/SEARCH/BRAVO//"), None).unwrap();
+    assert_eq!(asw.core.get().activities[0].participants, ["BRAVO"]);
+    let aaw = run(&body("OPTASK AAW", "FORCEMAR/A/B/1MHZ/C/2MHZ/D//"), None).unwrap();
+    assert_eq!(
+        aaw.core
+            .get()
+            .frequencies
+            .iter()
+            .map(|f| f.hz)
+            .collect::<Vec<_>>(),
+        [Some(1_000_000), Some(2_000_000)]
+    );
+}
+
+#[test]
+fn only_supported_time_and_header_uncertainties_trigger_review() {
+    let source = body("OPTASK COMMS", "PERIOD/011200ZJAN2026/UFN//");
+    let parsed = run(&source, None).unwrap();
+    assert_eq!(
+        parsed.core.get().review_flags,
+        ["partial_interpretation", "inferred_profile"]
+    );
+    assert!(!parsed.audit.iter().any(|e| {
+        e.get()
+            .payload
+            .get("detail")
+            .is_some_and(|v| v["disposition"] == "no_scheduled_fact")
+    }));
+    for (record, flag) in [
+        ("REF/A/EXAMPLE//", "lineage_review"),
+        ("CAVEAT/EXAMPLE//", "security_review"),
+        ("PERIOD/011000ZJAN2026/011100ZJAN2026//", "time_conflict"),
+        (
+            "PERIOD/011200ZJAN2026/021200ZJAN2026//\nCOMCHECK/031200ZJAN2026/UNIT/COORD:TEST/CND:1//",
+            "time_conflict",
+        ),
+    ] {
+        let parsed = run(&body("OPTASK COMMS", record), None).unwrap();
+        assert!(
+            parsed.core.get().review_flags.iter().any(|v| v == flag),
+            "{record}: {:?}",
+            parsed.core.get().review_flags
+        );
+    }
+}
+
+#[test]
+fn clockwise_triangle_has_counterclockwise_output_and_named_areas_have_no_geometry() {
+    let parsed = run(
+        &body("OPTASK MCM", "AREA/0000N00000E/0100N00000E/0000N00100E//"),
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        parsed.core.get().locations[0].shape.as_ref().unwrap()["coordinates"],
+        json!([[[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [0.0, 0.0]]])
+    );
+    let named = run(&body("OPTASK AAW", "AREA/NAME:ALPHA//"), None).unwrap();
+    assert!(
+        !named
+            .core
+            .get()
+            .review_flags
+            .iter()
+            .any(|f| f == "geospatial_review")
+    );
+}
+
+#[test]
+fn link_keeps_bare_frequencies_and_missing_changeover_clocks() {
+    let parsed = run(
+        &body(
+            "OPTASK LINK",
+            "DALKFREQ/DATA/FD:TEST/5MHZ/P/B7D//\nCRYPTDAT/TEST/KEY/-//",
+        ),
+        None,
+    )
+    .unwrap();
+    let core = parsed.core.get();
+    assert_eq!(core.frequencies[0].hz, Some(5_000_000));
+    assert_eq!(core.activities.len(), 1);
+    assert!(core.activities[0].at.is_none());
+    assert!(core.review_flags.iter().any(|v| v == "time_review"));
 }

@@ -113,6 +113,17 @@ test("queue shows exact evidence, unknown/unassigned/overdue states and filters"
     expect(view.getByText(/OPS · Unassigned/)).toBeTruthy();
     const card = within(view.getByRole("article", { name: "Review original" }));
     expect(card.getByText("Overdue review")).toBeTruthy();
+    expect(card.getByText(/OPS · Local owner · P-01/)).toBeTruthy();
+    expect(card.getByText("Review required")).toHaveClass("badge-warning");
+    expect(card.getByText("Review flags: unprojected_sets")).toBeTruthy();
+    expect(card.getByText(/Source contacts .*External POC/)).toBeTruthy();
+    expect(card.queryByText("Event time unresolved")).toBeNull();
+    expect(view.queryByText(/Awaiting parser publication/)).toBeNull();
+    expect(view.queryByText(/coordinator must set up/)).toBeNull();
+    expect(view.queryByText(/No visible work matches/)).toBeNull();
+    fireEvent.change(view.getByLabelText("Show work"), { target: { value: "unassigned" } });
+    expect(view.getAllByRole("article")).toHaveLength(1);
+    expect(view.getByRole("article", { name: "Review unassigned" })).toBeTruthy();
     expect(card.getByRole("link", { name: /Open exact source/ }).getAttribute("href")).toContain(
       "record=sha256%3A"
     );
@@ -152,6 +163,10 @@ test("reassignment persists visible owner and stale errors survive a refresh", a
     fireEvent.change(card.getByLabelText("Decision reason"), {
       target: { value: "Relief coordination" },
     });
+    expect(card.getByLabelText("Local owner")).toHaveValue("test-user");
+    expect(card.getByRole("button", { name: "Save progress" })).toBeDisabled();
+    fireEvent.change(card.getByLabelText("Task progress"), { target: { value: "in_progress" } });
+    expect(card.getByRole("button", { name: "Save progress" })).toBeEnabled();
     fireEvent.change(card.getByLabelText("Local owner"), { target: { value: "demo:dev-admin" } });
     await act(async () => {
       fireEvent.click(card.getByRole("button", { name: "Reassign" }));

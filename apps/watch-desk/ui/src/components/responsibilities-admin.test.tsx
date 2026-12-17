@@ -48,7 +48,7 @@ test("non-administrators cannot load or edit responsibility definitions", () => 
 test("administrator creates and edits category mappings, retaining failed edits for retry", async () => {
   let items: ResponsibilityProfile[] = [];
   let fail = false;
-  const writes: { method: string; body: unknown }[] = [];
+  const writes: { path: string; method: string; body: unknown }[] = [];
   const fetch = spyOn(globalThis, "fetch").mockImplementation(async (_path, init) => {
     if (init?.method === "POST" || init?.method === "PATCH") {
       if (fail)
@@ -56,16 +56,29 @@ test("administrator creates and edits category mappings, retaining failed edits 
           status: 503,
         });
       const body = JSON.parse(String(init.body));
-      writes.push({ method: init.method, body });
+      writes.push({ path: String(_path), method: init.method, body });
       const item = { id: "communications", ...body };
       items = [item];
       return new Response(JSON.stringify({ item }));
     }
-    return new Response(JSON.stringify({ items, messageTypes: ["OPTASK COMMS", "OPTASK ASW"] }));
+    return new Response(
+      JSON.stringify({
+        items,
+        messageTypes: ["OPTASK COMMS", "OPTASK ASW"],
+        observedTypesAvailable: false,
+        messageTypesLimited: true,
+      })
+    );
   });
   const { view, cleanup } = mount();
   try {
     await waitFor(() => expect(view.getByLabelText("OPTASK COMMS")).toBeEnabled());
+    expect(view.getByText("Add a responsibility")).toBeTruthy();
+    expect(view.getByText(/No departments or watch roles/)).toBeTruthy();
+    expect(view.getByText(/Additional message categories could not be checked/)).toBeTruthy();
+    expect(view.getByText(/additional category list is limited/)).toBeTruthy();
+    expect(view.getByText(/will match no messages/)).toBeTruthy();
+    expect(view.queryByRole("button", { name: "Cancel edit" })).toBeNull();
     fireEvent.change(view.getByLabelText("Responsibility name"), {
       target: { value: "Communications" },
     });
@@ -74,6 +87,7 @@ test("administrator creates and edits category mappings, retaining failed edits 
     await waitFor(() => expect(view.getByRole("heading", { name: "Communications" })).toBeTruthy());
     expect(view.getByText(/Responsibility saved/)).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Edit Communications" }));
+    expect(view.getByRole("button", { name: "Cancel edit" })).toBeEnabled();
     fireEvent.change(view.getByLabelText("Responsibility kind"), {
       target: { value: "watch_role" },
     });
@@ -91,10 +105,15 @@ test("administrator creates and edits category mappings, retaining failed edits 
     await waitFor(() => expect(view.getByText(/No message categories selected/)).toBeTruthy());
     expect(writes).toEqual([
       {
+        path: "/api/v1/briefing/responsibilities",
         method: "POST",
         body: { name: "Communications", kind: "department", messageTypes: ["OPTASK COMMS"] },
       },
-      { method: "PATCH", body: { name: "Communications", kind: "watch_role", messageTypes: [] } },
+      {
+        path: "/api/v1/briefing/responsibilities/communications",
+        method: "PATCH",
+        body: { name: "Communications", kind: "watch_role", messageTypes: [] },
+      },
     ]);
     expect(view.getByText("Watch role", { selector: "p" })).toBeTruthy();
   } finally {

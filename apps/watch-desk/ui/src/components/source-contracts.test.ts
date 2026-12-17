@@ -1,0 +1,100 @@
+import { create } from "@bufbuild/protobuf";
+import { expect, spyOn, test } from "bun:test";
+import { MessageRecordSchema } from "../gen/app/v1/models_pb";
+import { isCurrentEvent } from "./anchor-data";
+import { briefingScopeLabel } from "./briefing-data";
+import { shipOptions } from "./ship-calendars";
+import { readSource } from "./source-data";
+
+test("a review can lack a source fact or token without inventing a task version", () => {
+  const review = {
+    actor: "admin",
+    responsibilityId: "ops",
+    recordedAt: "2026-11-05T08:00:00Z",
+    eventVersion: 1,
+    source: { messageKey: "source", factId: null },
+    currentVersionToken: null,
+  };
+  const event = {
+    logicalEventId: "original",
+    status: "pending",
+    versionToken: null,
+    current: null,
+    original: null,
+    previous: null,
+    history: [],
+    nextEffectiveAt: null,
+    problems: [],
+    taskId: null,
+    taskVersion: null,
+    eventVersion: null,
+    canReview: false,
+    reviewed: false,
+    reviews: [review],
+  };
+  expect(isCurrentEvent(event)).toBe(true);
+  for (const invalid of [
+    { taskId: 0 },
+    { taskVersion: -1 },
+    { reviews: [{ ...review, currentVersionToken: false }] },
+    { reviews: [{ ...review, source: { messageKey: "source", factId: 1 } }] },
+  ]) {
+    expect(isCurrentEvent({ ...event, ...invalid })).toBe(false);
+  }
+});
+
+test.serial(
+  "similar results distinguish omitted evidence from invalid station metadata",
+  async () => {
+    const effectiveScope = {
+      commandIds: [],
+      matchNone: false,
+      allCommands: true,
+      includeUnassigned: false,
+      messageTypes: null,
+    };
+    const meta = { similarTo: { messageKey: "source", subject: "Subject" }, effectiveScope };
+    const fetch = spyOn(globalThis, "fetch");
+    const read = (extra: object) => {
+      fetch.mockResolvedValueOnce(Response.json({ meta: { ...meta, ...extra } }));
+      return readSource("similar", { key: "source" });
+    };
+    try {
+      expect((await read({})).meta).toEqual(meta);
+      const stationContext = { stationAssignment: null, effectiveScope };
+      expect((await read({ stationContext })).meta.stationContext).toEqual(stationContext);
+      for (const invalid of [
+        { matchedExcerpts: null },
+        { stationContext: null },
+        { stationContext: { ...stationContext, stationAssignment: 42 } },
+        { effectiveScope: { ...effectiveScope, messageTypes: false } },
+      ]) {
+        await expect(read(invalid)).rejects.toThrow(
+          "Similar message results could not be verified"
+        );
+      }
+    } finally {
+      fetch.mockRestore();
+    }
+  }
+);
+
+test("an empty briefing selection excludes unassigned traffic explicitly", () => {
+  expect(briefingScopeLabel({ allCommands: false, commandIds: [], includeUnassigned: false })).toBe(
+    "No commands selected; unassigned traffic excluded"
+  );
+});
+
+test("only review messages without events need an unassigned ship option", () => {
+  const assigned = create(MessageRecordSchema, {
+    processingStatus: "needs_review",
+    events: [{ unit: "Bravo" }, { unit: "Alpha" }],
+  });
+  expect(shipOptions([assigned])).toEqual([
+    ["unit:Alpha", "Alpha"],
+    ["unit:Bravo", "Bravo"],
+  ]);
+  expect(shipOptions([create(MessageRecordSchema, { processingStatus: "needs_review" })])).toEqual([
+    ["unassigned:", "Unassigned / ship unavailable"],
+  ]);
+});

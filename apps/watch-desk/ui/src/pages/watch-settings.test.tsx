@@ -15,7 +15,8 @@ function setup(
   denyWrites = false,
   missingSources = false,
   demo = true,
-  indexedCommands: string[] = []
+  indexedCommands: string[] = [],
+  overrides: Partial<ContextResponse> = {}
 ) {
   const source = {
     messageKey: `sha256:${"a".repeat(64)}@fictional-r1`,
@@ -62,6 +63,7 @@ function setup(
     suggestionsLimited: false,
     suggestionScope: "Bounded fictional metadata",
     defaultsSource: "fictional config",
+    ...overrides,
   };
   const requests: ContextUpdate[] = [];
   const optionReads: string[] = [];
@@ -180,6 +182,7 @@ test("Use sends only a group ID and renders confirmed context/citations; Dismiss
     await waitFor(() =>
       expect(view.getByRole("button", { name: "Use FICTIONAL COPPER" })).not.toBeDisabled()
     );
+    expect(view.getByRole("option", { name: "USS Meridian" })).toBeTruthy();
     expect(view.getByText("+1 more sources")).toBeTruthy();
     const source = view.getAllByRole("link", { name: /EXER · sha256:/ })[0];
     expect(
@@ -194,6 +197,8 @@ test("Use sends only a group ID and renders confirmed context/citations; Dismiss
     expect(requests[0]).toEqual({ suggestionId: "context:fictional-copper" });
     expect(view.getByText(/matches current/)).toBeTruthy();
     expect(view.getByText(/Confirmed by dev-admin/)).toBeTruthy();
+    expect(view.queryByText(/Manual entry/)).toBeNull();
+    expect(view.getByText(/Last update: dev-admin/)).toBeTruthy();
     expect(view.getByRole("link", { name: /USS Meridian · FICTIONAL COPPER/ })).toBeTruthy();
     await act(async () => {
       fireEvent.click(view.getByRole("button", { name: "Dismiss FICTIONAL COPPER" }));
@@ -201,6 +206,7 @@ test("Use sends only a group ID and renders confirmed context/citations; Dismiss
     await waitFor(() =>
       expect(view.queryByRole("button", { name: "Use FICTIONAL COPPER" })).toBeNull()
     );
+    expect(view.getByText(/No suggestions in the returned metadata/)).toBeTruthy();
     expect(requests[1]).toEqual({ suggestionId: "context:fictional-copper", dismiss: true });
   } finally {
     close();
@@ -346,6 +352,68 @@ test("admin selects indexed own ship and defaults without a demo roster", async 
     expect(optionReads).toEqual(["/api/v1/settings/options"]);
     await waitFor(() => expect(view.getByLabelText("Own ship")).toHaveValue("USS EXAMPLE"));
     expect(view.queryByRole("option", { name: "USS Meridian" })).toBeNull();
+  } finally {
+    close();
+  }
+});
+
+test("manual fields keep distinct help and limits when suggestions are unavailable", async () => {
+  const { view, close } = setup("admin", false, false, true, [], {
+    suggestionState: "unavailable",
+    suggestions: [],
+    suggestionsLimited: true,
+    confirmations: {
+      shipName: {
+        actor: "admin",
+        recordedAt: "2026-11-05T00:00:00Z",
+        confirmedHideUnassigned: false,
+        sources: [],
+      },
+    },
+  });
+  try {
+    await view.findByText(/Source suggestions unavailable/);
+    expect(view.queryByText(/No suggestions in the returned metadata/)).toBeNull();
+    expect(view.getByText(/Limited results/)).toBeTruthy();
+    expect(view.getByText(/Manual entry/)).toBeTruthy();
+    expect(view.getByLabelText("Group / command")).toHaveAttribute("maxlength", "128");
+    expect(view.getByLabelText("UTC watch turnovers")).toHaveAttribute("maxlength", "192");
+    expect(view.getByText(/Display override only/)).toBeTruthy();
+    expect(view.getByText(/Comma-separated UTC values/)).toBeTruthy();
+    expect(view.getByText(/Applied explicitly with/)).toBeTruthy();
+  } finally {
+    close();
+  }
+});
+
+test("two distinct operation suggestions require an explicit choice", async () => {
+  const suggestions: ContextResponse["suggestions"] = ["A", "B"].map((id) => ({
+    id,
+    field: "operationName",
+    values: [id],
+    sources: [],
+  }));
+  const { view, requests, close } = setup("admin", false, false, true, [], { suggestions });
+  try {
+    await view.findByText(/Conflicting source values/);
+    expect(view.getByLabelText("Operation / exercise")).toHaveValue("");
+    expect(requests).toEqual([]);
+  } finally {
+    close();
+  }
+});
+
+test("changing ship selections resets a prior hide confirmation", async () => {
+  const { view, close } = setup();
+  try {
+    const unassigned = await view.findByRole("checkbox", { name: /Unassigned \/ needs/ });
+    await waitFor(() => expect(unassigned).not.toBeDisabled());
+    fireEvent.click(unassigned);
+    const confirmation = view.getByRole("checkbox", { name: /I confirm hiding/ });
+    fireEvent.click(confirmation);
+    expect(confirmation).toBeChecked();
+    fireEvent.click(view.getByRole("checkbox", { name: "USS Meridian" }));
+    expect(confirmation).not.toBeChecked();
   } finally {
     close();
   }

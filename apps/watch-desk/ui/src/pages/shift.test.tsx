@@ -104,6 +104,12 @@ test("shift briefing pages all messages, shows availability separately from old 
     expect(
       within(view.getByRole("region", { name: "Shift message list" })).getAllByRole("button")
     ).toHaveLength(20);
+    expect(view.getByRole("heading", { name: "Your catch-up messages" })).toBeTruthy();
+    expect(view.container.querySelector(".messages-workspace")).toHaveAttribute(
+      "data-reader-open",
+      "false"
+    );
+    expect(view.getAllByText(/No assigned command$/)).toHaveLength(20);
     expect(view.getByText(/sign-in at 2026-11-04 10:00:00 UTC/)).toBeTruthy();
     expect(view.getAllByText("03 NOV 2008 080000Z")).toHaveLength(20);
     expect(view.getAllByText("2026-11-05 09:30:00 UTC")).toHaveLength(20);
@@ -116,6 +122,10 @@ test("shift briefing pages all messages, shows availability separately from old 
     await waitFor(() => expect(view.getByText("Watch message 21")).toBeTruthy());
     expect(view.queryByText("Watch message 1")).toBeNull();
     expect(view.getByRole("button", { name: "Next results page" })).toBeDisabled();
+    expect(view.getByRole("button", { name: /Watch message 21/ })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
     fireEvent.click(view.getByRole("button", { name: /Watch message 21/ }));
     await waitFor(() =>
       expect(view.getByRole("article", { name: "Selected message" })).toBeTruthy()
@@ -194,6 +204,11 @@ test("older and unavailable login windows request fresh sign-in without claiming
         "/shift?returnTo=https%3A%2F%2Foutside.invalid"
       );
       expect(view.getByRole("heading", { name: "Start a fresh shift briefing" })).toBeTruthy();
+      expect(view.container.textContent).toContain(
+        login
+          ? "Your briefing was unavailable"
+          : "This session started before shift briefings were available"
+      );
       expect(view.getByRole("link", { name: "Sign in again" })).toHaveAttribute(
         "href",
         "/auth/login?return=%2Fcalendar"

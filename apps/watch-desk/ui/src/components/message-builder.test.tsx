@@ -61,16 +61,25 @@ test("save and reopen an incomplete draft, complete it and review the export", a
     await waitFor(() =>
       expect(view.getByLabelText("Private drafts").hasAttribute("disabled")).toBe(false)
     );
+    expect(view.getByRole("heading", { name: "Live preview" })).toBeTruthy();
+    expect(view.getByText("Resolve the marked fields before final review.")).toBeTruthy();
+    expect(view.getByLabelText(genadmin.fields.remarks.label).tagName).toBe("TEXTAREA");
+    const subject = view.getByLabelText("Subject");
+    expect(document.getElementById(subject.id + "-help")).toHaveClass("text-error");
+    expect(subject.closest(".builder-columns")).toBeTruthy();
+    expect(subject.parentElement?.querySelector("span")?.textContent).toBe("Required");
     change("Subject", sample.subject);
     expect(view.getByRole("button", { name: "Final review" }).hasAttribute("disabled")).toBe(true);
     click("Save private draft");
     await view.findByText("Private draft saved.");
     click("Close message builder");
+    expect(view.queryByLabelText("Private drafts")).toBeNull();
     click("New message");
     await view.findByRole("option", { name: /Reading room hours/ });
     change("Private drafts", "draft-1");
     expect((view.getByLabelText("Subject") as HTMLInputElement).value).toBe(sample.subject);
     for (const field of Object.values(genadmin.fields)) change(field.label, field.example);
+    expect(view.getByText("Ready for final review.")).toBeTruthy();
     click("Final review");
     expect(view.getByRole("button", { name: "Download text" })).toBeTruthy();
     expect(document.querySelector("dialog pre")?.textContent).toBe(genadmin.preview(sample));

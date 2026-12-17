@@ -88,6 +88,19 @@ test("similar messages retain server station scope, escape excerpts, and request
     await waitFor(() =>
       expect(view.getByRole("button", { name: /Pump maintenance/ })).toBeTruthy()
     );
+    expect(view.getByText("Commands: CMD-AMERICA")).toBeTruthy();
+    expect(view.getByText("Messages without an assigned command are excluded.")).toBeTruthy();
+    expect(
+      view.getByRole("link", { name: "Open original message: Engineering tasking" })
+    ).toBeTruthy();
+    expect(view.container.querySelector(".messages-workspace")).toHaveAttribute(
+      "data-reader-open",
+      "false"
+    );
+    expect(view.getByRole("button", { name: /Pump maintenance/ })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
     expect(view.getByText("USS America")).toBeTruthy();
     expect(view.getByText("Engineering watch")).toBeTruthy();
     expect(view.getByText("Message categories: OPTASK ENGINEERING")).toBeTruthy();
