@@ -41,6 +41,8 @@ export function StationAssignmentEditor({
               Ship / command name
               <input
                 id={`${id}-ship`}
+                name="ship"
+                autoComplete="off"
                 className="input w-full"
                 required
                 maxLength={100}
@@ -52,6 +54,8 @@ export function StationAssignmentEditor({
               Department
               <input
                 id={`${id}-department`}
+                name="department"
+                autoComplete="off"
                 className="input w-full"
                 required
                 maxLength={100}
@@ -63,6 +67,8 @@ export function StationAssignmentEditor({
               Watch station
               <input
                 id={`${id}-watch`}
+                name="watch"
+                autoComplete="off"
                 className="input w-full"
                 required
                 maxLength={100}
@@ -75,6 +81,9 @@ export function StationAssignmentEditor({
             Exact command IDs, one per line
             <textarea
               id={`${id}-commands`}
+              name="commands"
+              autoComplete="off"
+              spellCheck={false}
               className="textarea w-full"
               rows={3}
               required

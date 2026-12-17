@@ -97,7 +97,12 @@ function Fields({
 }
 function ColumnarSet({ set }: { set: SourceSet }) {
   return (
-    <div className="usmtf-table-scroll">
+    <div
+      className="usmtf-table-scroll"
+      role="region"
+      aria-label={`${set.set_id} rows`}
+      tabIndex={0}
+    >
       <table className="table table-xs">
         <tbody>
           {set.rows.map((row, index) => (

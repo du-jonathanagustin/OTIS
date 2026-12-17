@@ -211,7 +211,7 @@ test("the title precedes assignment review and only a redundant unassigned edge 
   expect(edge("Revised")).toContain("var(--color-warning)");
 });
 
-test("narrow calendars explain which lanes are hidden except in month view", () => {
+test("narrow calendars explain how to reach hidden days and ships", () => {
   const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
   Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
     configurable: true,
@@ -223,7 +223,8 @@ test("narrow calendars explain which lanes are hidden except in month view", () 
     view.rerender(<DayTimeline {...schedule} shipLayout="side" sourceItems={[point("A", 2)]} />);
     expect(view.getByText(/Scroll horizontally for more ships/)).toBeTruthy();
     view.rerender(<DayTimeline {...week} view="month" />);
-    expect(view.queryByText(/Scroll horizontally/)).toBeNull();
+    expect(view.getByText(/Scroll horizontally to see the rest of the week/)).toBeTruthy();
+    expect(view.getByRole("button", { name: "Scroll calendar right" })).toBeTruthy();
   } finally {
     if (original) Object.defineProperty(HTMLElement.prototype, "scrollWidth", original);
     else Reflect.deleteProperty(HTMLElement.prototype, "scrollWidth");

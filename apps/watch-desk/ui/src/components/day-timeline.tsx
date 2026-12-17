@@ -497,6 +497,19 @@ export function DayTimeline({
   );
   const gridWidth = calendarGridWidth(view, side, resources.length, columns, expanded, dayLanes);
   const overflow = useCalendarOverflow(calendarRoot, gridWidth);
+  function scrollCalendar(direction: -1 | 1) {
+    const grid = calendarRoot.current;
+    if (!grid) {
+      return;
+    }
+    // Keep a portion of the previous window visible on narrow screens.
+    grid.scrollBy({
+      left: direction * Math.min(320, grid.clientWidth * 0.85),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "instant"
+        : "smooth",
+    });
+  }
   const layout: DayLayoutFunction<ScheduleEntry> = ({ events, slotMetrics }) => {
     // The library's public hook types slotMetrics as any; narrow it at this boundary.
     const metrics = slotMetrics as {
@@ -564,21 +577,27 @@ export function DayTimeline({
   }
   return (
     <>
-      {view !== "month" && overflow && (
+      {overflow && (
         <div className="calendar-overflow">
-          Readable lanes extend beyond this view. Scroll horizontally for more{" "}
-          {side ? "ships" : "days"}.
+          {view === "month" ? (
+            "Scroll horizontally to see the rest of the week."
+          ) : (
+            <>
+              Readable lanes extend beyond this view. Scroll horizontally for more{" "}
+              {side ? "ships" : "days"}.
+            </>
+          )}
           <button
             className="btn btn-xs"
             aria-label="Scroll calendar left"
-            onClick={() => calendarRoot.current?.scrollBy({ left: -320, behavior: "smooth" })}
+            onClick={() => scrollCalendar(-1)}
           >
             <TbArrowLeft aria-hidden="true" />
           </button>
           <button
             className="btn btn-xs"
             aria-label="Scroll calendar right"
-            onClick={() => calendarRoot.current?.scrollBy({ left: 320, behavior: "smooth" })}
+            onClick={() => scrollCalendar(1)}
           >
             <TbArrowRight aria-hidden="true" />
           </button>

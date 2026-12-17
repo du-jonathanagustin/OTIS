@@ -208,6 +208,12 @@ test("missing source metadata starts blank and does not prevent incomplete savin
       view.getByText("confirmed: Confirm understanding and authority before generation.")
     ).toBeTruthy()
   );
+  expect(document.activeElement).toBe(view.getByLabelText("Outgoing originator"));
+  const family = view.getByLabelText("Response family");
+  expect(family).toHaveAttribute("aria-invalid", "true");
+  expect(
+    document.getElementById(family.getAttribute("aria-describedby") ?? "")?.textContent
+  ).toContain("Required");
   const input = view.getByLabelText("Reference message type");
   expect(input).toHaveAttribute("aria-invalid", "true");
   expect(input.getAttribute("aria-describedby")).toBe(input.id + "-error");

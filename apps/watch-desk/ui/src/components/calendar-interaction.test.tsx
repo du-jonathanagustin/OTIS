@@ -47,49 +47,51 @@ test("calendar focus scrolls only the requested event into view", async () => {
   expect(first).not.toHaveBeenCalled();
   view.unmount();
 });
-test("a grid resize exposes overflow only beyond the one pixel tolerance", () => {
-  let measure = () => {};
-  const observed: Element[] = [];
-  const Original = globalThis.ResizeObserver;
-  globalThis.ResizeObserver = class {
-    constructor(callback: ResizeObserverCallback) {
-      measure = () => callback([], this);
+for (const gridClass of ["rbc-time-view", "rbc-month-view"]) {
+  test(`a ${gridClass} resize exposes overflow only beyond the one pixel tolerance`, () => {
+    let measure = () => {};
+    const observed: Element[] = [];
+    const Original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      constructor(callback: ResizeObserverCallback) {
+        measure = () => callback([], this);
+      }
+      observe(element: Element) {
+        observed.push(element);
+      }
+      unobserve() {}
+      disconnect() {
+        observed.length = 0;
+      }
+    };
+    function Grid() {
+      const root = useRef<HTMLDivElement>(null);
+      const overflow = useCalendarOverflow(root, 320);
+      return (
+        <div ref={root}>
+          <div className={gridClass}>{overflow ? "Scroll" : "Fits"}</div>
+        </div>
+      );
     }
-    observe(element: Element) {
-      observed.push(element);
+    try {
+      const view = render(<Grid />);
+      const grid = view.getByText("Fits");
+      expect(observed.includes(grid)).toBe(true);
+      const root = grid.parentElement!;
+      Object.defineProperty(root, "clientWidth", { value: 320 });
+      Object.defineProperty(root, "scrollWidth", { configurable: true, value: 321 });
+      act(measure);
+      expect(grid.textContent).toBe("Fits");
+      Object.defineProperty(root, "scrollWidth", { value: 322 });
+      act(measure);
+      expect(grid.textContent).toBe("Scroll");
+      view.unmount();
+      expect(observed).toHaveLength(0);
+    } finally {
+      globalThis.ResizeObserver = Original;
     }
-    unobserve() {}
-    disconnect() {
-      observed.length = 0;
-    }
-  };
-  function Grid() {
-    const root = useRef<HTMLDivElement>(null);
-    const overflow = useCalendarOverflow(root, 320);
-    return (
-      <div ref={root}>
-        <div className="rbc-time-view">{overflow ? "Scroll" : "Fits"}</div>
-      </div>
-    );
-  }
-  try {
-    const view = render(<Grid />);
-    const grid = view.getByText("Fits");
-    expect(observed.includes(grid)).toBe(true);
-    const root = grid.parentElement!;
-    Object.defineProperty(root, "clientWidth", { value: 320 });
-    Object.defineProperty(root, "scrollWidth", { configurable: true, value: 321 });
-    act(measure);
-    expect(grid.textContent).toBe("Fits");
-    Object.defineProperty(root, "scrollWidth", { value: 322 });
-    act(measure);
-    expect(grid.textContent).toBe("Scroll");
-    view.unmount();
-    expect(observed).toHaveLength(0);
-  } finally {
-    globalThis.ResizeObserver = Original;
-  }
-});
+  });
+}
 test("date-only intervals require both ends at UTC midnight", () => {
   const start = new Date("2026-11-05T00:00:00Z");
   expect(utcLocalizer.startAndEndAreDateOnly(start, new Date("2026-11-06T00:00:00Z"))).toBe(true);

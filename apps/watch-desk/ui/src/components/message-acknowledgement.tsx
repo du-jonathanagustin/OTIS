@@ -108,24 +108,25 @@ function Acknowledgement({ message }: { message: MessageRecord }) {
             <dl className="acknowledgement-reference">
               <div>
                 <dt>From</dt>
-                <dd>{fields.outgoing}</dd>
+                <dd>{fields.outgoing || "Not set"}</dd>
               </div>
               <div>
                 <dt>Authority</dt>
-                <dd>{fields.authority}</dd>
+                <dd>{fields.authority || "Not set"}</dd>
               </div>
               <div>
                 <dt>Reference</dt>
                 <dd>
                   {[fields.type, fields.originator, fields.serial, fields.dtg]
                     .filter(Boolean)
-                    .join(" · ")}
+                    .join(" · ") || "Unavailable"}
                 </dd>
               </div>
             </dl>
             <label>
               Acknowledgement type
               <SelectInput
+                name="acknowledgement-type"
                 className="select-sm"
                 value={selection}
                 disabled={save.isPending}
@@ -193,7 +194,9 @@ function Acknowledgement({ message }: { message: MessageRecord }) {
             <footer>
               {generated ? (
                 <>
-                  <span className="status-pill">Draft saved · unsent</span>
+                  <span role="status" className="status-pill">
+                    Draft saved · unsent
+                  </span>
                   <AppButton
                     variant="outline"
                     size="sm"

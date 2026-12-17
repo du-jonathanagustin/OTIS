@@ -27,6 +27,18 @@
   .calendar-workspace.has-workflow > .timeline-section { margin-bottom: 16px; }
   .calendar-workflow-sidebar { overflow: visible; padding-right: 0; }
 }
+/* The planning column can stay narrow on a wide display. */
+.personnel-planning { min-width: 0; overflow-wrap: anywhere; }
+#personnel-planning-heading { scroll-margin-top: 16px; }
+.planning-events { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 16px; }
+.planning-events article { min-width: 0; padding-block-start: 12px; border-block-start: 1px solid var(--color-base-300); }
+.planning-events article > p:first-of-type { font-variant-numeric: tabular-nums; font-weight: 600; }
+.planning-warning { padding: 10px 12px; border-inline-start: 3px solid var(--color-warning); background: var(--brand-warning-bg); color: var(--color-base-content); }
+.calendar-workflow-sidebar :is(.btn, .input) { max-width: 100%; white-space: normal; }
+.calendar-workflow-sidebar :is(details, section, article) { overflow-wrap: anywhere; }
+.calendar-workflow-sidebar summary { cursor: pointer; padding-block: 8px; }
+.calendar-workflow-sidebar summary:hover { color: var(--color-primary); }
+
 /* Month row capacity is measured for one-line cards; full titles stay in labels/tooltips. */
 .calendar-workspace .rbc-month-view .calendar-event-title {
   overflow: hidden;

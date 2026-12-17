@@ -1,3 +1,4 @@
+import { RetryNotice } from "./ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -287,17 +288,9 @@ export function AnchorHistory({ messageKey }: { messageKey: string }) {
   }
   if (result.isError) {
     return (
-      <div role="alert">
-        Message history unavailable. {result.error.message}{" "}
-        <button
-          className="btn btn-sm"
-          onClick={() => {
-            void result.refetch();
-          }}
-        >
-          Retry history
-        </button>
-      </div>
+      <RetryNotice label="Retry history" onRetry={() => void result.refetch()}>
+        Message history unavailable. {result.error.message}
+      </RetryNotice>
     );
   }
   if (result.data?.configured !== true) {

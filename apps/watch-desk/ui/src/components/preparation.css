@@ -1,10 +1,21 @@
 .preparation { min-width: 0; margin-block: 1rem; overflow-wrap: anywhere; }
 .preparation fieldset { display: grid; gap: 0.75rem; min-width: 0; border: 1px solid var(--color-base-300); padding: 0.75rem; }
-.preparation legend { font-weight: 600; }
+.preparation legend { font-weight: 600; max-width: 100%; }
 .preparation label { display: block; }
 .preparation .input, .preparation .select, .preparation .textarea { width: 100%; min-width: 0; max-width: 100%; }
 .preparation .textarea { white-space: pre-wrap; font-family: var(--font-mono); }
 .preparation .checkbox { margin-inline-end: 0.5rem; }
 .preparation-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.preparation .btn { white-space: normal; height: auto; min-height: 2.75rem; }
+.preparation .btn { min-width: 0; max-width: 100%; white-space: normal; height: auto; min-height: 2.75rem; }
 .preparation-field p, .preparation [role="alert"] { color: var(--color-error); }
+.preparation, .draft-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.preparation fieldset { grid-template-columns: minmax(0, 1fr); border-radius: var(--radius-box); }
+.preparation :is(h3, h4), .draft-editor h3 { font-weight: 650; text-wrap: balance; }
+.preparation-field { min-width: 0; }
+.preparation-field :is(input, select, textarea) { margin-top: 4px; }
+.preparation :is(ol, ul) { font-variant-numeric: tabular-nums; }
+.draft-editor { margin-block: 20px; padding-top: 16px; border-top: 1px solid var(--color-base-300); }
+.draft-editor > label { font-weight: 600; }
+.draft-editor .draft-text { min-width: 0; margin-top: 0; }
+.draft-editor [role="status"] { color: var(--color-bc-muted); }
+.draft-actions { display: flex; flex-wrap: wrap; gap: 8px; }

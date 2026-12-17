@@ -218,7 +218,10 @@ test("group toggles preserve unknown selections, partial states, and hidden sear
     expect(latest.has("unit:halyard")).toBe(false);
     expect(latest.has("unit:tern")).toBe(true);
     expect(latest.has("unit:outside-roster")).toBe(true);
-    fireEvent.change(view.getByRole("searchbox", { name: "Find ship" }), { target: { value: "" } });
+    fireEvent.click(view.getByRole("button", { name: "Clear ship search" }));
+    const search = view.getByRole("searchbox", { name: "Find ship" });
+    expect(search).toHaveValue("");
+    expect(document.activeElement).toBe(search);
     expect(
       (view.getByRole("checkbox", { name: "Escort group" }) as HTMLInputElement).indeterminate
     ).toBe(true);
