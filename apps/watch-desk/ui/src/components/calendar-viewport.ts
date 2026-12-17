@@ -38,7 +38,7 @@ export function useCalendarOverflow(root: RefObject<HTMLDivElement | null>, widt
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
-    const grid = element.querySelector(".rbc-time-view");
+    const grid = element.querySelector(".rbc-time-view, .rbc-month-view");
     if (grid) {
       observer.observe(grid);
     }
