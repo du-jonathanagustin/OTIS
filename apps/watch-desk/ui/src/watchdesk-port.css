@@ -209,9 +209,16 @@ main:has(.calendar-page.calendar-with-ships) { flex: 1 0 auto; }
 
 /* App-owned Settings; read-only users see the same confirmed context. */
 .watch-settings { max-width: 900px; margin: 0 auto; }
-.watch-settings h1 { font-size: 24px; font-weight: 650; margin: 16px 0; }
-.watch-settings > p, .watch-settings .context-editor p, .watch-settings .context-confirmation { color: var(--color-bc-muted); font-size: 12px; margin: 8px 0; overflow-wrap: anywhere; }
-.watch-settings .context-editor { border: 1px solid var(--color-base-300); border-radius: var(--radius-box); padding: 14px; margin-top: 12px; }
+.watch-settings-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0; }
+.watch-settings-heading .btn { max-width: 100%; white-space: normal; }
+.watch-settings .context-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; margin-top: 16px; }
+.watch-settings .context-fields > .context-actions, .watch-settings [data-field="defaultShips"], .watch-settings [data-field="turnoverUtc"] { grid-column: 1 / -1; }
+.watch-settings .context-fields > .context-actions { align-items: center; margin-top: 0; }
+.watch-settings .context-fields [role="status"] { color: var(--color-bc-muted); font-size: 14px; }
+.watch-settings .context-editor fieldset { min-width: 0; }
+.watch-settings .context-editor p:last-child { margin-bottom: 0; }
+.watch-settings > p, .watch-settings .context-editor p, .watch-settings .context-confirmation { color: var(--color-bc-muted); font-size: 14px; margin: 8px 0; overflow-wrap: anywhere; }
+.watch-settings .context-editor { border: 1px solid var(--color-base-300); border-radius: var(--radius-box); background: var(--color-base-100); padding: 16px; min-width: 0; }
 .watch-settings .context-editor legend { font-size: 14px; font-weight: 600; margin-bottom: 8px; }
 .watch-settings .context-editor .input, .watch-settings .context-editor .select { width: min(100%, 480px); }
 .watch-settings .context-editor button { display: block; margin-top: 8px; }
@@ -220,7 +227,7 @@ main:has(.calendar-page.calendar-with-ships) { flex: 1 0 auto; }
 .watch-settings .context-hide-confirm { border: 1px solid var(--color-warning); border-radius: var(--radius-box); padding: 8px; }
 .watch-settings .context-suggestions { margin-top: 24px; }
 .watch-settings .context-suggestions h2 { font-size: 18px; font-weight: 600; }
-.watch-settings .context-suggestions > p { font-size: 12px; margin: 8px 0; }
+.watch-settings .context-suggestions > p { font-size: 14px; margin: 8px 0; }
 .watch-settings .context-suggestion { border: 1px solid var(--color-base-300); padding: 12px; margin: 10px 0; overflow-wrap: anywhere; }
 .watch-settings .context-suggestion h3 { font-weight: 600; }
 .watch-settings .context-suggestion a, .watch-settings .context-confirmation a { color: var(--color-primary); text-decoration: underline; font-size: 12px; }

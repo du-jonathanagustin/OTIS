@@ -190,21 +190,38 @@ h2 { font-size: 17px; font-weight: 650; }
 .upcoming-row a, .back-link { color: var(--color-primary); font-size: 14px; font-weight: 600; }
 .feature-note { margin-top: 12px; }
 .unfinished { margin-top: 24px; padding: 32px; border: 1px solid var(--color-base-300); background: var(--color-base-100); }
-.unfinished h2 { margin: 20px 0 8px; overflow-wrap: anywhere; }
+.unfinished h2 { margin-bottom: 8px; overflow-wrap: anywhere; }
+.unfinished .btn { margin-top: 16px; }
 .unfinished p { max-width: 65ch; color: var(--color-bc-muted); margin-top: 8px; }
 .desk-footer { border-top: 1px solid var(--color-base-300); margin: 0 32px; padding: 16px 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; color: var(--color-bc-muted); font-size: 12px; }
-.desk-footer a { text-decoration: underline; text-underline-offset: 3px; }
+.desk-footer a { color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; }
+.desk-footer a:hover, .about-resources a:hover { text-decoration-thickness: 2px; }
+.desk-page { margin-inline: auto; overflow-wrap: anywhere; }
+.desk-page > header p, .desk-page > p { max-width: 72ch; }
+.desk-page > .card { background: var(--color-base-100); }
+.desk-page :is(fieldset, .card, .settings-content, .settings-content form) { min-width: 0; }
+.desk-page :is(.input, .select, .textarea) { max-width: 100%; }
+.desk-page .structured-fields dd { font-variant-numeric: tabular-nums; }
+.desk-page details > summary { color: var(--color-primary); font-weight: 600; }
+@media (max-width: 640px) {
+  .desk-page > .card, .desk-page article.card, .desk-page section.card { padding: 16px; }
+  .desk-page > header > .btn { width: 100%; }
+  .desk-page .structured-fields > div { gap: 2px; padding-block: 6px; }
+  .desk-page .structured-fields dt { font-size: 14px; }
+}
 .about-otis { max-width: 1080px; margin: 32px auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
 .about-otis-art { overflow: hidden; background: transparent; }
 .about-otis-art img { display: block; width: 100%; height: auto; }
 .about-otis-copy { min-width: 0; }
+.about-resources { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 4px 16px; margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--color-base-300); }
+.about-resources a { display: flex; align-items: center; min-height: 40px; color: var(--color-primary); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; font-size: 14px; }
 .about-otis-copy h1 { font-size: clamp(32px, 5vw, 48px); line-height: 1.1; }
 .about-otis-eyebrow { color: var(--color-primary); text-transform: uppercase; letter-spacing: .12em; font-size: 12px; font-weight: 700; margin-bottom: 12px; }
 .about-otis-name { font-size: 18px; font-weight: 600; margin-top: 16px; }
 .about-otis-copy > p:not(.about-otis-eyebrow):not(.about-otis-name) { color: var(--color-bc-muted); margin-top: 20px; line-height: 1.7; }
 @media (max-width: 700px) {
   .about-otis { grid-template-columns: minmax(0, 1fr); gap: 28px; margin: 12px auto; }
-  .about-otis-art { max-width: 440px; width: 100%; margin-inline: auto; }
+  .about-otis-art { max-width: min(60vw, 32svh, 320px); width: 100%; margin-inline: auto; }
 }
 .messages-workspace { display: grid; grid-template-columns: minmax(260px, 30%) minmax(0, 1fr); gap: 16px; margin-top: 18px; }
 .record-list { display: flex; flex-direction: column; align-self: start; gap: 12px; min-width: 0; }
@@ -359,7 +376,7 @@ h2 { font-size: 17px; font-weight: 650; }
   .desk-header { height: auto; min-height: 64px; padding: 7px 16px; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
   .header-start { gap: 8px; }
   .wordmark { gap: 8px; font-size: 18px; }
-  .wordmark small { display: none; }
+  .wordmark-title small { display: none; }
   .header-clock { grid-column: 1 / -1; grid-row: 2; justify-self: center; font-size: 12px; }
   .account { grid-column: 2; grid-row: 1; gap: 4px; }
   .account [aria-label="Account menu"] > span { display: none; }
@@ -505,24 +522,28 @@ main:has(.calendar-page) { flex: 1; width: 100%; min-height: 0; padding: 16px 32
 .messages-workspace[data-reader-open="false"] { grid-template-columns: minmax(0, 1fr); }
 .messages-workspace[data-reader-open="false"] .record-list { width: min(100%, 48rem); margin-inline: auto; }
 
-.message-viewer { position: relative; min-width: 0; border: 1px solid var(--color-base-300); background: var(--color-base-100); }
-.message-viewer-close { position: absolute; top: 8px; right: 8px; z-index: 1; width: 28px; height: 28px; padding: 5px; }
+.message-viewer { scroll-margin-top: 12px; position: relative; min-width: 0; border: 1px solid var(--color-base-300); background: var(--color-base-100); }
+.message-viewer-close { position: absolute; top: 4px; right: 4px; z-index: 1; width: 36px; height: 36px; padding: 5px; }
 .message-viewer-close svg { width: 16px; height: 16px; }
 .message-viewer > .xnet-message-status { padding: 0 44px 0 24px; }
 @media (max-width: 700px) { .message-viewer > .xnet-message-status { padding-left: 16px; } }
-.message-viewer .message-reader > header { padding-right: 24px; }
+.message-viewer .message-reader > header { padding-right: 36px; }
+.message-viewer .reader-empty { overflow-wrap: anywhere; }
 .message-viewer > p[role="status"], .message-viewer > [role="alert"] { padding: 24px; }
 
 /* Keep the footer below the initial viewport while messages load. */
 main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
 /* Search controls and compact count/paging subtitle stay outside the cards. */
 .popover-panel[data-align="end"] { left: auto; right: 0; }
-.message-search-toolbar { width: min(100%, 72rem); margin-inline: auto; padding-inline: clamp(12px, 3vw, 40px); flex-wrap: wrap; align-items: center; gap: 12px; }
+.message-search-toolbar { margin: 16px 0; gap: 12px; }
+.message-search-label h1 { font-size: 20px; }
+.message-search-label h1 label { font: inherit; }
+.message-result-tools { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .message-search-label { min-width: 230px; }
 .message-search-toolbar > .input { flex: 1; min-width: 180px; }
-.message-search-actions { display: flex; align-items: center; gap: 3px; }
-.message-search-actions .popover-trigger { min-height: 32px; height: 32px; padding: 4px 8px; gap: 5px; font-size: 12px; }
-.message-search-actions .popover-trigger svg { width: 15px; height: 15px; }
+.message-search-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.message-search-actions .popover-trigger { min-width: 40px; min-height: 40px; height: auto; padding: 6px; gap: 4px; font-size: 13px; }
+.message-search-actions .popover-trigger svg { width: 18px; height: 18px; }
 .message-filter-form { display: flex; flex-direction: column; gap: 10px; width: 280px; max-width: calc(100vw - 64px); }
 .message-filter-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
 .message-filter-form .input, .message-filter-form .select { width: 100%; }
@@ -531,11 +552,11 @@ main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
 .message-sort-menu .btn { justify-content: space-between; white-space: nowrap; }
 .message-search-summary, .message-search-summary nav { display: flex; align-items: center; gap: 4px; }
 .message-search-summary > [role="status"] { min-width: 12ch; font-variant-numeric: tabular-nums; }
-.message-search-summary { margin-top: 3px; color: var(--color-bc-muted); font-size: 11px; }
-.message-search-summary nav .btn { width: 22px; height: 22px; min-height: 22px; padding: 3px; }
-.message-search-summary svg { width: 13px; height: 13px; }
+.message-search-summary { color: var(--color-bc-muted); font-size: 13px; }
+.message-search-summary nav .btn { width: 32px; height: 32px; min-height: 32px; padding: 4px; }
+.message-search-summary svg { width: 16px; height: 16px; }
 
-.message-search-actions .popover-trigger { min-width: 32px; padding-inline: 7px; }
+
 
 /* Source-set message reader. */
 .message-reader-status, .message-acknowledgement { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -680,6 +701,8 @@ main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
+.sign-in > [role="alert"] { color: var(--color-bc-muted); }
+.sign-in-actions { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
 .sign-in header {
   display: grid;
   justify-items: center;
@@ -757,7 +780,7 @@ main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
 .app-notice a { text-decoration: underline; text-underline-offset: 3px; }
 
 /* Theme colors stay on surfaces and controls. */
-.desk-header { position: relative; }
+.desk-header { position: relative; border-bottom: 1px solid var(--color-base-300); }
 .account-trigger, .notification-bell, .theme-toggle { color: var(--brand-header-text); }
 .account-menu, .account-trigger { min-width: 0; max-width: 100%; }
 .account-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -788,7 +811,7 @@ main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
 .desk-header .popover-trigger, .header-settings-button, .notification-bell { width: 40px; height: 40px; min-height: 40px; padding: 8px; }
 .account-menu { max-width: 160px; }
 .navigation-menu a { font-size: 16px; }
-.navigation-menu a.active { color: var(--color-primary); }
+.navigation-menu a.active { color: var(--color-primary); background: var(--brand-selection); box-shadow: inset 3px 0 var(--color-primary); }
 .popover-panel, .app-modal, .usmtf-set-card { border-color: var(--color-border-strong); border-radius: var(--radius-box); }
 .popover-panel, .app-modal { box-shadow: var(--brand-shadow); }
 .timeline-section, .message-viewer { border-color: var(--color-border-strong); border-radius: var(--radius-box); box-shadow: var(--brand-shadow); }
@@ -810,7 +833,7 @@ main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
 
 @media (max-width: 960px) {
   .desk-header { height: auto; min-height: 64px; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; padding: 8px 16px; }
-  .header-start { grid-column: 1 / -1; grid-row: 1; padding-right: 100px; gap: 8px; }
+  .header-start { grid-column: 1 / -1; grid-row: 1; padding-right: 52px; gap: 8px; }
   .wordmark { font-size: 20px; }
   .wordmark small { font-size: 11px; }
   .header-clock { grid-column: 1; grid-row: 2; justify-self: start; font-size: 14px; }
@@ -820,12 +843,28 @@ main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
   .theme-control { position: absolute; top: 10px; right: 16px; }
   .message-search-label { min-width: 0; }
   .message-search-toolbar > .input { min-width: 0; width: 100%; flex-basis: 100%; }
-  .message-search-actions { position: relative; }
+  .message-search-actions { position: relative; width: 100%; }
+  .message-search-actions > .btn { padding-inline: 8px; font-size: 14px; }
+  .message-search-toolbar { gap: 8px; }
+  .message-search-label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: 4px 16px; }
+
+  .message-search-summary { flex: 1; justify-content: space-between; }
   .message-search-actions .popover:has(.message-filter-form) { position: static; }
   .message-search-actions .popover-panel:has(.message-filter-form) { left: 0; right: auto; }
   .message-acknowledgement > button { margin-left: 0; }
 }
+@media (max-width: 360px) {
+  .message-search-actions { gap: 3px; }
+  .message-search-actions > .btn { padding-inline: 6px; font-size: 13px; }
+}
 @media (pointer: coarse) {
+  .desk-header :is(.popover-trigger, .header-settings-button, .notification-bell, .account-trigger),
+  .message-search-summary nav .btn, .message-search-actions .popover-trigger, .message-viewer .message-viewer-close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .message-viewer > .xnet-message-status { padding-right: 52px; }
+  .about-resources a, .navigation-menu a { min-height: 44px; }
   .calendar-controls .calendar-jump .btn, .calendar-step .btn { min-width: 44px; }
   .btn, .input, .select, .tab,
   .calendar-controls .btn, .calendar-controls .input, .calendar-overflow .btn, .turnover-content .btn,
@@ -836,7 +875,7 @@ main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
 .app-modal.message-builder { width: min(920px, calc(100vw - 32px)); }
 .builder-columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .builder-preview { min-width: 0; align-self: start; }
-.message-search-actions { flex-wrap: wrap; }
+
 @media (min-width: 800px) {
   .builder-columns { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .builder-preview { position: sticky; top: 0; }

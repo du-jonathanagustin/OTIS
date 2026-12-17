@@ -128,6 +128,7 @@ function ContextForm({
   return (
     <>
       <form
+        className="context-fields"
         aria-label="Watch settings"
         onSubmit={(e) => {
           e.preventDefault();
@@ -138,7 +139,7 @@ function ContextForm({
           const values = draft[field] ?? current(field);
           const confirmation = data.confirmations[field];
           return (
-            <div className="context-editor" key={field}>
+            <div className="context-editor" data-field={field} key={field}>
               <fieldset
                 disabled={
                   !canEdit ||
@@ -371,20 +372,22 @@ export default function Settings() {
       <Link className="back-link" to={returnTo}>
         Return to Calendar
       </Link>
-      <h1 id="settings-heading">Watch settings</h1>
-      <button
-        className="btn btn-sm"
-        disabled={context.isFetching || update.isPending}
-        onClick={() => {
-          void context.refetch();
-          void roster.refetch();
-          if (context.canEdit) {
-            void options.refetch();
-          }
-        }}
-      >
-        Refresh context and suggestions
-      </button>
+      <header className="watch-settings-heading">
+        <h1 id="settings-heading">Watch settings</h1>
+        <button
+          className="btn btn-sm"
+          disabled={context.isFetching || update.isPending}
+          onClick={() => {
+            void context.refetch();
+            void roster.refetch();
+            if (context.canEdit) {
+              void options.refetch();
+            }
+          }}
+        >
+          Refresh context and suggestions
+        </button>
+      </header>
       <p>
         App-wide display defaults, not tasking, access control or acknowledgement authority.
         Concurrent edits are last-write-wins for changed fields; no durable change history in this

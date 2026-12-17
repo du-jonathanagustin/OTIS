@@ -30,7 +30,15 @@ export function MessageSearchCard({
           .toUpperCase()
       : undefined;
   return (
-    <button className="record-entry" aria-pressed={selected} onClick={onSelect}>
+    <button
+      className="record-entry"
+      aria-pressed={selected}
+      onClick={(event) => {
+        // Safari does not always focus a tapped button. The reader uses focus to identify selections.
+        event.currentTarget.focus({ preventScroll: true });
+        onSelect();
+      }}
+    >
       <span className="record-card-heading">
         <OptaskIcon type={header?.type} />
         <span className="record-card-type" title={type}>

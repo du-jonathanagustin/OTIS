@@ -5,7 +5,7 @@ import { DeskNetworkLabel, XnetMessageStatus } from "../components/xnet-notices"
 import { useDeskNetwork } from "../components/xnet-data";
 import { Link, useSearchParams } from "react-router-dom";
 import { useRef, useState } from "react";
-import { TbX } from "react-icons/tb";
+import { MessageViewer } from "../components/message-viewer";
 import type { RouteMeta } from "../route-registry";
 import { calendarReturn } from "../components/calendar-links";
 import { useSource, useDebounced, sourceScopeKey } from "../components/source-data";
@@ -76,13 +76,6 @@ function MessageSearch() {
   );
   const selected = detail.data?.messages[0];
   const cardList = useRef<HTMLElement>(null);
-  function closeMessage() {
-    const card = cardList.current?.querySelector<HTMLButtonElement>(
-      '.record-entry[aria-pressed="true"]'
-    );
-    (card ?? cardList.current)?.focus();
-    update("record", "");
-  }
   function update(key: string, value: string) {
     if (key !== "record") {
       setPageToken(undefined);
@@ -141,7 +134,9 @@ function MessageSearch() {
       </Link>
       <div className="search-region message-search-toolbar">
         <div className="message-search-label">
-          <label htmlFor="record-search">Search Message records</label>
+          <h1>
+            <label htmlFor="record-search">Search Message records</label>
+          </h1>
           <MessagePagination
             meta={result.data?.meta}
             count={matches.length}
@@ -159,21 +154,28 @@ function MessageSearch() {
         />
         <div className="message-search-actions">
           <MessageBuilder message={selected} />
-          <AppButton variant="ghost" size="sm" onClick={() => update("q", "")}>
-            Clear search
+          <AppButton
+            variant="ghost"
+            size="sm"
+            aria-label="Clear search"
+            onClick={() => update("q", "")}
+          >
+            Clear
           </AppButton>
-          <MessageSearchControls
-            fields={search.fields}
-            sort={search.sort}
-            query={query}
-            activeFilters={search.activeFilters}
-            options={options.data?.meta.filterOptions}
-            optionsPending={options.isPending}
-            optionsFailed={options.isError}
-            retryOptions={() => void options.refetch()}
-            onApply={applyFilters}
-            onSort={(value) => update("sort", value)}
-          />
+          <div className="message-result-tools">
+            <MessageSearchControls
+              fields={search.fields}
+              sort={search.sort}
+              query={query}
+              activeFilters={search.activeFilters}
+              options={options.data?.meta.filterOptions}
+              optionsPending={options.isPending}
+              optionsFailed={options.isError}
+              retryOptions={() => void options.refetch()}
+              onApply={applyFilters}
+              onSort={(value) => update("sort", value)}
+            />
+          </div>
         </div>
       </div>
       {query.trim() && !waiting && !result.isFetching && !result.isError && result.data && (
@@ -224,18 +226,12 @@ function MessageSearch() {
               ))}
             </section>
             {record.length > 0 && (
-              <div className="message-viewer">
-                <AppButton
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  className="message-viewer-close"
-                  aria-label="Close message"
-                  title="Close message"
-                  onClick={closeMessage}
-                >
-                  <TbX aria-hidden="true" focusable="false" />
-                </AppButton>
+              <MessageViewer
+                loading={detail.isPending}
+                record={record}
+                list={cardList}
+                onClose={() => update("record", "")}
+              >
                 {record && detail.isPending ? (
                   <p role="status">Loading selected message…</p>
                 ) : record && detail.isError ? (
@@ -269,7 +265,7 @@ function MessageSearch() {
                     </AppButton>
                   </section>
                 ) : null}
-              </div>
+              </MessageViewer>
             )}
           </div>
         </>

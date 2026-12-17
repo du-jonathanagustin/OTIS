@@ -311,6 +311,9 @@ test("message search opens a compact reader on selection and closes back to full
     </TransportProvider>,
     { route: "/messages?q=preview&tab=lifecycle&returnTo=%2Fcalendar%3Fdate%3D2008-04-01" }
   );
+  const narrow = window.matchMedia("(max-width: 700px)");
+  Object.defineProperty(narrow, "matches", { value: true });
+  const media = spyOn(window, "matchMedia").mockReturnValue(narrow);
   try {
     const location = view.getByTestId("message-location");
     expect(view.getByRole("button", { name: "Message filters" }).textContent).toBe("");
@@ -322,6 +325,7 @@ test("message search opens a compact reader on selection and closes back to full
     expect(view.queryByRole("article", { name: "Selected message" })).toBeNull();
     expect(view.queryByText("Select a Message record")).toBeNull();
     fireEvent.click(view.getByRole("button", { name: /Exercise communications preview/ }));
+    expect(document.activeElement).toBe(view.getByRole("button", { name: "Close message" }));
     expect(
       view.container
         .querySelector(".message-reader-status .record-status")
@@ -360,6 +364,7 @@ test("message search opens a compact reader on selection and closes back to full
     });
     expect(location).toHaveAttribute("data-method", "REPLACE");
   } finally {
+    media.mockRestore();
     view.unmount();
     client.clear();
   }

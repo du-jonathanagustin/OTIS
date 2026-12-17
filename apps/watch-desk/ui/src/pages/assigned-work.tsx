@@ -223,7 +223,13 @@ export default function AssignedWork() {
   return useSession().session?.planningDemo === true ? (
     <Queue />
   ) : (
-    <p>Assigned work requires the local Meridian scenario.</p>
+    <section className="desk-page max-w-6xl">
+      <h1>Assigned work</h1>
+      <p className="mt-2 text-bc-muted">Assigned work requires the local Meridian scenario.</p>
+      <Link className="back-link mt-4 inline-block" to="/calendar">
+        Return to Calendar
+      </Link>
+    </section>
   );
 }
 function Queue() {
@@ -240,7 +246,7 @@ function Queue() {
         (filter === "unknown" && task.dueAt === null)
     ) ?? [];
   return (
-    <div className="p-4 sm:p-6 space-y-5">
+    <div className="desk-page max-w-6xl space-y-5">
       <header className="flex flex-wrap justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Assigned work</h1>

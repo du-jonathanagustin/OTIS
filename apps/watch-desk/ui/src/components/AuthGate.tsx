@@ -211,13 +211,15 @@ export function AuthGate({ children }: { children: ReactNode }) {
           ) : (
             <>
               <p role="alert">Sign in to continue.</p>
-              <a
-                className="btn btn-primary"
-                href={`/auth/login?return=${encodeURIComponent(window.location.pathname + window.location.search)}`}
-              >
-                Sign in
-              </a>
-              <AppButton onClick={() => void check(true)}>Retry</AppButton>
+              <div className="sign-in-actions">
+                <a
+                  className="btn btn-primary"
+                  href={`/auth/login?return=${encodeURIComponent(window.location.pathname + window.location.search)}`}
+                >
+                  Sign in
+                </a>
+                <AppButton onClick={() => void check(true)}>Retry</AppButton>
+              </div>
             </>
           )}
         </main>

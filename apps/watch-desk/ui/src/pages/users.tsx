@@ -44,7 +44,7 @@ export default function Users() {
   });
   if (!allowed) {
     return (
-      <div className="p-6">
+      <div className="desk-page max-w-6xl">
         <h1 className="text-2xl font-semibold">User management</h1>
         <p role="alert" className="mt-4">
           Administrator access is required to manage users.
@@ -53,7 +53,7 @@ export default function Users() {
     );
   }
   return (
-    <div className="mx-auto max-w-6xl p-6 space-y-6">
+    <div className="desk-page max-w-6xl space-y-6">
       <header>
         <h1 className="text-2xl font-semibold">User management</h1>
         <p className="text-bc-muted mt-2">
