@@ -211,106 +211,118 @@ function CalendarPage() {
           />
         )}
         <section className="calendar-controls" aria-label="Calendar controls">
-          <TextInput
-            className="schedule-search input-sm"
-            type="search"
-            aria-label="Search schedule"
-            title="Search schedule"
-            value={query}
-            placeholder="Search"
-            onChange={(event) => update("q", event.target.value)}
-          />
-          <CalendarOutlook
-            date={date}
-            selectedShips={ships}
-            commands={roster.isError ? [] : (roster.data?.commands ?? [])}
-            dataset={dataset}
-          />
-          <div className="join" aria-label="Calendar view">
-            <AppButton
-              size="sm"
-              className="join-item"
-              aria-pressed={view === "day"}
-              onClick={() => update("view", "day")}
-            >
-              Day
-            </AppButton>
-            <AppButton
-              size="sm"
-              className="join-item"
-              aria-pressed={week}
-              onClick={() => update("view", "week")}
-            >
-              Week
-            </AppButton>
-            <AppButton
-              size="sm"
-              className="join-item"
-              aria-pressed={month}
-              onClick={() => update("view", "month")}
-            >
-              Month
-            </AppButton>
+          <div className="calendar-options">
+            <div className="calendar-search">
+              <TextInput
+                className="schedule-search input-sm"
+                type="search"
+                aria-label="Search schedule"
+                title="Search schedule"
+                value={query}
+                placeholder="Search schedule"
+                onChange={(event) => update("q", event.target.value)}
+              />
+              <CalendarOutlook
+                date={date}
+                selectedShips={ships}
+                commands={roster.isError ? [] : (roster.data?.commands ?? [])}
+                dataset={dataset}
+              />
+            </div>
+            <div className="calendar-modes">
+              <div className="join" role="group" aria-label="Calendar view">
+                <AppButton
+                  size="sm"
+                  className="join-item"
+                  aria-pressed={view === "day"}
+                  onClick={() => update("view", "day")}
+                >
+                  Day
+                </AppButton>
+                <AppButton
+                  size="sm"
+                  className="join-item"
+                  aria-pressed={week}
+                  onClick={() => update("view", "week")}
+                >
+                  Week
+                </AppButton>
+                <AppButton
+                  size="sm"
+                  className="join-item"
+                  aria-pressed={month}
+                  onClick={() => update("view", "month")}
+                >
+                  Month
+                </AppButton>
+              </div>
+              {view === "day" && (
+                <div className="join" role="group" aria-label="Day ship layout">
+                  <AppButton
+                    size="sm"
+                    className="join-item"
+                    aria-pressed={params.get("shipLayout") !== "side"}
+                    onClick={() => update("shipLayout", "combined")}
+                  >
+                    Combined
+                  </AppButton>
+                  <AppButton
+                    size="sm"
+                    className="join-item"
+                    aria-pressed={params.get("shipLayout") === "side"}
+                    onClick={() => update("shipLayout", "side")}
+                  >
+                    Side by side
+                  </AppButton>
+                </div>
+              )}
+            </div>
           </div>
-          {view === "day" && (
-            <div className="join" aria-label="Day ship layout">
-              <AppButton
-                size="sm"
-                className="join-item"
-                aria-pressed={params.get("shipLayout") !== "side"}
-                onClick={() => update("shipLayout", "combined")}
-              >
-                Combined
+          <div className="calendar-navigation">
+            <div className="calendar-step" role="group" aria-label="Date navigation">
+              <AppButton size="sm" onClick={() => move(-1)} aria-label={`Previous ${view}`}>
+                <TbArrowLeft aria-hidden="true" /> <span>Previous</span>
               </AppButton>
-              <AppButton
-                size="sm"
-                className="join-item"
-                aria-pressed={params.get("shipLayout") === "side"}
-                onClick={() => update("shipLayout", "side")}
-              >
-                Side by side
+              <AppButton size="sm" onClick={() => update("date", today)}>
+                Today
+              </AppButton>
+              <AppButton size="sm" onClick={() => move(1)} aria-label={`Next ${view}`}>
+                <span>Next</span> <TbArrowRight aria-hidden="true" />
               </AppButton>
             </div>
-          )}
-          <AppButton size="sm" onClick={() => move(-1)} aria-label={`Previous ${view}`}>
-            <TbArrowLeft aria-hidden="true" /> Previous
-          </AppButton>
-          <AppButton size="sm" onClick={() => update("date", today)}>
-            Today
-          </AppButton>
-          <AppButton size="sm" onClick={() => move(1)} aria-label={`Next ${view}`}>
-            Next <TbArrowRight aria-hidden="true" />
-          </AppButton>
-          <TextInput
-            className="calendar-date input-sm"
-            type="date"
-            aria-label={zone === "UTC" ? "UTC date" : "Date"}
-            title={`Date (${zone})`}
-            value={date}
-            onChange={(event) => {
-              if (event.target.value) {
-                update("date", event.target.value);
-              }
-            }}
-          />
-          <AppButton
-            size="sm"
-            aria-label="Refresh calendar"
-            title={
-              result.dataUpdatedAt > 0
-                ? `Last refreshed: ${new Date(result.dataUpdatedAt).toISOString()}`
-                : "Refresh calendar"
-            }
-            disabled={refreshing || noShips}
-            onClick={() => {
-              void result.refetch();
-              if (showPlanning) {
-                void planning.refetch();
-              }
-            }}
-          >
-            <TbRefresh aria-hidden="true" />
-          </AppButton>
+            <div className="calendar-jump">
+              <TextInput
+                className="calendar-date input-sm"
+                type="date"
+                aria-label={zone === "UTC" ? "UTC date" : "Date"}
+                title={`Date (${zone})`}
+                value={date}
+                onChange={(event) => {
+                  if (event.target.value) {
+                    update("date", event.target.value);
+                  }
+                }}
+              />
+              <AppButton
+                size="sm"
+                aria-label="Refresh calendar"
+                title={
+                  result.dataUpdatedAt > 0
+                    ? `Last refreshed: ${new Date(result.dataUpdatedAt).toISOString()}`
+                    : "Refresh calendar"
+                }
+                disabled={refreshing || noShips}
+                onClick={() => {
+                  void result.refetch();
+                  if (showPlanning) {
+                    void planning.refetch();
+                  }
+                }}
+              >
+                <TbRefresh aria-hidden="true" />
+              </AppButton>
+            </div>
+          </div>
         </section>
         {refreshing && !hasSnapshot && <p role="status">Loading schedule…</p>}
         {!noShips && result.isError && (

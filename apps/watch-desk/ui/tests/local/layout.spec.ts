@@ -232,3 +232,27 @@ for (const all of [true, false]) {
     await expect(bell).toHaveAttribute("aria-expanded", "false");
   });
 }
+
+test("calendar navigation stays together when controls wrap", async ({ page }) => {
+  await page.goto(origin + "/controls?date=2026-11-05");
+  await page.addStyleTag({
+    content: `${deskStyles}
+      * { box-sizing: border-box }
+      .join, .btn { display: inline-flex; align-items: center }
+      .btn { white-space: nowrap }`,
+  });
+  const controls = page.getByRole("region", { name: "Calendar controls" });
+  for (const width of [1280, 910, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const previous = controls.getByRole("button", { name: "Previous day" });
+    const next = controls.getByRole("button", { name: "Next day" });
+    const today = controls.getByRole("button", { name: "Today" });
+    const refresh = controls.getByRole("button", { name: "Refresh calendar" });
+    const date = controls.getByLabel("UTC date");
+    const row = (await today.boundingBox())!.y;
+    expect((await previous.boundingBox())!.y).toBeCloseTo(row, 0);
+    expect((await next.boundingBox())!.y).toBeCloseTo(row, 0);
+    expect((await refresh.boundingBox())!.y).toBeCloseTo((await date.boundingBox())!.y, 0);
+    expect(await controls.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  }
+});
