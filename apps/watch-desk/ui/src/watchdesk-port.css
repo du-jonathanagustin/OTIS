@@ -122,6 +122,32 @@ main:has(.calendar-page.calendar-with-ships) { flex: 1 0 auto; }
 .calendar-event-copy { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: auto; }
 .calendar-with-ships .ship-calendar .rbc-event .calendar-event-copy .calendar-event-card { position: static; height: auto; }
 
+/* Keep Review outside the action and wrap it below the title when space runs out. */
+.calendar-event-copy > .command-chips[data-unassigned] .command-chip {
+  --command-chip-fill: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding-inline: 4px;
+  font-weight: 500;
+  text-transform: lowercase;
+  white-space: nowrap;
+}
+.calendar-event-copy > .command-chips[data-unassigned] .command-chip::first-letter { text-transform: uppercase; }
+.rbc-day-slot .calendar-event-copy:has(> .command-chips[data-unassigned]) { flex-flow: row wrap; align-items: center; column-gap: 6px; }
+.rbc-day-slot .calendar-event-copy:has(> .command-chips[data-unassigned]) > .calendar-event-card { flex: 0 1 max-content; min-width: 0; }
+.rbc-day-slot .calendar-event-copy > .command-chips[data-unassigned] .command-chip { font-size: 11px; line-height: 15px; }
+/* Preserve the full row hit area while leaving the sibling tooltip reachable. */
+.rbc-day-slot .calendar-event-copy:has(> .command-chips[data-unassigned]) > .calendar-event-card::after { content: ""; position: absolute; inset: 0; }
+.rbc-day-slot .calendar-event-copy > .command-chips[data-unassigned] { position: relative; }
+
+/* Month rows have a fixed height. Keep the whole label and reclaim icon space in tight cells. */
+.rbc-month-view .calendar-event-copy:has(> .command-chips[data-unassigned]) { container-type: inline-size; }
+.calendar-with-ships .ship-calendar .rbc-month-view .command-chips[data-unassigned] { flex: none; max-width: none; }
+@container (width < 110px) {
+  .calendar-event-copy:has(> .command-chips[data-unassigned]) .optask-icon { position: absolute; clip-path: inset(50%); }
+}
+
 /* Watch fields and message suggestions inside the shared Settings form. */
 .settings-content .settings-command-list { grid-column: 1 / -1; display: grid; gap: 5px; font-size: 12px; }
 .settings-content .settings-command-choices { max-height: 200px; overflow: auto; border: 1px solid var(--color-border-strong); border-radius: var(--radius-field); padding: 8px; background: var(--color-base-100); }

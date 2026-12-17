@@ -1,5 +1,13 @@
-import { useId } from "react";
-import { useResponsibilities } from "./responsibility-data";
+import { useId, useRef } from "react";
+import { useResponsibilities, type ResponsibilityProfile } from "./responsibility-data";
+
+function profileSelection(profiles: ResponsibilityProfile[], selected: string[]) {
+  const byId = new Map(profiles.map((profile) => [profile.id, profile]));
+  const unknown = selected.filter((id) => !byId.has(id));
+  const noCategories =
+    selected.length > 0 && !selected.some((id) => (byId.get(id)?.messageTypes.length ?? 0) > 0);
+  return { byId, unknown, noCategories };
+}
 
 export function ResponsibilitySelection({
   selected,
@@ -11,35 +19,48 @@ export function ResponsibilitySelection({
   selectionRequired?: boolean;
 }) {
   const headingId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
   const catalog = useResponsibilities();
   const profiles = catalog.data?.items ?? [];
-  const unknown = selected.filter((id) => !profiles.some((profile) => profile.id === id));
+  const { unknown, noCategories } = profileSelection(profiles, selected);
+  const selectedIds = new Set(selected);
   function toggle(id: string, checked: boolean) {
     onChange(checked ? [...selected, id] : selected.filter((value) => value !== id));
   }
-  const noCategories =
-    selected.length > 0 &&
-    !profiles.some((profile) => selected.includes(profile.id) && profile.messageTypes.length > 0);
   return (
     <section className="border-t border-base-300 pt-4 space-y-3" aria-labelledby={headingId}>
-      <h3 id={headingId} className="font-semibold">
+      <h3 ref={heading} tabIndex={-1} id={headingId} className="font-semibold">
         Department or watch role
       </h3>
       <p className="text-sm text-bc-muted">
         Administrators define these profiles and their message categories. Selecting profiles
         includes messages in any of their categories, within your command selection.
       </p>
-      {catalog.isPending && <p role="status">Loading department and watch profiles…</p>}
+      {(catalog.isPending || (catalog.isSuccess && profiles.length === 0)) && (
+        <p role="status">
+          {catalog.isPending
+            ? "Loading department and watch profiles…"
+            : "No department or watch profiles have been configured yet."}
+        </p>
+      )}
       {catalog.isError && (
-        <p role="alert">
-          Department and watch profiles are unavailable. Your saved selections are unchanged.{" "}
-          <button type="button" className="btn btn-xs" onClick={() => void catalog.refetch()}>
+        <p role="alert" className="settings-load-error">
+          <span>
+            Department and watch profiles are unavailable. Your saved selections are unchanged.
+          </span>
+          <button
+            type="button"
+            className="btn btn-xs"
+            onClick={() => {
+              // Retry disappears while loading. Keep focus in this section without
+              // reclaiming it if the user moves on before the request completes.
+              heading.current?.focus();
+              void catalog.refetch();
+            }}
+          >
             Retry profiles
           </button>
         </p>
-      )}
-      {!catalog.isPending && !catalog.isError && profiles.length === 0 && (
-        <p>No department or watch profiles have been configured yet.</p>
       )}
       <div
         role="group"
@@ -51,10 +72,10 @@ export function ResponsibilitySelection({
             <input
               className="checkbox checkbox-sm"
               type="checkbox"
-              checked={selected.includes(profile.id)}
+              checked={selectedIds.has(profile.id)}
               onChange={(event) => toggle(profile.id, event.target.checked)}
             />
-            <span>
+            <span className="profile-text">
               <span className="font-medium">{profile.name}</span>
               <small className="block text-bc-muted">
                 {profile.kind === "department" ? "Department" : "Watch role"} ·{" "}
@@ -111,26 +132,21 @@ export function ResponsibilitySummary({ selected }: { selected: string[] }) {
   if (selected.length === 0) {
     return <p className="text-sm">All message categories</p>;
   }
-  const profiles = catalog.data?.items ?? [];
+  const { byId, unknown, noCategories } = profileSelection(catalog.data?.items ?? [], selected);
   return (
     <div className="space-y-1 text-sm">
-      <p>
+      <p className="profile-text">
         Department / watch:{" "}
-        {selected
-          .map((id) => profiles.find((profile) => profile.id === id)?.name ?? `Saved profile ${id}`)
-          .join(", ")}
+        {selected.map((id) => byId.get(id)?.name ?? `Saved profile ${id}`).join(", ")}
       </p>
       {catalog.isError && (
         <p>Profile names are unavailable. Your saved responsibility filters still apply.</p>
       )}
-      {catalog.isSuccess &&
-      selected.some((id) => !profiles.some((profile) => profile.id === id)) ? (
+      {catalog.isSuccess && unknown.length > 0 ? (
         <p>A selected profile is unavailable. Update your relevant message settings.</p>
       ) : (
         catalog.isSuccess &&
-        !profiles.some(
-          (profile) => selected.includes(profile.id) && profile.messageTypes.length > 0
-        ) && <p>Selected profiles currently include no message categories.</p>
+        noCategories && <p>Selected profiles currently include no message categories.</p>
       )}
     </div>
   );

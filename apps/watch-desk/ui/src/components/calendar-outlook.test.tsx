@@ -109,7 +109,7 @@ test("panel prefills ships, filters types, downloads a calendar, and explains an
     trigger.focus();
     fireEvent.click(trigger);
     const dialog = within(view.getByRole("dialog", { name: "Export calendar" }));
-    await waitFor(() => expect(dialog.getByText("2 events from 1 messages selected")).toBeTruthy());
+    await waitFor(() => expect(dialog.getByText("2 events from 1 message selected")).toBeTruthy());
     expect(dialog.getByRole("checkbox", { name: "USNS Tern" })).toBeChecked();
     expect(dialog.getByRole("checkbox", { name: "USS Halyard" })).not.toBeChecked();
     expect(
@@ -129,7 +129,7 @@ test("panel prefills ships, filters types, downloads a calendar, and explains an
     expect(dialog.getByText("06 NOV 2026 2000Z")).toBeTruthy();
     expect(dialog.queryByText("2026-11-05 08:00 UTC")).toBeNull();
     fireEvent.click(dialog.getByRole("checkbox", { name: "crypto changeover" }));
-    expect(dialog.getByText("1 events from 1 messages selected")).toBeTruthy();
+    expect(dialog.getByText("1 event from 1 message selected")).toBeTruthy();
     fireEvent.click(dialog.getByRole("button", { name: "Download .ics" }));
     expect(downloads).toEqual([
       { filename: "otis-optasks-20261105.ics", href: "blob:fictional-outlook" },
@@ -167,7 +167,7 @@ test("panel prefills ships, filters types, downloads a calendar, and explains an
     expect(dialog.getByText("0 events from 0 messages selected")).toBeTruthy();
     expect(dialog.getByRole("button", { name: "Download .ics" })).toBeDisabled();
     fireEvent.click(dialog.getByRole("button", { name: "Select all" }));
-    expect(dialog.getByText("2 events from 1 messages selected")).toBeTruthy();
+    expect(dialog.getByText("2 events from 1 message selected")).toBeTruthy();
     expect(dialog.getByRole("checkbox", { name: "USS Halyard" })).toBeChecked();
     fireEvent.click(dialog.getByRole("button", { name: "Close export calendar" }));
     expect(view.queryByRole("dialog")).toBeNull();
@@ -243,7 +243,7 @@ test("calendar search stays in navigation while download and sync use only the e
 
     fireEvent.click(view.getByRole("button", { name: "Export calendar" }));
     const dialog = within(view.getByRole("dialog"));
-    await dialog.findByText("2 events from 1 messages selected");
+    await dialog.findByText("2 events from 1 message selected");
     expect(requests).toContainEqual({
       dataset: "canonical",
       from: "2026-11-05T00:00:00.000Z",
@@ -284,10 +284,10 @@ test("date edits read the new UTC window, invalid ranges block export, partial r
   try {
     fireEvent.click(view.getByRole("button", { name: "Export calendar" }));
     const dialog = within(view.getByRole("dialog"));
-    await waitFor(() => expect(dialog.getByText("2 events from 1 messages selected")).toBeTruthy());
+    await waitFor(() => expect(dialog.getByText("2 events from 1 message selected")).toBeTruthy());
     expect(dialog.getByText(/Partial source results/)).toBeTruthy();
     fireEvent.change(dialog.getByLabelText("Through (UTC)"), { target: { value: "2026-11-05" } });
-    await waitFor(() => expect(dialog.getByText("1 events from 1 messages selected")).toBeTruthy());
+    await waitFor(() => expect(dialog.getByText("1 event from 1 message selected")).toBeTruthy());
     expect(requests[requests.length - 1].to).toBe("2026-11-06T00:00:00.000Z");
     const reads = requests.length;
     fireEvent.change(dialog.getByLabelText("Through (UTC)"), { target: { value: "2026-11-04" } });
@@ -335,7 +335,7 @@ test("sync sends only the filtered ICS with same-origin credentials and reports 
   try {
     fireEvent.click(view.getByRole("button", { name: "Export calendar" }));
     const dialog = within(view.getByRole("dialog"));
-    await waitFor(() => expect(dialog.getByText("2 events from 1 messages selected")).toBeTruthy());
+    await waitFor(() => expect(dialog.getByText("2 events from 1 message selected")).toBeTruthy());
     fireEvent.click(dialog.getByRole("button", { name: "Sync demo calendar" }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(dialog.getByRole("button", { name: "Syncing…" })).toBeDisabled();
@@ -385,7 +385,7 @@ test("sync errors and invalid replies show a Notice without claiming success, an
       fireEvent.click(view.getByRole("button", { name: "Export calendar" }));
       const dialog = within(view.getByRole("dialog"));
       await waitFor(() =>
-        expect(dialog.getByText("2 events from 1 messages selected")).toBeTruthy()
+        expect(dialog.getByText("2 events from 1 message selected")).toBeTruthy()
       );
       fireEvent.click(dialog.getByRole("button", { name: "Sync demo calendar" }));
       await waitFor(() => expect(dialog.getByRole("alert")).toBeTruthy());
@@ -419,7 +419,9 @@ test("an explicitly empty sidebar stays empty and opening with all ships checks 
       const dialog = within(view.getByRole("dialog"));
       await waitFor(() =>
         expect(
-          dialog.getByText(`${selected ? 0 : 3} events from ${selected ? 0 : 1} messages selected`)
+          dialog.getByText(
+            selected ? "0 events from 0 messages selected" : "3 events from 1 message selected"
+          )
         ).toBeTruthy()
       );
       const input = dialog.getByRole("checkbox", { name: "USNS Tern" }) as HTMLInputElement;

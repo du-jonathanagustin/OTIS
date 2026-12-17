@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { Command } from "./command-roster";
 import { Modal } from "./modal";
 import { AppButton, Notice, TextInput } from "./ui";
@@ -68,6 +68,7 @@ function OutlookPanel({ date, selectedShips, commands, dataset }: OutlookProps) 
     message: string;
   }>();
   const [downloadError, setDownloadError] = useState("");
+  const rangeErrorId = useId();
   const range = calendarExportRange(first, last);
   // Read the chosen window, not just the currently visible calendar day. Ships and
   // types are filtered locally so changing them never silently reuses a narrower read.
@@ -262,6 +263,8 @@ function OutlookPanel({ date, selectedShips, commands, dataset }: OutlookProps) 
             <TextInput
               className="input-sm"
               type="date"
+              aria-invalid={!range}
+              aria-describedby={range ? undefined : rangeErrorId}
               value={first}
               onChange={(event) => setFirst(event.target.value)}
             />
@@ -271,6 +274,8 @@ function OutlookPanel({ date, selectedShips, commands, dataset }: OutlookProps) 
             <TextInput
               className="input-sm"
               type="date"
+              aria-invalid={!range}
+              aria-describedby={range ? undefined : rangeErrorId}
               value={last}
               onChange={(event) => setLast(event.target.value)}
             />
@@ -279,7 +284,7 @@ function OutlookPanel({ date, selectedShips, commands, dataset }: OutlookProps) 
         <p>Both dates included. Maximum 42 days.</p>
       </fieldset>
       {!range && (
-        <Notice tone="warning" role="alert">
+        <Notice id={rangeErrorId} tone="warning" role="alert">
           Choose valid dates in order, spanning no more than 42 days.
         </Notice>
       )}
@@ -300,7 +305,8 @@ function OutlookPanel({ date, selectedShips, commands, dataset }: OutlookProps) 
             </Notice>
           )}
           <p role="status">
-            {preview.events.length} events from {preview.messageCount} messages selected
+            {preview.events.length} {preview.events.length === 1 ? "event" : "events"} from{" "}
+            {preview.messageCount} {preview.messageCount === 1 ? "message" : "messages"} selected
           </p>
           <p>{preview.skippedUntimed} without a time, not included</p>
           <ul className="outlook-preview">

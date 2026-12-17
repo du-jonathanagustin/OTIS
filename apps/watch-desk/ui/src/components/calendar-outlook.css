@@ -48,7 +48,7 @@
 .outlook-dates label {
   display: grid;
   gap: var(--brand-space-1);
-  flex: 1;
+  flex: 1 1 11rem;
   min-width: 0;
 }
 .outlook-dates input {

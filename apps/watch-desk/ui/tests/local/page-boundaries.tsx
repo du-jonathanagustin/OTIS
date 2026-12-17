@@ -30,3 +30,6 @@ export const MessageAcknowledgement = () => null;
 export const StructuredMessage = () => null;
 export const DayTimeline = () => null;
 export const WatchTurnoverPanel = () => null;
+
+// The inbox fixture renders NotificationPanel with an explicit synthetic identity.
+export const useIdentity = unsupported;

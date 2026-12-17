@@ -1,3 +1,4 @@
+import { deskStyles } from "./styles";
 import type { XnetNotice } from "../../src/gen/contracts";
 import { expect } from "@playwright/test";
 import { test, origin } from "./browser";
@@ -44,11 +45,14 @@ test("later traffic requires versioned acknowledgement and failed writes stay ac
   await notices.open("LOW");
   await expect(notices.list).toContainText("new traffic since acknowledgement");
   await expect(notices.list).toContainText("2 messages · ROUTINE · since 0800Z");
-  await notices.acknowledge.click();
+  await notices.acknowledge.press("Enter");
   await expect(notices.banner.getByRole("alert")).toContainText("Could not acknowledge");
-  await notices.acknowledge.click();
+  await page.keyboard.press("Tab");
+  await expect(notices.acknowledge).toBeFocused();
+  await notices.acknowledge.press("Enter");
   await expect(notices.list).toContainText("Acknowledged by you at 1010Z");
   await expect(notices.acknowledge).toHaveCount(0);
+  await expect(notices.list.getByRole("listitem")).toBeFocused();
   await expect(notices.banner.getByRole("alert")).toHaveCount(0);
   const expected = { shipId: "Tern", id: "synthetic-1", version: 3 };
   expect(requests).toEqual([expected, expected]);
@@ -62,7 +66,16 @@ test("cleared notices appear only in history and HIGH omits the notice feed", as
   await page.route(origin + "/api/v1/xnet/list", (route) => {
     reads++;
     return route.fulfill({
-      json: { items: [{ ...notice, clearedAt: "2026-11-05T11:00:00Z", unread: false }] },
+      json: {
+        items: [
+          {
+            ...notice,
+            payload: { ...notice.payload, count: 1 },
+            clearedAt: "2026-11-05T11:00:00Z",
+            unread: false,
+          },
+        ],
+      },
     });
   });
   await notices.open("LOW");
@@ -70,6 +83,7 @@ test("cleared notices appear only in history and HIGH omits the notice feed", as
   await expect(history).toBeVisible();
   await expect(notices.list).toHaveCount(0);
   await history.click();
+  await expect(notices.list).toContainText("1 message · ROUTINE");
   await expect(notices.list).toContainText("cleared 1100Z");
   await expect(notices.acknowledge).toHaveCount(0);
   const before = reads;
@@ -78,3 +92,72 @@ test("cleared notices appear only in history and HIGH omits the notice feed", as
   await expect(history).toHaveCount(0);
   expect(reads).toBe(before);
 });
+
+for (const input of ["keyboard", "pointer"]) {
+  test(`inbox retains focus and Escape after ${input} acknowledgement of the second notice`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: input === "pointer" ? 360 : 1380, height: 800 });
+    const writes: unknown[] = [];
+    await page.route(origin + "/api/v1/notifications/list", (route) =>
+      route.fulfill({
+        json: { items: [], unread: 0, watermark: 0, nextBefore: null, catchingUp: false },
+      }),
+    );
+    await page.route(origin + "/api/v1/xnet/list", (route) =>
+      route.fulfill({
+        json: {
+          items: [
+            notice,
+            {
+              ...notice,
+              id: "synthetic-2",
+              version: 4,
+              payload: { ...notice.payload, shipId: "Finch" },
+              unread: !writes.length,
+              acknowledgedAt: writes.length ? "2026-11-05T10:10:00Z" : null,
+            },
+          ],
+        },
+      }),
+    );
+    await page.route(origin + "/api/v1/xnet/acknowledge", (route) => {
+      writes.push(route.request().postDataJSON());
+      return route.fulfill({ json: {} });
+    });
+    await page.goto(origin + "/notices?inbox&desk=LOW");
+    await page.addStyleTag({ content: deskStyles + "\n* {box-sizing: border-box}" });
+    const bell = page.getByRole("button", { name: /^Notifications/ });
+    await expect(bell).toHaveAccessibleName("Notifications, 2 unread");
+    if (input === "pointer") await bell.click();
+    else await bell.press("Enter");
+    const panel = page.getByRole("region", { name: "Notifications" });
+    const rows = panel.getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    const target = panel.getByRole("button", { name: "Acknowledge traffic notice for Finch" });
+    if (input === "pointer") {
+      await target.click();
+    } else {
+      const first = rows.first().getByRole("button");
+      for (let i = 0; i < 6 && !(await first.evaluate((b) => b === document.activeElement)); i++) {
+        await page.keyboard.press("Tab");
+      }
+      await expect(first).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(target).toBeFocused();
+      await page.keyboard.press("Enter");
+    }
+    await expect(rows.nth(1)).toContainText("Acknowledged by you at 1010Z");
+    await expect(target).toHaveCount(0);
+    await expect(
+      rows.first().getByRole("button", { name: /Acknowledge traffic notice for Tern/ }),
+    ).toBeEnabled();
+    await expect(bell).toHaveAccessibleName("Notifications, 1 unread");
+    expect(writes).toEqual([{ shipId: "Finch", id: "synthetic-2", version: 4 }]);
+    expect.soft(await rows.nth(1).evaluate((row) => row === document.activeElement)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect.soft(bell).toBeFocused();
+    await expect(bell).toHaveAttribute("aria-expanded", "false");
+    await expect(panel).toHaveCount(0);
+  });
+}
