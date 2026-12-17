@@ -68,6 +68,8 @@ function PlanningPanel({ returnTo }: { returnTo: string }) {
   );
   const assessment = data?.assessment;
   const inputs = data?.inputs;
+  const peopleById = new Map(inputs?.people.map((person) => [person.id, person]));
+  const eventTitles = new Map(inputs?.events.map((event) => [event.id, event.title]));
   async function refreshRelated() {
     await Promise.all([
       client.invalidateQueries({ queryKey: planningQueryKey }),
@@ -118,7 +120,7 @@ function PlanningPanel({ returnTo }: { returnTo: string }) {
   const mayDecide = data?.canCoordinate === true;
   return (
     <section
-      className="card border border-base-300 bg-base-100 p-4 gap-4"
+      className="personnel-planning card border border-base-300 bg-base-100 p-4 gap-4"
       aria-labelledby="personnel-planning-heading"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -163,20 +165,16 @@ function PlanningPanel({ returnTo }: { returnTo: string }) {
         <>
           <p className="text-sm">Scenario clock: {utc(data.scenarioNow)}</p>
           {assessment?.provisional === true && (
-            <p className="text-sm text-warning font-medium">
+            <p className="planning-warning text-sm font-medium">
               Provisional assessment — includes unvalidated source facts. A planning decision does
               not validate those facts.
             </p>
           )}
           {inputs && (
             <>
-              <div className="grid gap-3 md:grid-cols-2">
+              <div className="planning-events">
                 {inputs.events.map((event) => (
-                  <article
-                    className="rounded-box border border-base-300 p-3 space-y-2"
-                    key={event.id}
-                    aria-label={event.title}
-                  >
+                  <article className="space-y-2" key={event.id} aria-label={event.title}>
                     <h3 className="font-semibold">{event.title}</h3>
                     <p>{planningInterval(event.interval)}</p>
                     <p className="text-sm">
@@ -186,7 +184,7 @@ function PlanningPanel({ returnTo }: { returnTo: string }) {
                       Assigned people:{" "}
                       {event.personIds
                         .map((id) => {
-                          const person = inputs.people.find((entry) => entry.id === id);
+                          const person = peopleById.get(id);
                           return person
                             ? `${person.name} (${id})`
                             : `${id} — personnel record missing`;
@@ -267,11 +265,7 @@ function PlanningPanel({ returnTo }: { returnTo: string }) {
                   key={`${collision.personId}-${i}`}
                 >
                   <p className="font-medium">Personnel conflict: {collision.personId}</p>
-                  <p>
-                    {collision.eventIds
-                      .map((id) => inputs?.events.find((event) => event.id === id)?.title ?? id)
-                      .join(" and ")}
-                  </p>
+                  <p>{collision.eventIds.map((id) => eventTitles.get(id) ?? id).join(" and ")}</p>
                   <p>
                     Overlap: {planningInterval(collision.overlap)}
                     {collision.includesBuffer ? " (includes declared buffers)" : ""}
@@ -321,7 +315,7 @@ function PlanningPanel({ returnTo }: { returnTo: string }) {
                 {pending.inputVersion}
               </p>
               {pendingIsStale && (
-                <p role="status" className="text-sm text-warning">
+                <p role="status" className="planning-warning text-sm">
                   Planning inputs changed. Recalculate before deciding on this proposal.
                 </p>
               )}

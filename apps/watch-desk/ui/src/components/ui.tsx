@@ -77,6 +77,25 @@ export function Notice({
   return <div {...props} className={`app-notice ${noticeClasses[tone]} ${className}`} />;
 }
 
+export function RetryNotice({
+  children,
+  label,
+  onRetry,
+}: {
+  children: ReactNode;
+  label: string;
+  onRetry: () => void;
+}) {
+  return (
+    <Notice role="alert" tone="error" className="retry-notice">
+      <span>{children}</span>
+      <AppButton size="sm" onClick={onRetry}>
+        {label}
+      </AppButton>
+    </Notice>
+  );
+}
+
 export function RecordStatus({
   value,
   children,

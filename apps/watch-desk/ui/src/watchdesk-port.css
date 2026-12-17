@@ -25,6 +25,9 @@
 .ships-sidebar legend label, .ship-choice label { display: flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
 .ships-sidebar legend { font-size: 11px; font-weight: 600; color: var(--color-bc-muted); }
 .ships-sidebar input[type="checkbox"] { flex: none; width: 14px; height: 14px; accent-color: var(--color-primary); }
+.ship-list .ship-clear { width: 100%; margin-bottom: 6px; white-space: normal; }
+.ship-list [role="status"] { padding-block: 6px; color: var(--color-bc-muted); }
+.ship-choice:has(input:checked) { background: color-mix(in oklch, var(--color-primary) 6%, transparent); }
 .ship-choice { display: flex; align-items: center; justify-content: space-between; gap: 2px; border-radius: var(--radius-field); }
 .ship-choice:hover, .ship-choice:focus-within { background: var(--brand-selection); }
 .ship-choice label { flex: 1; min-width: 0; padding: 3px 0; line-height: 1.35; overflow-wrap: anywhere; }
@@ -46,11 +49,11 @@
 .ship-calendar .rbc-event .movement-review-badge,
 .rbc-overlay .rbc-event .movement-review-badge { background: transparent; border-color: var(--color-primary-content); color: var(--color-primary-content); }
 .calendar-review-list { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--color-base-300); border-radius: 4px; background: var(--color-base-100); font-size: 12px; }
-.calendar-review-list summary { cursor: pointer; font-weight: 700; }
+.calendar-review-list summary { padding-block: 8px; font-size: 14px; cursor: pointer; font-weight: 700; }
 .calendar-review-list ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 240px; overflow: auto; }
 .calendar-review-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px solid var(--color-base-300); padding: 7px 0; }
 .calendar-review-list li p { flex-basis: 100%; margin: 0; color: var(--color-bc-muted); }
-.calendar-review-list a { color: var(--color-primary); text-decoration: underline; }
+.calendar-review-list a { overflow-wrap: anywhere; font-size: 14px; text-underline-offset: 3px; color: var(--color-primary); text-decoration: underline; }
 /* The page scrolls; an open catch-up panel never shrinks the calendar below its normal height. */
 #root:has(.calendar-page.calendar-with-ships) { height: auto; min-height: 100dvh; }
 main:has(.calendar-page.calendar-with-ships) { flex: 1 0 auto; }
@@ -205,7 +208,7 @@ main:has(.calendar-page.calendar-with-ships) { flex: 1 0 auto; }
 .turnover-content small { color: var(--color-bc-muted); }
 .turnover-content h3 { font-weight: 600; margin-top: 12px; }
 .turnover-hidden { padding-left: 8px; }
-.turnover-content [role="alert"] { color: var(--color-error); }
+.turnover-content [role="alert"]:not(.app-notice) { color: var(--color-error); }
 
 /* App-owned Settings; read-only users see the same confirmed context. */
 .watch-settings { max-width: 900px; margin: 0 auto; }

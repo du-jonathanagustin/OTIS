@@ -84,7 +84,7 @@ function VerifiedEditor({ source, children }: { source: string; children?: React
   }
   if (!identity.isSuccess || !identity.data.username) {
     return (
-      <section aria-label="Draft acknowledgement">
+      <section className="draft-editor" aria-label="Draft acknowledgement">
         <h3>Draft acknowledgement</h3>
         <p className="record-id">Re: {source}</p>
         {identity.isPending ? (
@@ -178,7 +178,7 @@ function Editor({ source }: { source: string }) {
     }
   }
   return (
-    <section aria-label="Draft acknowledgement">
+    <section className="draft-editor" aria-label="Draft acknowledgement">
       <h3>Draft acknowledgement</h3>
       <p className="record-id">Re: {source}</p>
       <p>Private saved text only. Nothing is transmitted.</p>
@@ -197,6 +197,8 @@ function Editor({ source }: { source: string }) {
           <label htmlFor="draft-text">Acknowledgement text</label>
           <TextArea
             id="draft-text"
+            name="acknowledgement"
+            autoComplete="off"
             className="draft-text"
             rows={8}
             value={value}
@@ -219,26 +221,28 @@ function Editor({ source }: { source: string }) {
               Save failed. Text is retained; retry Save draft.
             </Notice>
           )}
-          <AppButton
-            variant="primary"
-            size="sm"
-            disabled={save.isPending}
-            onClick={() => void persist()}
-          >
-            {save.isPending ? "Saving…" : "Save draft"}
-          </AppButton>
-          {dirty && (
+          <div className="draft-actions">
             <AppButton
-              variant="ghost"
+              variant="primary"
               size="sm"
-              onClick={() => {
-                setText(baseline);
-                setFailed(false);
-              }}
+              disabled={save.isPending}
+              onClick={() => void persist()}
             >
-              Discard changes
+              {save.isPending ? "Saving…" : "Save draft"}
             </AppButton>
-          )}
+            {dirty && (
+              <AppButton
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setText(baseline);
+                  setFailed(false);
+                }}
+              >
+                Discard changes
+              </AppButton>
+            )}
+          </div>
         </>
       )}
     </section>

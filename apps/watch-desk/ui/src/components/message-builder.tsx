@@ -1,5 +1,5 @@
 import { hasText, textOr } from "./text-value";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   QueryClient,
   QueryClientProvider,
@@ -104,10 +104,12 @@ function Editor({ message, onClose }: Props) {
       setStatus(change.remove === true ? "Draft deleted." : "Private draft saved.");
     },
   });
+  const editor = useRef<HTMLFieldSetElement>(null);
   const fields = draft.fields;
   const required = profile.required(fields);
   const errors = profile.validate(fields);
   const preview = profile.preview(fields);
+  const errorCount = Object.keys(errors).length;
   const canLeave = () => !save.isPending && (!dirty || window.confirm("Discard unsaved changes?"));
   const reset = () => {
     save.reset();
@@ -124,7 +126,12 @@ function Editor({ message, onClose }: Props) {
         }
       }}
     >
-      <fieldset className="grid gap-4 min-w-0" disabled={save.isPending}>
+      <fieldset
+        ref={editor}
+        className="grid gap-4 min-w-0"
+        disabled={save.isPending}
+        aria-busy={save.isPending}
+      >
         <div className="grid gap-3 sm:grid-cols-2">
           <label>
             Message type and profile
@@ -169,7 +176,7 @@ function Editor({ message, onClose }: Props) {
         )}
         <div className={review ? "" : "builder-columns"}>
           {!review && (
-            <div className="grid gap-4">
+            <div className="builder-fields grid gap-4">
               {profile.groups.map(([title, keys]) => (
                 <fieldset key={title} className="grid gap-2 min-w-0">
                   <legend className="font-semibold mb-1">{title}</legend>
@@ -178,6 +185,8 @@ function Editor({ message, onClose }: Props) {
                     const id = "draft-" + key;
                     const props = {
                       id,
+                      name: key,
+                      autoComplete: "off",
                       className: "w-full",
                       value: fields[key],
                       "aria-invalid": !!hasText(errors[key]),
@@ -191,7 +200,7 @@ function Editor({ message, onClose }: Props) {
                     };
                     return (
                       <div key={key} className="grid gap-1">
-                        <div className="flex justify-between gap-2 text-sm">
+                        <div className="flex flex-wrap justify-between gap-2 text-sm">
                           <label htmlFor={id}>{meta.label}</label>
                           <span>
                             {!draft.id &&
@@ -225,21 +234,34 @@ function Editor({ message, onClose }: Props) {
               ))}
             </div>
           )}
-          <section className="builder-preview">
+          <section
+            className="builder-preview"
+            aria-label={review ? "Final review" : "Live preview"}
+          >
             <h3 className="font-semibold">{review ? "Final review" : "Live preview"}</h3>
             <pre className="my-2 p-3 bg-base-200 text-sm whitespace-pre-wrap break-all">
               {preview}
             </pre>
             {!review && (
-              <p className="text-sm">
-                {Object.keys(errors).length > 0
+              <p role="status" className="text-sm">
+                {errorCount > 0
                   ? "Resolve the marked fields before final review."
                   : "Ready for final review."}
               </p>
             )}
+            {!review && errorCount > 0 && (
+              <AppButton
+                size="sm"
+                onClick={() => {
+                  editor.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+                }}
+              >
+                Go to first error ({errorCount})
+              </AppButton>
+            )}
           </section>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="builder-actions flex flex-wrap gap-2">
           {review ? (
             <>
               <AppButton size="sm" onClick={reset}>
@@ -274,7 +296,7 @@ function Editor({ message, onClose }: Props) {
                   save.mutate({ draft });
                 }}
               >
-                Save private draft
+                {save.isPending ? "Saving changes…" : "Save private draft"}
               </AppButton>
               {draft.id && (
                 <AppButton
@@ -292,7 +314,7 @@ function Editor({ message, onClose }: Props) {
               <AppButton
                 size="sm"
                 variant="primary"
-                disabled={Object.keys(errors).length > 0}
+                disabled={errorCount > 0}
                 onClick={() => {
                   setStatus("");
                   setReview(true);

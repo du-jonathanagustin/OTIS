@@ -64,6 +64,8 @@ test("save and reopen an incomplete draft, complete it and review the export", a
     expect(view.getByRole("heading", { name: "Live preview" })).toBeTruthy();
     expect(view.getByText("Resolve the marked fields before final review.")).toBeTruthy();
     expect(view.getByLabelText(genadmin.fields.remarks.label).tagName).toBe("TEXTAREA");
+    fireEvent.click(view.getByRole("button", { name: /Go to first error/ }));
+    expect(document.activeElement).toBe(document.querySelector('dialog [aria-invalid="true"]'));
     const subject = view.getByLabelText("Subject");
     expect(document.getElementById(subject.id + "-help")).toHaveClass("text-error");
     expect(subject.closest(".builder-columns")).toBeTruthy();

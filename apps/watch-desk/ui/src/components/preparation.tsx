@@ -1,5 +1,5 @@
 import { AppButton, Notice, SelectInput, TextArea, TextInput } from "./ui";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useMutationWithInvalidate } from "@defense-unicorns/ark-ui";
 import {
@@ -41,6 +41,12 @@ export function Preparation({
   const [baseline, setBaseline] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof PreparationFields, string>>>({});
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (Object.keys(errors).length > 0) {
+      section.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [errors]);
   const [status, setStatus] = useState("");
   const [failure, setFailure] = useState("");
   const [note, setNote] = useState("");
@@ -181,6 +187,9 @@ export function Preparation({
       <label htmlFor={`${id}-${key}`}>{label}</label>
       <TextInput
         id={`${id}-${key}`}
+        name={key}
+        autoComplete="off"
+        spellCheck={key === "notes"}
         value={fields[key]}
         aria-invalid={errors[key] !== undefined}
         aria-describedby={errors[key] !== undefined ? `${id}-${key}-error` : undefined}
@@ -191,6 +200,7 @@ export function Preparation({
   );
   return (
     <section
+      ref={section}
       className="preparation"
       aria-label={tracking ? "Private acknowledgement tracking" : "Prepare acknowledgement"}
     >
@@ -306,6 +316,11 @@ export function Preparation({
                 <label htmlFor={`${id}-family`}>Response family</label>
                 <SelectInput
                   id={`${id}-family`}
+                  name="family"
+                  aria-invalid={errors.family !== undefined}
+                  aria-describedby={
+                    errors.family !== undefined ? `${id}-family-summary` : undefined
+                  }
                   value={fields.family}
                   onChange={(e) => change("family", e.target.value)}
                 >
@@ -316,6 +331,11 @@ export function Preparation({
                 <label htmlFor={`${id}-response`}>How can your command respond?</label>
                 <SelectInput
                   id={`${id}-response`}
+                  name="response"
+                  aria-invalid={errors.response !== undefined}
+                  aria-describedby={
+                    errors.response !== undefined ? `${id}-response-summary` : undefined
+                  }
                   value={fields.response}
                   onChange={(e) => change("response", e.target.value)}
                 >
@@ -342,6 +362,11 @@ export function Preparation({
                   <input
                     type="checkbox"
                     className="checkbox"
+                    name="confirmed"
+                    aria-invalid={errors.confirmed !== undefined}
+                    aria-describedby={
+                      errors.confirmed !== undefined ? `${id}-confirmed-summary` : undefined
+                    }
                     checked={fields.confirmed}
                     onChange={(e) => change("confirmed", e.target.checked)}
                   />{" "}
@@ -351,7 +376,7 @@ export function Preparation({
                 {Object.keys(errors).length > 0 && (
                   <Notice role="alert" tone="error">
                     {Object.entries(errors).map(([key, error]) => (
-                      <p key={key}>
+                      <p key={key} id={`${id}-${key}-summary`}>
                         {key}: {error}
                       </p>
                     ))}

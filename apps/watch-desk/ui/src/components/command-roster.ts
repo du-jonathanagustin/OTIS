@@ -99,10 +99,15 @@ export function commandKeys(ids?: readonly string[]): string[] {
 }
 const colors = ["#0b626b", "#245883", "#5a4383", "#85345f"];
 export function commandColor(key: string, commands: Command[]) {
+  return rosterColor(
+    key,
+    commands.find((c) => `unit:${c.id}` === key)
+  );
+}
+export function rosterColor(key: string, command?: Command) {
   if (key === UNASSIGNED) {
     return "#805d18";
   }
-  const command = commands.find((c) => `unit:${c.id}` === key);
   if (command) {
     return colors[command.colorIndex];
   }

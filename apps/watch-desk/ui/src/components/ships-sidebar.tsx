@@ -1,8 +1,8 @@
 import { hasText } from "./text-value";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { TbChevronLeft, TbChevronRight, TbDots } from "react-icons/tb";
 import { UNASSIGNED } from "./ship-calendars";
-import { commandColor, commandName, type CommandRoster } from "./command-roster";
+import { rosterColor, type Command, type CommandRoster } from "./command-roster";
 import { Popover } from "./popover";
 import { AppButton, TextInput } from "./ui";
 import { useCalendarPreference } from "./calendar-preference-context";
@@ -26,14 +26,21 @@ export function ShipsSidebar({
 }) {
   const [search, setSearch] = useState("");
   const panelId = useId();
+  const searchInput = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useCalendarPreference("shipsOpen");
   const commands = roster?.commands ?? [];
-  const keys = [...commands.map((c) => `unit:${c.id}`), UNASSIGNED];
+  const byKey = new Map<string, Command>(
+    commands.map((command) => [`unit:${command.id}`, command])
+  );
+  const keys = [...byKey.keys(), UNASSIGNED];
   const active = selected ?? new Set(keys);
   const selectedCount = keys.filter((key) => active.has(key)).length;
-  const unavailableCount = selected ? [...selected].filter((key) => !keys.includes(key)).length : 0;
+  const unavailableCount = selected
+    ? [...selected].filter((key) => key !== UNASSIGNED && !byKey.has(key)).length
+    : 0;
   const searchTerm = search.trim().toLowerCase();
-  const name = (key: string) => (key === UNASSIGNED ? "Unassigned" : commandName(key, commands));
+  const name = (key: string) =>
+    key === UNASSIGNED ? "Unassigned" : (byKey.get(key)?.name ?? key.slice(5));
   const matches = (key: string) => name(key).toLowerCase().includes(searchTerm);
   const groups = new Map<string, string[]>();
   for (const command of [...commands].sort((a, b) => {
@@ -71,7 +78,7 @@ export function ShipsSidebar({
           />
           <span
             className="ship-swatch"
-            style={{ backgroundColor: commandColor(key, commands) }}
+            style={{ backgroundColor: rosterColor(key, byKey.get(key)) }}
             aria-hidden="true"
           />
           <span>{name(key)}</span>
@@ -171,15 +178,31 @@ export function ShipsSidebar({
           <>
             {commands.length > 6 && (
               <TextInput
+                ref={searchInput}
                 className="ship-search input-sm"
                 aria-label="Find ship"
-                placeholder="Find ship"
+                name="ship-search"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="Find ship…"
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
               />
             )}
             <div className="ship-list">
+              {searchTerm && (
+                <AppButton
+                  size="xs"
+                  className="ship-clear"
+                  onClick={() => {
+                    searchInput.current?.focus();
+                    setSearch("");
+                  }}
+                >
+                  Clear ship search
+                </AppButton>
+              )}
               {[...groups].map(([group, values]) => {
                 const visible = values.filter(matches);
                 if (!(visible.length > 0)) {

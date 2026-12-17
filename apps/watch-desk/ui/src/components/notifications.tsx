@@ -351,7 +351,7 @@ export function NotificationPanel({ identity }: { identity: string }) {
                 )}
               </div>
             ) : items.length === 0 ? (
-              <p className="notification-empty">
+              <p className="notification-empty" role="status">
                 {first?.catchingUp === true
                   ? "Updating…"
                   : xnetItems.length > 0

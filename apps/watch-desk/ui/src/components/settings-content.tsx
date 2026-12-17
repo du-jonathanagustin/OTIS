@@ -131,6 +131,9 @@ export function SettingsContent({
   if (!form) {
     return <p role="status">Loading…</p>;
   }
+  const commandNames = new Map(roster.data?.commands.map((command) => [command.id, command.name]));
+  const selectedCommands = new Set(form.commandIds);
+  const selectedShips = new Set(form.defaultShips);
   return (
     <div className="settings-content">
       <nav aria-label="Settings sections">
@@ -233,7 +236,7 @@ export function SettingsContent({
                 {form.commandIds.length === 0 && <option value="">Not set</option>}
                 {[...new Set([...form.commandIds, ...(available?.commands ?? [])])].map((v) => (
                   <option key={v} value={v}>
-                    {commandName(`unit:${v}`, roster.data?.commands ?? [])}
+                    {commandNames.get(v) ?? v}
                   </option>
                 ))}
               </SelectInput>
@@ -281,7 +284,7 @@ export function SettingsContent({
                   <label key={id}>
                     <input
                       type="checkbox"
-                      checked={form.commandIds.includes(id)}
+                      checked={selectedCommands.has(id)}
                       onChange={(e) =>
                         update(
                           "commandIds",
@@ -292,9 +295,7 @@ export function SettingsContent({
                       }
                     />
                     <span>
-                      {roster.data?.commands.find((command) => command.id === id)?.name ??
-                        "Name unavailable"}{" "}
-                      <small>{id}</small>
+                      {commandNames.get(id) ?? "Name unavailable"} <small>{id}</small>
                     </span>
                   </label>
                 ))}
@@ -346,7 +347,7 @@ export function SettingsContent({
                     <label key={key}>
                       <input
                         type="checkbox"
-                        checked={form.defaultShips.includes(key)}
+                        checked={selectedShips.has(key)}
                         onChange={(e) =>
                           update(
                             "defaultShips",
@@ -357,7 +358,9 @@ export function SettingsContent({
                           )
                         }
                       />
-                      {commandName(key, roster.data?.commands ?? [])}
+                      {key === UNASSIGNED
+                        ? commandName(key, [])
+                        : (commandNames.get(key.slice(5)) ?? key.slice(5))}
                     </label>
                   )
                 )}

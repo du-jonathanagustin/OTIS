@@ -12,7 +12,7 @@ import { recurrenceCadence, recurrenceTimes } from "./watch-recurrence";
 import { needsWatchReview, reviewKnown, useWatchCatchup, type WatchCatchup } from "./watch-catchup";
 import { addedEventInstant, showOnCalendar } from "./watch-calendar-link";
 import { useDisplayTime } from "./display-time";
-import { AppButton, TextInput } from "./ui";
+import { AppButton, RetryNotice, TextInput } from "./ui";
 import { useCalendarParams } from "./calendar-params";
 import { useCalendarPreference } from "./calendar-preference-context";
 
@@ -391,17 +391,9 @@ function TurnoverContent({
             </p>
           )}
           {query.isError && (
-            <p role="alert">
-              Turnover evidence unavailable. {query.error.message}{" "}
-              <AppButton
-                size="sm"
-                onClick={() => {
-                  void query.refetch();
-                }}
-              >
-                Retry turnover
-              </AppButton>
-            </p>
+            <RetryNotice label="Retry turnover" onRetry={() => void query.refetch()}>
+              Turnover evidence unavailable. {query.error.message}
+            </RetryNotice>
           )}
           {mark.isError && (
             <p role="alert">Could not mark reviewed. {mark.error.message} Try again.</p>
