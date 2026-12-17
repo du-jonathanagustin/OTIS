@@ -1,6 +1,10 @@
-package textclean
+package arkcompat_test
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/defenseunicorns/ark/framework/go/pkg/textclean"
+)
 
 func TestStripHTML(t *testing.T) {
 	cases := []struct{ name, input, want string }{
@@ -13,8 +17,8 @@ func TestStripHTML(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := StripHTML(tc.input); got != tc.want {
-				t.Errorf("StripHTML(%q) = %q, want %q", tc.input, got, tc.want)
+			if got := textclean.StripHTML(tc.input); got != tc.want {
+				t.Errorf("textclean.StripHTML(%q) = %q, want %q", tc.input, got, tc.want)
 			}
 		})
 	}
@@ -31,8 +35,8 @@ func TestStripHTMLBlock(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := StripHTMLBlock(tc.input); got != tc.want {
-				t.Errorf("StripHTMLBlock(%q) = %q, want %q", tc.input, got, tc.want)
+			if got := textclean.StripHTMLBlock(tc.input); got != tc.want {
+				t.Errorf("textclean.StripHTMLBlock(%q) = %q, want %q", tc.input, got, tc.want)
 			}
 		})
 	}
