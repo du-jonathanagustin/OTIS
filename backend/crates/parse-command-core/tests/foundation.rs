@@ -478,3 +478,36 @@ fn external_fixture_conformance() {
     }
     assert_eq!(count, 14);
 }
+
+#[test]
+fn free_text_keeps_url_slashes_and_normalizes_wrapped_fields_only() {
+    let text = "MSGID/REFERENCE//\nGENTEXT/TOPIC/https://example.invalid/a/b\n  next\tline//\nRMKS/https://example.invalid/path  end//";
+    let scanned = scan(text, limits().scan).unwrap();
+    assert_eq!(scanned.records.len(), 3);
+    assert_eq!(
+        scanned.records[1].fields[1].normalized(),
+        "https://example.invalid/a/b next line"
+    );
+    assert_eq!(
+        scanned.records[2].fields[0].normalized(),
+        "https://example.invalid/path  end"
+    );
+}
+
+#[test]
+fn document_size_limit_includes_the_last_byte() {
+    let bytes = serde_json::to_vec(run(input()).unwrap().core.get()).unwrap();
+    decode_document::<Message>(&bytes, bytes.len()).unwrap();
+    assert!(decode_document::<Message>(&bytes, bytes.len() - 1).is_err());
+}
+
+#[test]
+fn gentext_requires_a_label_before_a_url_body() {
+    assert!(
+        scan(
+            "MSGID/REFERENCE//\nGENTEXT/https://example.invalid/note//",
+            limits().scan
+        )
+        .is_err()
+    );
+}

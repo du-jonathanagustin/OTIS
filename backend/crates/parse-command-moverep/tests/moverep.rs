@@ -232,3 +232,69 @@ fn external_authentic_example_preserves_source_and_movement() {
             .any(|event| event.get().subject_id.as_deref() == Some("m1"))
     );
 }
+
+#[test]
+fn fully_dated_sailing_times_preserve_precision_and_audit_roles() {
+    let text = movement("REPORT")
+        .replace("170930Z", "170930ZJUL")
+        .replace("190800Z", "190800ZJUL");
+    let parsed = run(&text, None).unwrap();
+    let core = parsed.core.get();
+    assert_eq!(core.status, MessageStatus::NeedsReview);
+    assert_eq!(
+        core.review_flags,
+        [
+            "inferred_profile",
+            "movement_lineage_review",
+            "movement_review"
+        ]
+    );
+    let fact = &core.movements[0];
+    assert_eq!(
+        fact.sail_arrival_at.as_ref().unwrap().as_str(),
+        "2009-07-17T09:30:00Z"
+    );
+    assert_eq!(
+        fact.sail_departure_at.as_ref().unwrap().as_str(),
+        "2009-07-19T08:00:00Z"
+    );
+    assert!(
+        parsed
+            .audit
+            .iter()
+            .any(|e| e.get().subject_id.as_deref() == Some("m1")
+                && e.get().kind == "fact_interpreted")
+    );
+    assert!(
+        parsed
+            .audit
+            .iter()
+            .any(
+                |e| e.get().payload.get("set_id").and_then(|v| v.as_str()) == Some("SAIL")
+                    && e.get().kind == "record_interpreted"
+            )
+    );
+}
+
+#[test]
+fn movement_checks_verified_digits_and_distinguishes_invalid_from_absent_months() {
+    for (label, expected) in [
+        ("230925Z1JUL", Some("2009-07-23T09:25:00Z")),
+        ("230925Z2JUL", None),
+        ("230925ZXYZ", None),
+    ] {
+        let parsed = run(&movement("REPORT").replace("230925ZJUL", label), None).unwrap();
+        let fact = &parsed.core.get().movements[0];
+        assert_eq!(
+            fact.effective_at.as_ref().map(|t| t.as_str()),
+            expected,
+            "{label}"
+        );
+        if expected.is_none() {
+            assert_eq!(
+                fact.effective_status,
+                Some(MovementEffectiveStatus::Unresolved)
+            );
+        }
+    }
+}

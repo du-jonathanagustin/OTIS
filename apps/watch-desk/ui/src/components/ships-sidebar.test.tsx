@@ -104,6 +104,8 @@ test("narrow Ships starts collapsed and allows deliberate disclosure", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(view.queryByRole("checkbox", { name: "USS Meridian" })).toBeNull();
     fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("title", "Collapse ship calendars");
+    expect(view.queryByText(/unavailable ships? selected/)).toBeNull();
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(view.getByRole("checkbox", { name: "USS Meridian" })).toBeTruthy();
   } finally {
@@ -200,6 +202,7 @@ test("group toggles preserve unknown selections, partial states, and hidden sear
   const view = renderWithProviders(<ControlledSidebar />);
   try {
     fireEvent.click(view.getByRole("button", { name: "Expand ship calendars" }));
+    expect(view.getByText("1 unavailable ship selected")).toBeTruthy();
     const group = view.getByRole("checkbox", { name: "Escort group" }) as HTMLInputElement;
     expect(group.indeterminate).toBe(true);
     fireEvent.click(group);

@@ -304,6 +304,10 @@ test("future amendment keeps original current and displays effective time", () =
       ]}
     />
   );
+  expect(view.getByRole("heading", { name: "Current event" })).toBeTruthy();
+  // Both source versions and the current event carry the review warning.
+  expect(view.getAllByText("Parsed facts remain unvalidated.")).toHaveLength(3);
+  expect(view.queryByText(/Scenario time:/)).toBeNull();
   expect(view.getByText("Next declared change takes effect 2026-11-10 08:00 UTC.")).toBeTruthy();
   expect(view.getByText("Future version", { exact: false })).toBeTruthy();
   expect(view.queryByText(/Time changed:/)).toBeNull();

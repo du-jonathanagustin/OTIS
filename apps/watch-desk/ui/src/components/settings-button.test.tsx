@@ -14,7 +14,9 @@ function CurrentRoute() {
 
 function mount(role: string) {
   const transport = createRouterTransport((router) =>
-    router.service(AppService, { getIdentity: () => ({ username: "watch", role }) })
+    router.service(AppService, {
+      getIdentity: () => ({ username: "watch", email: "watch@example.invalid", role }),
+    })
   );
   return renderWithProviders(
     <TransportProvider transport={transport}>
@@ -34,7 +36,12 @@ for (const role of ["viewer", "admin"]) {
       fireEvent.click(gear);
       expect(view.getByLabelText("Current route").textContent).toBe("/account");
       expect(view.queryByRole("dialog")).toBeNull();
-      fireEvent.click(view.getByRole("button", { name: "Account menu" }));
+      const trigger = view.getByRole("button", { name: "Account menu" });
+      trigger.getBoundingClientRect = () => new DOMRect(40, 60, 80, 30);
+      fireEvent.click(trigger);
+      expect(view.getByRole("menu").style.top).toBe("98px");
+      expect(view.getByText("watch@example.invalid")).toBeTruthy();
+      expect(view.getByText(role === "admin" ? "Admin" : "Viewer")).toBeTruthy();
       expect(view.queryByRole("menuitem", { name: "Account & settings" })).toBeNull();
       expect(view.queryByRole("menuitem", { name: "Preferences" })).toBeNull();
       expect(view.getByRole("menuitem", { name: "Sign out" })).toBeTruthy();

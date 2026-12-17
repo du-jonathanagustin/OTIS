@@ -202,6 +202,7 @@ fn editions_and_genadmin_never_silently_fall_back() {
         status: SecurityStatus::Unvalidated,
     };
     let parsed = run(&legacy, Some(&security)).unwrap();
+    assert_eq!(parsed.core.get().serial.as_deref(), Some("001"));
     assert!(parsed.core.get().issued_at.is_none());
     assert!(
         parsed
@@ -286,4 +287,60 @@ fn nested_casualty_output_obeys_the_host_byte_budget() {
         ErrorKind::ResourceLimit
     );
     assert_eq!(sink.finish().err().unwrap().kind, ErrorKind::ResourceLimit);
+}
+
+#[test]
+fn initial_header_and_linked_parts_do_not_raise_spurious_reviews() {
+    let parsed = run(&initial(), None).unwrap();
+    let core = parsed.core.get();
+    assert_eq!(core.serial.as_deref(), Some("001"));
+    assert_eq!(core.status, MessageStatus::NeedsReview);
+    assert_eq!(core.review_flags, ["inferred_profile", "casualty_review"]);
+
+    let missing = initial().replace("REQNDATA/001/", "REQNDATA/003/");
+    let parsed = run(&missing, None).unwrap();
+    assert!(
+        parsed
+            .core
+            .get()
+            .review_flags
+            .iter()
+            .any(|s| s == "casualty_parts_reference_review")
+    );
+}
+
+#[test]
+fn operation_preamble_and_casualty_identifiers_are_distinct_from_exercise_fields() {
+    let text = initial()
+        .replace("EXER/DEMO//", "OPER/DEMO/ONE/TWO//")
+        .replace("N54321/-/7//", "N54321/-/7/CIN:ABC123//");
+    let parsed = run(&text, None).unwrap();
+    let casualty = parsed.core.get().casualty.as_ref().unwrap();
+    assert_eq!(casualty.casualty_identifiers, ["ABC123"]);
+    assert!(casualty.identifiers.iter().any(|id| id == "ABC123"));
+    assert!(run(&text.replace("OPER/", "EXER/"), None).is_err());
+}
+
+#[test]
+fn unknown_gentext_labels_require_review() {
+    let parsed = run(&format!("{}\nGENTEXT/OTHER/EXAMPLE//", initial()), None).unwrap();
+    assert_eq!(parsed.core.get().status, MessageStatus::Partial);
+    assert!(
+        parsed
+            .core
+            .get()
+            .review_flags
+            .contains(&"unprojected_casrep_set".to_owned())
+    );
+}
+
+#[test]
+fn oversized_requisition_numbers_are_rejected() {
+    assert!(
+        run(
+            &initial().replace("R:N54321-6001-W001", "R:N54321-6001-W0011"),
+            None
+        )
+        .is_err()
+    );
 }

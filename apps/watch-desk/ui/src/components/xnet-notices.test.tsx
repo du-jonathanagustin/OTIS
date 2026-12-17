@@ -128,6 +128,7 @@ test("cleared history remains visible and routine notices stay quiet", async () 
       }
     );
     await waitFor(() => expect(view.getByText("Cleared traffic notice history")).toBeTruthy());
+    expect(view.container.textContent).toContain("2 messages");
     expect(view.getByText("1430Z")).toBeTruthy();
     expect(view.container.querySelector(".xnet-prominent")).toBeNull();
     expect(view.container.querySelector(".xnet-quiet")).toBeTruthy();
@@ -178,6 +179,8 @@ test("LOW message opens do not copy; HIGH opens record copying and show acknowle
   try {
     await waitFor(() => expect(high.getByText(/acknowledged by dev-user at 1415Z/)).toBeTruthy());
     expect(high.getByText(/for USS Meridian · acknowledged by dev-user/)).toBeTruthy();
+    expect(high.getByText("Arrival: HIGH (fictional)")).toBeTruthy();
+    expect(high.queryByText(/before latest traffic/)).toBeNull();
     expect(writes.some((url) => url.endsWith("/opened"))).toBe(true);
     expect(high.queryByText(title)).toBeNull();
   } finally {

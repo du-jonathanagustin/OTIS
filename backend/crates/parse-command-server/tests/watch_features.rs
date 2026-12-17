@@ -494,12 +494,22 @@ async fn watch_context_and_native_settings_share_one_authoritative_cas_document(
 
     let request = serde_json::from_value(json!({"changes":[
         {"field":"operationName","values":["WATCH SETTINGS"]},
+        {"field":"ownShipId","values":["TEST-01"]},
+        {"field":"shipName","values":["Test ship"]},
+        {"field":"groupCommand","values":["Test group"]},
+        {"field":"defaultShips","values":["unit:TEST-01","unassigned:"]},
         {"field":"turnoverUtc","values":["0400Z","0800Z"]}
     ]}))
     .unwrap();
-    let updated =
-        watch_context::update(snapshot, request, "watch-admin", &Default::default(), false)
-            .unwrap();
+    let updated = watch_context::update_with_commands(
+        snapshot,
+        request,
+        "watch-admin",
+        &Default::default(),
+        false,
+        &["TEST-01".into()],
+    )
+    .unwrap();
     let (_, before) = settings::shared(&store).await.unwrap();
     watch_context::save(&store, updated.clone(), &before, "watch-admin")
         .await
@@ -511,6 +521,7 @@ async fn watch_context_and_native_settings_share_one_authoritative_cas_document(
     );
     let (mut native, doc) = settings::shared(&store).await.unwrap();
     assert_eq!(native.operation_name, "WATCH SETTINGS");
+    assert_eq!(native.own_ship(), Some("TEST-01"));
     assert_eq!(native.turnover_utc, ["0400Z", "0800Z"]);
     assert_eq!(
         doc.record.payload["watch_context"]["confirmations"]["operationName"]["actor"],
@@ -537,6 +548,14 @@ async fn watch_context_and_native_settings_share_one_authoritative_cas_document(
     store.put(&row, Some(&doc)).await.unwrap();
     let snapshot = watch_context::read(&store, false).await.unwrap();
     assert_eq!(snapshot.context.operation_name, "NATIVE UPDATE");
+    for field in [
+        watch_context::Field::OwnShipId,
+        watch_context::Field::ShipName,
+        watch_context::Field::GroupCommand,
+        watch_context::Field::DefaultShips,
+    ] {
+        assert!(snapshot.confirmations.contains_key(&field), "{field:?}");
+    }
     assert!(
         !snapshot
             .confirmations
@@ -569,4 +588,109 @@ async fn watch_context_and_native_settings_share_one_authoritative_cas_document(
         json!(["context:native-dismissal", "context:watch-dismissal"])
     );
     support::cleanup(&store).await;
+}
+
+#[test]
+fn ship_defaults_accept_thirty_two_units_plus_unassigned_and_require_explicit_hiding() {
+    let snapshot: watch_context::Snapshot = serde_json::from_value(json!({
+        "context":{"ownShipId":"","shipName":"","operationName":"","groupCommand":"","defaultShips":[],"turnoverUtc":["0400Z"]},
+        "confirmations":{},"updatedBy":null,"updatedAt":null,"dismissed":[]
+    })).unwrap();
+    let commands: Vec<_> = (0..33).map(|i| format!("TEST-{i:02}")).collect();
+    let update = |values: &[String], confirm| {
+        let request = serde_json::from_value(
+            json!({"field":"defaultShips","values":values,"confirmHideUnassigned":confirm}),
+        )
+        .unwrap();
+        watch_context::update_with_commands(
+            snapshot.clone(),
+            request,
+            "admin",
+            &Default::default(),
+            false,
+            &commands,
+        )
+    };
+    let mut ships: Vec<_> = commands
+        .iter()
+        .take(32)
+        .rev()
+        .map(|id| format!("unit:{id}"))
+        .collect();
+    assert!(update(&ships, false).is_err());
+    assert!(update(&ships, true).is_ok());
+    ships.push("unassigned:".into());
+    let saved = update(&ships, false).unwrap();
+    let mut expected = ships.clone();
+    expected.sort();
+    assert_eq!(saved.context.default_ships, expected);
+    ships.push("unit:TEST-32".into());
+    assert!(update(&ships, false).is_err());
+}
+
+#[test]
+fn timeline_preserves_cancellations_unit_matching_and_unpaired_endpoints() {
+    let roster = [parse_command_intake::demo::Command {
+        id: "ship-1".into(),
+        name: "USS Example".into(),
+        short_label: "EX".into(),
+        group: "TEST".into(),
+        color_index: 0,
+        is_own_ship: false,
+    }];
+    let core = json!({"id":"test","revision":"1","command_ids":[],
+        "movements":[{"id":"m1","kind":"cancellation","unit_names":[]},
+          {"id":"m2","unit_names":["USS EXAMPLE"],"action":"REPORT","activity":"ARRIVE"}],
+        "activities":[{"id":"a1","type":"test","start_at":"2026-11-05T01:00:00Z"}]});
+    let (_, review) = parse_command_server::presentation::timeline_with_roster(
+        &core,
+        "2026-11-05T00:00:00Z",
+        "2026-11-06T00:00:00Z",
+        10,
+        &roster,
+    )
+    .unwrap();
+    assert_eq!(review[0]["title"], "MOVEREP cancellation");
+    assert_eq!(review[0]["unitMatchReview"], true);
+    assert_eq!(review[1]["title"], "REPORT ARRIVE");
+    assert_eq!(review[1]["placementIds"], json!(["ship-1"]));
+    assert_eq!(review[1]["unitMatchReview"], false);
+    assert_eq!(
+        review[2]["timeDetails"],
+        json!([{"endpoint":"start","at":"2026-11-05T01:00:00Z"}])
+    );
+}
+
+#[test]
+fn assigned_only_scopes_exclude_messages_without_commands() {
+    let types = json!({"terms":{"type":["OPTASK COMMS"]}});
+    assert_eq!(
+        scope(None).search_filters().unwrap(),
+        vec![json!({"exists":{"field":"command_ids"}}), types.clone()]
+    );
+    assert_eq!(
+        scope(Some(vec!["ship-a".into()])).search_filters().unwrap(),
+        vec![json!({"terms":{"command_ids":["ship-a"]}}), types]
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn summaries_omit_payload_and_events_only_infer_unambiguous_units() {
+    use parse_command_server::presentation::message;
+    let app = support::app().await;
+    let mut source = core("example", "r1", "ship-a");
+    source["activities"] = json!([{"id":"a1","type":"test_activity"}]);
+    let summary = message(&source, &app.private, false, None, None)
+        .await
+        .unwrap();
+    assert!(summary.get("structuredPayloadJson").is_none());
+    assert_eq!(summary["events"][0]["unit"], "ship-a");
+    source["command_ids"] = json!(["ship-a", "ship-b"]);
+    let detail = message(&source, &app.private, true, None, None)
+        .await
+        .unwrap();
+    assert_eq!(detail["structuredPayloadJson"], source.to_string());
+    assert!(detail["events"][0].get("unit").is_none());
+    support::cleanup(&app.private.state).await;
 }

@@ -26,6 +26,9 @@ test("lifecycle anchors issue first, orders actual ingestion/failure timestamps 
   expect(
     view.getAllByRole("listitem").map((item) => item.querySelector("strong")?.textContent)
   ).toEqual(["Issued", "Ingested", "Ingestion failed", "Parsed", "Acknowledgement sent"]);
+  expect(view.getByText("Publication failed")).toBeTruthy();
+  expect(view.queryByText("History limit reached.")).toBeNull();
+  expect(view.queryByRole("alert")).toBeNull();
   expect(view.getByText("Pending")).toBeTruthy();
   expect(view.getByText("2026-11-04 12:00:02Z").closest("li")?.getAttribute("data-failed")).toBe(
     "true"

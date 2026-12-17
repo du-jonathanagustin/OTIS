@@ -96,6 +96,10 @@ test("rendered composer preserves legacy, handles failures, invalidates output a
     await waitFor(() =>
       expect(view.getByText("Copy failed. Select the preview text and copy manually.")).toBeTruthy()
     );
+    for (const name of ["Private acknowledgement tracking", "Prepare acknowledgement"]) {
+      expect(view.getByRole("region", { name })).toBeTruthy();
+      expect(view.getByRole("heading", { name })).toBeTruthy();
+    }
     clipboardFails = false;
     fireEvent.click(view.getByRole("button", { name: "Copy message" }));
     await waitFor(() => expect(copied).toBe(formatPreparation(synthetic)));
@@ -107,6 +111,7 @@ test("rendered composer preserves legacy, handles failures, invalidates output a
     expect(
       (view.getByLabelText("Reviewable message (plain text)") as HTMLTextAreaElement).value
     ).toBe("");
+    expect(view.getByText("Unsaved changes · Unsent")).toBeTruthy();
     const unload = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(true);
@@ -130,6 +135,8 @@ test("rendered composer preserves legacy, handles failures, invalidates output a
     await waitFor(() =>
       expect(view.getByText("Acknowledged · User-reported outside OTIS")).toBeTruthy()
     );
+    expect(view.getByText("External acknowledgement recorded.")).toBeTruthy();
+    expect(view.getByText("Acknowledged · User-reported")).toBeTruthy();
     expect(view.getByText("Occurred: Unavailable")).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Reset personal tracking" }));
     await waitFor(() =>
@@ -138,6 +145,7 @@ test("rendered composer preserves legacy, handles failures, invalidates output a
     expect((view.getByLabelText("Acknowledgement text") as HTMLTextAreaElement).value).toBe(
       "legacy exact\n"
     );
+    expect(view.getByText("Personal tracking reset")).toBeTruthy();
     act(() => {
       window.dispatchEvent(new MessageEvent("message", { data: { type: "ark-auth-changed" } }));
     });
@@ -182,6 +190,10 @@ test("missing source metadata starts blank and does not prevent incomplete savin
       view.getByText("confirmed: Confirm understanding and authority before generation.")
     ).toBeTruthy()
   );
+  const input = view.getByLabelText("Reference message type");
+  expect(input).toHaveAttribute("aria-invalid", "true");
+  expect(input.getAttribute("aria-describedby")).toBe(input.id + "-error");
+  expect(document.getElementById(input.id + "-error")?.textContent).toBeTruthy();
   fireEvent.click(view.getByRole("button", { name: "Save preparation" }));
   await waitFor(() => expect(submitted).toBe(JSON.stringify(blankPreparation)));
 });

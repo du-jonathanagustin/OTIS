@@ -4,7 +4,7 @@ import { fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderWithProviders, testSession } from "../test-utils/render";
 import { AccountProfileProvider } from "./AccountProfileProvider";
-import { ResponsibilitySelection } from "./responsibility-selection";
+import { ResponsibilitySelection, ResponsibilitySummary } from "./responsibility-selection";
 import type { AccountSettings, MessageScope } from "./session";
 import Account from "../pages/account";
 
@@ -64,6 +64,14 @@ test("named department and watch selections preserve command scope and unknown s
   );
   try {
     await waitFor(() => expect(view.getByLabelText(/Communications/)).toBeTruthy());
+    const text = view.container.textContent;
+    expect(text).not.toContain("No assigned commands are available yet.");
+    expect(text).not.toContain("No assigned commands selected.");
+    expect(text).toContain("Profile unavailable; selection retained");
+    expect(text).toContain("Department · OPTASK COMMS");
+    expect(text).toContain("Watch role · OPTASK GENERAL");
+    expect(text).toContain("Department · No message categories configured");
+    expect(text).not.toContain("No department or watch profiles have been configured yet.");
     expect(view.getByLabelText(/Saved profile: retired/)).toBeChecked();
     expect(view.getByLabelText(/Communications/)).not.toBeChecked();
     expect(view.getByLabelText(/Officer of the watch/)).not.toBeChecked();
@@ -149,6 +157,31 @@ test("malformed profile categories show an error and preserve saved choices", as
     expect(
       view.queryByText("No profile selected: all message categories are included.")
     ).toBeNull();
+  } finally {
+    view.unmount();
+    client.clear();
+    fetch.mockRestore();
+  }
+});
+
+test("an empty profile catalog distinguishes mandatory selection from an unrestricted summary", async () => {
+  const fetch = spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(JSON.stringify({ ...catalog, items: [] }))
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = renderWithProviders(
+    <QueryClientProvider client={client}>
+      <ResponsibilitySelection selected={[]} selectionRequired onChange={() => {}} />
+      <ResponsibilitySummary selected={[]} />
+    </QueryClientProvider>
+  );
+  try {
+    expect(view.getByRole("status").textContent).toBe("Loading department and watch profiles…");
+    expect(
+      view.getByText("Choose at least one department or watch profile for this station.")
+    ).toBeTruthy();
+    expect(view.getByText("All message categories")).toBeTruthy();
+    await view.findByText("No department or watch profiles have been configured yet.");
   } finally {
     view.unmount();
     client.clear();
