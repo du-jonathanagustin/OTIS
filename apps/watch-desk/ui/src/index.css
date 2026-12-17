@@ -267,7 +267,40 @@ h2 { font-size: 17px; font-weight: 650; }
 .parsed-event h3 { font-weight: 650; }
 .review-cue { font-weight: 600; }
 .revision-history { padding: 10px 14px; background: var(--color-base-200); font-size: 13px; }
-.calendar-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 16px 0; }
+/* Size the controls against the schedule area, which changes with the ship roster. */
+.calendar-main { container: schedule / inline-size; }
+.calendar-controls, .calendar-options, .calendar-navigation, .calendar-search,
+.calendar-modes, .calendar-step, .calendar-jump {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.calendar-controls, .calendar-options, .calendar-navigation, .calendar-modes {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.calendar-options, .calendar-search { flex: 1; min-width: 0; }
+.calendar-navigation { justify-content: space-between; }
+@container schedule (max-width: 1100px) {
+  .calendar-options, .calendar-navigation { flex: 1 0 100%; }
+}
+@container schedule (max-width: 680px) {
+  .calendar-search, .calendar-modes { flex: 1 0 100%; }
+  .calendar-modes .join, .calendar-modes .btn { flex: 1 0 auto; }
+  .calendar-step, .calendar-jump { flex: 1 1 auto; }
+  .calendar-step .btn, .calendar-jump .calendar-date { flex: 1; }
+}
+@container schedule (max-width: 440px) {
+  .calendar-step .btn span { display: none; }
+  .calendar-controls .calendar-jump .btn { min-width: 40px; }
+  .calendar-navigation, .calendar-modes { column-gap: 6px; }
+  .calendar-modes .join .btn { padding-inline: 5px; }
+}
+@container schedule (max-width: 350px) {
+  .calendar-step .btn span { display: inline; }
+  .calendar-step .btn { flex: 1 0 auto; }
+  .calendar-step, .calendar-jump { flex-basis: 100%; }
+}
 .calendar-controls .btn, .calendar-controls .input { height: 32px; min-height: 32px; padding: 4px 8px; font-size: 13px; line-height: 20px; }
 .calendar-controls .btn, .turnover-content .btn, .calendar-overflow .btn { min-height: 30px; padding: 3px 8px; gap: 4px; font-size: 13px; font-weight: 600; }
 .calendar-controls .btn svg, .calendar-overflow .btn svg, .week-index svg { flex: none; width: 15px; height: 15px; }
@@ -276,7 +309,7 @@ h2 { font-size: 17px; font-weight: 650; }
 .calendar-page .timeline-toolbar .revision { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 2px 5px; border: 0; border-radius: var(--radius-field); font: 600 11px/1.2 var(--font-body); }
 .calendar-controls .join { flex-shrink: 0; }
 .calendar-controls .input, .calendar-controls .select { background: var(--color-base-100); width: auto; max-width: 100%; }
-.calendar-controls .calendar-date { width: 144px; }
+.calendar-controls .calendar-date { width: 144px; font-variant-numeric: tabular-nums; }
 .calendar-controls .btn[aria-pressed="true"] { background: var(--color-primary); color: var(--color-primary-content); }
 .calendar-scroll { overflow-x: auto; padding: 0 16px 16px; }
 .ship-selector { margin-block: 12px; border-block: 1px solid var(--color-base-300); padding-block: 10px; }
@@ -344,7 +377,7 @@ h2 { font-size: 17px; font-weight: 650; }
   .desk-footer { margin: 0 16px; }
 }
  .draft-text { width: 100%; margin-top: 8px; resize: vertical; }
-.calendar-controls .schedule-search { flex: 1 1 180px; min-width: min(180px, 100%); }
+.calendar-controls .schedule-search { flex: 1; min-width: 0; }
 .schedule-search-hint { flex-basis: 100%; font-size: 12px; color: var(--color-bc-muted); }
 .upcoming-section { margin-top: 28px; }
 .upcoming-section > p { font-size: 13px; color: var(--color-bc-muted); margin: 6px 0 12px; }
@@ -793,6 +826,7 @@ main:has(> .message-search-toolbar) { min-height: calc(100svh - 64px); }
   .message-acknowledgement > button { margin-left: 0; }
 }
 @media (pointer: coarse) {
+  .calendar-controls .calendar-jump .btn, .calendar-step .btn { min-width: 44px; }
   .btn, .input, .select, .tab,
   .calendar-controls .btn, .calendar-controls .input, .calendar-overflow .btn, .turnover-content .btn,
   .calendar-page .rbc-date-cell .btn, .week-index.btn, .week-details .btn { min-height: 44px; }
