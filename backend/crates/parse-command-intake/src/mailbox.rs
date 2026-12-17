@@ -616,6 +616,9 @@ mod tls_tests {
                 "/CN=localhost",
                 "-addext",
                 "subjectAltName=DNS:localhost",
+                // macOS checks the server purpose even for this explicitly trusted test leaf.
+                "-addext",
+                "extendedKeyUsage=serverAuth",
                 "-addext",
                 "basicConstraints=critical,CA:FALSE",
                 "-keyout",
