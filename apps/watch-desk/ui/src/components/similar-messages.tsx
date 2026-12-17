@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { TbX } from "react-icons/tb";
+import { MessageViewer } from "./message-viewer";
 import { AuditEvidence } from "./audit-evidence";
 import { MessageReader } from "./message-reader";
 import { MessageSearchCard } from "./message-search-card";
@@ -61,7 +61,7 @@ export function SimilarMessages() {
     setParams(next);
   }
   return (
-    <div className="p-4 sm:p-6 space-y-5">
+    <div className="desk-page max-w-7xl space-y-5">
       <header className="flex flex-wrap justify-between items-start gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Similar messages</h1>
@@ -176,18 +176,12 @@ export function SimilarMessages() {
                   ))}
                 </section>
                 {record !== "" && (
-                  <div className="message-viewer">
-                    <button
-                      className="btn btn-ghost btn-xs message-viewer-close"
-                      type="button"
-                      aria-label="Close message"
-                      onClick={() => {
-                        select("");
-                        list.current?.focus();
-                      }}
-                    >
-                      <TbX aria-hidden="true" />
-                    </button>
+                  <MessageViewer
+                    loading={!record.startsWith("legacy:") && detail.isPending}
+                    record={record}
+                    list={list}
+                    onClose={() => select("")}
+                  >
                     {record.startsWith("legacy:") ? (
                       <p role="alert">This legacy record cannot be opened from similar messages.</p>
                     ) : detail.isPending ? (
@@ -207,7 +201,7 @@ export function SimilarMessages() {
                     ) : (
                       <p>Message record not found. No other record has been substituted.</p>
                     )}
-                  </div>
+                  </MessageViewer>
                 )}
               </div>
             </>

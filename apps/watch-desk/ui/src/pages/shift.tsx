@@ -2,7 +2,7 @@ import { Recommendations } from "../components/recommendations";
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { create } from "@bufbuild/protobuf";
-import { TbX } from "react-icons/tb";
+import { MessageViewer } from "../components/message-viewer";
 import type { RouteMeta } from "../route-registry";
 import { MessageRecordSchema } from "../gen/app/v1/models_pb";
 import { MessageSearchCard } from "../components/message-search-card";
@@ -57,7 +57,7 @@ export default function Shift() {
   }
   const data = result.isError ? undefined : result.data;
   return (
-    <div className="p-4 sm:p-6 space-y-5">
+    <div className="desk-page max-w-7xl space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Shift briefing</h1>
@@ -193,18 +193,12 @@ export default function Shift() {
                   ))}
                 </section>
                 {record !== "" && (
-                  <div className="message-viewer">
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-xs message-viewer-close"
-                      aria-label="Close message"
-                      onClick={() => {
-                        select("");
-                        cardList.current?.focus();
-                      }}
-                    >
-                      <TbX aria-hidden="true" />
-                    </button>
+                  <MessageViewer
+                    loading={detail.isPending}
+                    record={record}
+                    list={cardList}
+                    onClose={() => select("")}
+                  >
                     {detail.isPending ? (
                       <p role="status">Loading selected message…</p>
                     ) : detail.isError ? (
@@ -219,7 +213,7 @@ export default function Shift() {
                     ) : (
                       <p>Message record not found. No other record has been substituted.</p>
                     )}
-                  </div>
+                  </MessageViewer>
                 )}
               </div>
             </>

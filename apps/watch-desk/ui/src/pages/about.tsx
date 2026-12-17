@@ -30,19 +30,19 @@ export default function About() {
           Meet OTIS, our watchstanding sea otter. Cap on, headset ready, keeping an eye on what
           comes next.
         </p>
-        <p>
+        <nav className="about-resources" aria-label="Licenses and attribution">
           <a
             href={`data:text/plain;charset=utf-8,${encodeURIComponent(deskLicense)}`}
             download="watch-desk-license.txt"
           >
             Watch Desk license
-          </a>{" "}
-          · <a href={plexLicense}>IBM Plex Mono license</a> ·{" "}
-          <a href={mapLicense}>Map data license</a> ·{" "}
+          </a>
+          <a href={plexLicense}>IBM Plex Mono license</a>
+          <a href={mapLicense}>Map data license</a>
           <a href={symbolLicense} download="symbol-attribution.md">
             Symbol attribution
           </a>
-        </p>
+        </nav>
       </div>
     </section>
   );
