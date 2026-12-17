@@ -451,3 +451,15 @@ test("an explicitly empty sidebar stays empty and opening with all ships checks 
   }
   fetch.mockRestore();
 });
+
+test("export keeps selected units missing from the current roster identifiable", async () => {
+  const fetch = spyOn(globalThis, "fetch").mockResolvedValue(Response.json(payload()));
+  const { view, close } = mount(new Set(["unit:former-command"]));
+  try {
+    fireEvent.click(view.getByRole("button", { name: "Export calendar" }));
+    expect(await view.findByRole("checkbox", { name: "former-command" })).toBeChecked();
+  } finally {
+    close();
+    fetch.mockRestore();
+  }
+});

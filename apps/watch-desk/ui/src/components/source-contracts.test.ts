@@ -1,3 +1,4 @@
+import { readCommands } from "./command-roster";
 import { acknowledgementDefaults } from "./acknowledgement-format";
 import { create } from "@bufbuild/protobuf";
 import { expect, spyOn, test } from "bun:test";
@@ -35,6 +36,7 @@ test("a review can lack a source fact or token without inventing a task version"
   };
   expect(isCurrentEvent(event)).toBe(true);
   for (const invalid of [
+    { nextEffectiveAt: 0 },
     { taskId: 0 },
     { taskVersion: -1 },
     { reviews: [{ ...review, currentVersionToken: false }] },
@@ -119,4 +121,27 @@ test("acknowledgement serials come from the declared source profile", () => {
   expect(serial("usmtf-2003-subset-v1")).toBe("003");
   expect(serial("observed-optask-extensions-v1")).toBe("005");
   expect(serial("unknown")).toBe("");
+});
+
+test("turnover times are strings, even when midnight starts with zeroes", async () => {
+  const fetch = spyOn(globalThis, "fetch");
+  try {
+    const read = (turnoverUtc: unknown[]) => {
+      fetch.mockResolvedValueOnce(
+        Response.json({
+          commands: [],
+          source: "test",
+          version: "1",
+          provenance: "demo",
+          assignmentEnabled: false,
+          turnoverUtc,
+        })
+      );
+      return readCommands();
+    };
+    expect((await read(["0000Z"])).turnoverUtc).toEqual(["0000Z"]);
+    await expect(read([0])).rejects.toThrow("UTC watch turnover configuration");
+  } finally {
+    fetch.mockRestore();
+  }
 });

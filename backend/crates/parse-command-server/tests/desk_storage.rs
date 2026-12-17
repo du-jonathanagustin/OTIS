@@ -152,6 +152,14 @@ async fn demo_login_preserves_local_return_paths_and_secures_https_cookies() {
             .public_url = url.into();
         let result = web::login(State(app.clone()), Form(login())).await.unwrap();
         let cookie = result.headers()[header::SET_COOKIE].to_str().unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::COOKIE,
+            cookie.split(';').next().unwrap().parse().unwrap(),
+        );
+        let session = web::renew(State(app.clone()), headers).await.unwrap().0;
+        assert_eq!(session["mode"], "local_demo");
+        assert_eq!(session["identity"]["role"], "viewer");
         assert!(cookie.contains("HttpOnly"));
         assert_eq!(cookie.contains("; Secure"), secure);
     }
@@ -339,4 +347,164 @@ fn server_rejects_unknown_commands_before_loading_configuration() {
         assert!(!output.status.success());
         assert!(error.contains("usage: parse-command-server"));
     }
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn startup_checks_migration_and_waits_for_the_previous_writer() {
+    use std::{
+        process::{Command, Stdio},
+        time::Duration,
+    };
+    let state = support::store().await;
+    let custody = support::store().await;
+    let path = std::env::temp_dir().join(format!("{}.json", custody.index()));
+    let mut config: serde_json::Value =
+        serde_json::from_str(include_str!("../../../config/demo-intake.json")).unwrap();
+    config["custody_index"] = json!(custody.index());
+    std::fs::write(&path, config.to_string()).unwrap();
+    let launch = || {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_parse-command-server"));
+        for (key, _) in std::env::vars_os() {
+            if key.to_string_lossy().starts_with("PARSE_COMMAND_") {
+                cmd.env_remove(key);
+            }
+        }
+        cmd.env("PARSE_COMMAND_AUTH_MODE", "local_demo")
+            .env("PARSE_COMMAND_REQUIRE_STATE_MIGRATION", "true")
+            .env(
+                "PARSE_COMMAND_OPENSEARCH_URL",
+                std::env::var("PARSE_COMMAND_TEST_OPENSEARCH_URL").unwrap(),
+            )
+            .env("PARSE_COMMAND_STATE_INDEX", state.index())
+            // Stop after acquisition, before workers run, with a deliberately mismatched tokenizer.
+            .env("PARSE_COMMAND_TOKENIZER", &path)
+            .env("PARSE_COMMAND_TOKENIZER_SHA256", "0".repeat(64))
+            .arg("serve")
+            .arg(&path)
+            .stderr(Stdio::piped());
+        cmd.spawn().unwrap()
+    };
+    let finish = |mut child: std::process::Child| {
+        for _ in 0..100 {
+            if child.try_wait().unwrap().is_some() {
+                let output = child.wait_with_output().unwrap();
+                let error = String::from_utf8(output.stderr).unwrap();
+                eprint!("{error}");
+                assert!(!output.status.success());
+                return error;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        child.kill().unwrap();
+        child.wait().unwrap();
+        panic!("server did not stop at the startup guard")
+    };
+    let mut migration = Record::new("migration", "sqlite-to-opensearch-v1", json!({}));
+    migration.state = "pending".into();
+    let pending = state.put(&migration, None).await.unwrap();
+    let blocked = finish(launch());
+    assert!(
+        blocked.contains("verified state migration is required"),
+        "{blocked}"
+    );
+    assert!(
+        custody
+            .get("server_lease", "application")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    migration.state = "complete".into();
+    state.put(&migration, Some(&pending)).await.unwrap();
+    custody.put(&migration, None).await.unwrap();
+    let mut lease = Record::new("server_lease", "application", json!({"token":"previous"}));
+    lease.available = parse_command_state::epoch() + 60;
+    let previous = custody.put(&lease, None).await.unwrap();
+    let mut child = launch();
+    tokio::time::sleep(Duration::from_millis(1300)).await;
+    assert!(child.try_wait().unwrap().is_none());
+    lease.available = 0;
+    custody.put(&lease, Some(&previous)).await.unwrap();
+    let stopped = finish(child);
+    assert!(
+        stopped.contains("Approved tokenizer checksum mismatch"),
+        "{stopped}"
+    );
+    let current = custody
+        .get("server_lease", "application")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_ne!(current.record.payload["token"], "previous");
+    assert!(current.record.available > parse_command_state::epoch());
+    std::fs::remove_file(path).unwrap();
+    support::cleanup(&state).await;
+    support::cleanup(&custody).await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated OpenSearch test indices"]
+async fn watch_boundary_only_moves_after_a_visit_gap() {
+    use chrono::{Duration, Utc};
+    use parse_command_server::watch;
+    let store = support::store().await;
+    for (owner, age) in [("recent", 60), ("active", 600), ("returning", 3600)] {
+        let last = watch::millis(Utc::now() - Duration::seconds(age));
+        let original = json!({"since":"2026-01-01T00:00:00Z","basis":"turnover"});
+        let row = Record::new(
+            "user",
+            owner,
+            json!({"last_seen_at":last,"watch_since":original}),
+        );
+        store.put(&row, None).await.unwrap();
+        watch::touch(&store, owner).await.unwrap();
+        let after = store.get("user", owner).await.unwrap().unwrap();
+        let payload = &after.record.payload;
+        assert_eq!(
+            payload[watch::LAST_SEEN] == last,
+            age < watch::SEEN_INTERVAL
+        );
+        if age >= watch::VISIT_GAP {
+            assert_eq!(
+                payload[watch::PIN],
+                json!({"since":last,"basis":"last_seen"})
+            );
+        } else {
+            assert_eq!(payload[watch::PIN], original);
+        }
+    }
+    support::cleanup(&store).await;
+}
+
+#[tokio::test]
+async fn state_client_rejects_forbidden_creation_but_accepts_a_missing_delete_target() {
+    use axum::{Router, http::StatusCode, routing::get};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let routes = Router::new().route(
+        "/.parse-command-test-refused",
+        get(|| async { (StatusCode::NOT_FOUND, Json(json!({}))) }).put(|| async {
+            (
+                StatusCode::FORBIDDEN,
+                Json(json!({"error":{"type":"security_exception"}})),
+            )
+        }),
+    );
+    let routes = routes.route(
+        "/.parse-command-test-refused/_doc/{id}",
+        axum::routing::delete(|| async {
+            (StatusCode::NOT_FOUND, Json(json!({"result":"not_found"})))
+        }),
+    );
+    let server = tokio::spawn(async move { axum::serve(listener, routes).await.unwrap() });
+    let store = parse_command_state::Store::new(&endpoint, ".parse-command-test-refused").unwrap();
+    assert_eq!(store.provision().await.unwrap_err().0, "state_provision");
+    let document = parse_command_state::Document {
+        record: Record::new("test", "discard", json!({})),
+        seq: 1,
+        term: 1,
+    };
+    store.delete(&document).await.unwrap();
+    server.abort();
 }

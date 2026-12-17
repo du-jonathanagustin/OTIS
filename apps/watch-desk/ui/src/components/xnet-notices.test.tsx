@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { sourceScopeKey } from "./source-data";
 import { renderWithProviders, testSession } from "../test-utils/render";
 import { SettingsContext } from "./settings-data";
-import { DeskPreference, XnetBanner, XnetMessageStatus } from "./xnet-notices";
+import { DeskNetworkLabel, DeskPreference, XnetBanner, XnetMessageStatus } from "./xnet-notices";
 import { NotificationPanel } from "./notifications";
 import type { Command } from "./command-roster";
 import { xnetTitle, type DeskNetwork, type XnetNotice } from "./xnet-data";
@@ -281,5 +281,19 @@ test("desk choice preserves the user's timezone and refreshes scoped reads", asy
     view.unmount();
     view.client.clear();
     fetch.mockRestore();
+  }
+});
+
+test("network labels distinguish a combined desk from a single fictional network", () => {
+  for (const desk of ["ALL", "LOW", "HIGH"] as const) {
+    const view = mount(desk, <DeskNetworkLabel />);
+    try {
+      expect(view.getByText(/Station permissions still apply/).textContent).toContain(
+        desk === "ALL" ? "ALL networks (fictional)" : desk + " (fictional)"
+      );
+    } finally {
+      view.unmount();
+      view.client.clear();
+    }
   }
 });

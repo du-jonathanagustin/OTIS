@@ -8,6 +8,7 @@
 import "../route-registry";
 import { describe, it, expect } from "bun:test";
 import { screen } from "@testing-library/react";
+import { useLocation, useNavigationType } from "react-router-dom";
 import { renderWithProviders } from "../test-utils/render";
 import { navRoutes, routes } from "../route-registry";
 import Placeholder, { BuildingCard, NotFoundCard } from "./_placeholder";
@@ -80,4 +81,24 @@ describe("_placeholder catch-all", () => {
       expect(screen.getByText("Page not found")).toBeTruthy();
     }
   });
+});
+
+it("opening the root replaces it with the first visible destination", () => {
+  function Location() {
+    const location = useLocation();
+    const method = useNavigationType();
+    return (
+      <span data-testid="redirect">
+        {method} {location.pathname}
+      </span>
+    );
+  }
+  const view = renderWithProviders(
+    <>
+      <Placeholder />
+      <Location />
+    </>,
+    { route: "/" }
+  );
+  expect(view.getByTestId("redirect").textContent).toBe("REPLACE " + navRoutes[0]!.path);
 });

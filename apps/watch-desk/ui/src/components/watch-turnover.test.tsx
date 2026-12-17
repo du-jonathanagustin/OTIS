@@ -1,3 +1,4 @@
+import { showOnCalendar } from "./watch-calendar-link";
 import { WatchSessionContext } from "./watch-session";
 import { useWatchCatchup } from "./watch-catchup";
 import { expect, spyOn, test } from "bun:test";
@@ -190,6 +191,12 @@ test("turnover uses exact custody sources, keeps unknowns outside counts and val
       { at: "2026-11-05T05:00:00Z" },
     ],
   };
+  const target = showOnCalendar(
+    { ...base, addedEvents: [{ at: "2026-11-05T05:00:00Z", factId: "arrival-1" }] },
+    "/calendar?focusFact=old",
+    "UTC"
+  );
+  expect(new URLSearchParams(target?.split("?")[1]).get("focusFact")).toBe("arrival-1");
   const dated = [
     base,
     {

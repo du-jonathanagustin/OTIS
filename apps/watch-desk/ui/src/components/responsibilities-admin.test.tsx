@@ -85,6 +85,7 @@ test("administrator creates and edits category mappings, retaining failed edits 
     fireEvent.click(view.getByLabelText("OPTASK COMMS"));
     fireEvent.click(view.getByRole("button", { name: "Save responsibility" }));
     await waitFor(() => expect(view.getByRole("heading", { name: "Communications" })).toBeTruthy());
+    expect(view.getByText("OPTASK COMMS", { selector: "p" })).toBeTruthy();
     expect(view.getByText(/Responsibility saved/)).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Edit Communications" }));
     expect(view.getByRole("button", { name: "Cancel edit" })).toBeEnabled();

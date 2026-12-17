@@ -54,3 +54,25 @@ test("an actual send event displays its timestamp instead of pending; missing da
   expect(view.getAllByText("Time unavailable")).toHaveLength(2);
   expect(view.container.querySelectorAll("time")).toHaveLength(1);
 });
+
+test("undated entries remain after timestamped milestones in either input order", () => {
+  const dated = {
+    id: "known",
+    detail: "Known",
+    milestone: "parsed",
+    recordedAt: timestampFromDate(new Date("2026-11-04T12:00:03Z")),
+  };
+  const missing = { id: "unknown", detail: "Undated", milestone: "ingest_failed" };
+  for (const lifecycleEntries of [
+    [dated, missing],
+    [missing, dated],
+  ]) {
+    const view = renderWithProviders(
+      <MessageLifecycle message={create(MessageRecordSchema, { lifecycleEntries })} />
+    );
+    expect(
+      [...view.container.querySelectorAll(".lifecycle-detail")].map((node) => node.textContent)
+    ).toEqual(["Known", "Undated"]);
+    view.unmount();
+  }
+});

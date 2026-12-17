@@ -1,7 +1,8 @@
+import { useLocation, useNavigationType } from "react-router-dom";
 import "../route-registry";
-import { expect, test } from "bun:test";
+import { expect, test, spyOn } from "bun:test";
 import { create } from "@bufbuild/protobuf";
-import { fireEvent, within } from "@testing-library/react";
+import { fireEvent, within, waitFor } from "@testing-library/react";
 import { renderWithProviders, testSession } from "../test-utils/render";
 import { MessageRecordSchema } from "../gen/app/v1/models_pb";
 import { MessageReader } from "../components/message-reader";
@@ -14,6 +15,54 @@ import { TransportProvider } from "@connectrpc/connect-query";
 import { AppService } from "../gen/app/v1/app_pb";
 import { DraftService } from "../gen/app/v1/drafts_pb";
 
+function MessageLocation() {
+  const location = useLocation();
+  const method = useNavigationType();
+  return (
+    <span hidden data-testid="message-location" data-method={method}>
+      {location.search}
+    </span>
+  );
+}
+test("missing records stay explicit, and retrying an expired page starts again at page one", async () => {
+  const calls: string[] = [];
+  const fetch = spyOn(globalThis, "fetch").mockImplementation(async (path, init) => {
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    if (String(path).endsWith("/list")) {
+      calls.push(body.pageToken ?? "first");
+      if (body.pageToken) return Response.json({ message: "expired" }, { status: 400 });
+      return Response.json({
+        messages: [],
+        meta: { nextPageToken: "second", page: 1, totalPages: 2, totalRecords: 2 },
+      });
+    }
+    return Response.json({ messages: [], meta: {} });
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = renderWithProviders(
+    <QueryClientProvider client={client}>
+      <Messages />
+      <MessageLocation />
+    </QueryClientProvider>,
+    { route: "/messages?record=missing" }
+  );
+  try {
+    const missing = await view.findByText("Message record not found");
+    await waitFor(() => expect(calls).toEqual(["first"]));
+    fireEvent.click(within(missing.parentElement!).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(calls).toEqual(["first", "first"]));
+    fireEvent.click(view.getByRole("button", { name: "Next results page" }));
+    await waitFor(() => expect(calls.at(-1)).toBe("second"));
+    const error = await view.findByText(/Message records could not be loaded/);
+    fireEvent.click(within(error).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(view.getByLabelText("Results page").textContent).toBe("1 / 2"));
+    expect(calls.filter((v) => v === "second")).toHaveLength(1);
+  } finally {
+    view.unmount();
+    client.clear();
+    fetch.mockRestore();
+  }
+});
 test("message page mounts loading and keeps search mode server-owned", () => {
   const view = renderWithProviders(<Messages />, { route: "/messages?record=missing" });
   expect(view.getByRole("searchbox", { name: "Search Message records" })).toBeTruthy();
@@ -204,11 +253,14 @@ test("message search opens a compact reader on selection and closes back to full
     <TransportProvider transport={transport}>
       <QueryClientProvider client={client}>
         <Messages />
+        <MessageLocation />
       </QueryClientProvider>
     </TransportProvider>,
-    { route: "/messages?q=preview&returnTo=%2Fcalendar%3Fdate%3D2008-04-01" }
+    { route: "/messages?q=preview&tab=lifecycle&returnTo=%2Fcalendar%3Fdate%3D2008-04-01" }
   );
   try {
+    const location = view.getByTestId("message-location");
+    expect(view.getByRole("button", { name: "Message filters" }).textContent).toBe("");
     expect(view.getByText(/Related ranked results/)).toBeTruthy();
     expect(view.queryByText("No Message records available")).toBeNull();
     expect(
@@ -217,6 +269,8 @@ test("message search opens a compact reader on selection and closes back to full
     expect(view.queryByRole("article", { name: "Selected message" })).toBeNull();
     expect(view.queryByText("Select a Message record")).toBeNull();
     fireEvent.click(view.getByRole("button", { name: /Exercise communications preview/ }));
+    expect(location.textContent).not.toContain("tab=");
+    expect(location).toHaveAttribute("data-method", "PUSH");
     expect(view.getByRole("article", { name: "Selected message" })).toBeTruthy();
     expect(
       view.container.querySelector(".messages-workspace")?.getAttribute("data-reader-open")
@@ -236,6 +290,17 @@ test("message search opens a compact reader on selection and closes back to full
     expect(view.getByRole("link", { name: "Return to Calendar" }).getAttribute("href")).toBe(
       "/calendar?date=2008-04-01"
     );
+    fireEvent.click(view.getByRole("button", { name: "Message filters" }));
+    fireEvent.change(view.getByLabelText("Message type"), { target: { value: "OPTASK COMMS" } });
+    fireEvent.click(view.getByRole("button", { name: "Apply filters" }));
+    const params = new URLSearchParams(location.textContent ?? "");
+    expect(params.get("messageType")).toBe("OPTASK COMMS");
+    expect(params.has("sender")).toBe(false);
+    expect(view.getByRole("button", { name: "Message filters" }).textContent).toBe("1");
+    fireEvent.change(view.getByRole("searchbox", { name: "Search Message records" }), {
+      target: { value: "new" },
+    });
+    expect(location).toHaveAttribute("data-method", "REPLACE");
   } finally {
     view.unmount();
     client.clear();

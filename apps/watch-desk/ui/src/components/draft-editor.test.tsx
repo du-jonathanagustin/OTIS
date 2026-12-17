@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { useNavigationType } from "react-router-dom";
+import { expect, spyOn, test } from "bun:test";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { createRouterTransport, ConnectError, Code } from "@connectrpc/connect";
 import { TransportProvider } from "@connectrpc/connect-query";
@@ -7,6 +8,9 @@ import { DraftService } from "../gen/app/v1/drafts_pb";
 import { renderWithProviders } from "../test-utils/render";
 import { DraftEditor } from "./draft-editor";
 
+function NavigationMethod() {
+  return <span data-testid="navigation-method">{useNavigationType()}</span>;
+}
 test("draft editor names its source and honest loading state", () => {
   const transport = createRouterTransport((router) => {
     router.service(AppService, { getIdentity: () => new Promise(() => {}) });
@@ -53,6 +57,7 @@ test("account changes discard active/inactive private drafts and unsaved text wh
   });
   const ui = (source: string) => (
     <TransportProvider transport={transport}>
+      <NavigationMethod />
       <DraftEditor source={source} />
     </TransportProvider>
   );
@@ -71,6 +76,16 @@ test("account changes discard active/inactive private drafts and unsaved text wh
   window.dispatchEvent(before);
   expect(before.defaultPrevented).toBe(true);
   expect(view.getByText("Unsaved changes · Unsent")).toBeTruthy();
+  const confirm = spyOn(window, "confirm").mockReturnValue(false);
+  try {
+    act(() => {
+      window.dispatchEvent(new Event("popstate"));
+    });
+    expect(confirm).toHaveBeenCalled();
+    expect(view.getByTestId("navigation-method").textContent).toBe("REPLACE");
+  } finally {
+    confirm.mockRestore();
+  }
   account = "beta";
   hold = true;
   act(() => {
@@ -102,4 +117,26 @@ test("account changes discard active/inactive private drafts and unsaved text wh
   );
   fireEvent.click(view.getByRole("button", { name: "Save draft" }));
   await waitFor(() => expect(writes).toEqual(["beta:beta private"]));
+});
+
+test("returning to a visible tab rechecks identity and replaces an empty draft", async () => {
+  let owner = "first";
+  const transport = createRouterTransport((router) => {
+    router.service(AppService, { getIdentity: () => ({ username: owner }) });
+    router.service(DraftService, {
+      readDraft: () => (owner === "first" ? {} : { draft: { text: "second draft" } }),
+    });
+  });
+  const view = renderWithProviders(
+    <TransportProvider transport={transport}>
+      <DraftEditor source="ONE" />
+    </TransportProvider>
+  );
+  await view.findByText("No saved draft · Unsent");
+  owner = "second";
+  act(() => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await view.findByText("Saved · Unsent");
+  expect(view.getByLabelText("Acknowledgement text")).toHaveValue("second draft");
 });

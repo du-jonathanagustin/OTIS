@@ -344,3 +344,37 @@ fn oversized_requisition_numbers_are_rejected() {
         .is_err()
     );
 }
+
+#[test]
+fn contact_and_declaration_sets_are_singletons() {
+    let text = initial().replace("CASLTY/", "POC/DEMO//\nCASLTY/") + "\nDECL/DEMO//";
+    run(&text, None).unwrap();
+    for (record, code) in [
+        ("POC/DEMO//", "casrep_duplicate_poc"),
+        ("DECL/DEMO//", "casrep_duplicate_decl"),
+    ] {
+        let duplicate = text.replace(record, &format!("{record}\n{record}"));
+        assert_eq!(run(&duplicate, None).err().unwrap().code, code);
+    }
+}
+
+#[test]
+fn receipt_number_length_depends_on_tag_and_z_requires_an_explanation() {
+    let text=initial().replace("GENTEXT/IMPACT/", "RCPTDATA/001/R:N54321-6001-W001/2026310/Z/2/A//\nGENTEXT/RCPTDATA/DEMO EXPLANATION//\nGENTEXT/IMPACT/");
+    run(&text, None).unwrap();
+    let plain = text.replace("GENTEXT/RCPTDATA/DEMO EXPLANATION//\n", "");
+    assert!(run(&plain, None).is_err());
+    run(&plain.replace("/Z/2/A//", "/A/2/A//"), None).unwrap();
+    let serial = text.replace(
+        "RCPTDATA/001/R:N54321-6001-W001",
+        "RCPTDATA/001/S:12345678901234567",
+    );
+    run(&serial, None).unwrap();
+    assert!(
+        run(
+            &serial.replace("S:12345678901234567", "S:1234567890123456"),
+            None
+        )
+        .is_err()
+    );
+}
