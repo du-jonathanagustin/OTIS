@@ -1,1 +1,3 @@
-tokenizers==0.22.1
+# Python 3.9 remains supported by the documented combined-stack workflow.
+tokenizers==0.22.2 ; python_version < '3.10'
+tokenizers==0.23.3 ; python_version >= '3.10'

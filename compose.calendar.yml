@@ -32,7 +32,7 @@ services:
       start_period: 5s
 
   calendar-viewer:
-    image: docker.io/library/nginx:1.30.6-alpine-slim@sha256:f65ed258206d1eb6c4eb6141111715a2cf94ac0a4ec9675fc2da186f7aadb163
+    image: docker.io/library/nginx:1.30.9-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682
     entrypoint: ["/bin/sh", "/viewer.sh"]
     user: "65532:65532"
     read_only: true

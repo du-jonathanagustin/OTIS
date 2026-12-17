@@ -33,14 +33,14 @@
     "test:watch": "$npm_execpath test src/ recipes/ --watch"
   },
   "peerDependencies": {
-    "@connectrpc/connect": "2.2.0",
-    "@connectrpc/connect-web": "2.2.0",
-    "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "@connectrpc/connect": "2.3.2",
+    "@connectrpc/connect-web": "2.3.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "dependencies": {
     "@connectrpc/connect-query": "2.3.1",
-    "@tanstack/react-query": "5.103.2",
+    "@tanstack/react-query": "5.108.7",
     "react-icons": "5.7.0",
     "sonner": "2.0.8"
   }

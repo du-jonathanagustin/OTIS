@@ -2,6 +2,7 @@
 
 Run from the repository root. [Verify OTIS](../../.github/workflows/verify.yml)
 pins the Linux x86-64 toolchain and lists the Python and Buf dependencies.
+For contracts, install `backend/search/requirements.lock` and `scripts/mutation/requirements.txt` into the same Python environment.
 Use a fresh checkout for `scripts/ci/prepare-ui.sh`. It installs both
 frozen Bun dependency sets and links the exported Ark tools.
 
